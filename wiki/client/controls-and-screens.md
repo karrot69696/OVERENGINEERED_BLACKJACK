@@ -19,7 +19,7 @@ server. The buttons themselves are drawn by [Hud](../../src/client/ui/hud.tsx).
 | R | Hit. After Quay Xe's button: go back |
 | D | Stand, or battle as the host |
 | L | Save your hand (Quay Xe) |
-| Enter | Confirm |
+| Enter | Confirm, or go on |
 | Esc | Cancel, or let a reaction go |
 
 ## Screens
@@ -27,6 +27,7 @@ server. The buttons themselves are drawn by [Hud](../../src/client/ui/hud.tsx).
 | Screen | Where |
 |---|---|
 | Menu, with cards drifting behind it | [Menu](../../src/client/ui/menu.tsx) |
+| [Tutorial](tutorial.md) | [LessonScreen](../../src/client/ui/lesson.tsx) |
 | Name and portrait, rules, settings, leaderboard | [dialogs.tsx](../../src/client/ui/dialogs.tsx) |
 | Room before the match | [Lobby](../../src/client/ui/lobby.tsx) |
 | The table, with buttons, log, phrases and timer | [Hud](../../src/client/ui/hud.tsx) |
@@ -35,6 +36,9 @@ server. The buttons themselves are drawn by [Hud](../../src/client/ui/hud.tsx).
 - A room's link is `/r/CODE`. Opening it asks for a name first if this browser has none.
 - Settings stay in this browser: music, sound effects, fast animations, screen shake and old-screen lines. The music slider
   appears once there is music. Screen shake starts switched off for people who asked their device for less motion.
+- **Waiting time** (Thời gian chờ) is different, because it [belongs to the room](../server/rooms.md). In the menu it is what
+  your next room starts with. In a room it is in the lobby and in the settings during a match, where only the room leader
+  can change it and the others can read it. What a leader picks there is also remembered for their next room.
 - Ready-made phrases replace a chat. One person can send one every 1.2 seconds.
 - A phone held upright gets a message asking to turn it.
 

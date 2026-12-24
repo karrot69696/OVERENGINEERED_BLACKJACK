@@ -1,4 +1,4 @@
-import { Component, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Seat } from '../engine/index.ts';
 import { CODE_PATTERN } from '../protocol/messages.ts';
 import type { Game } from './game/game.ts';
@@ -10,14 +10,21 @@ import { settings } from './settings.ts';
 import { useStore, type Store } from './store.ts';
 import { ProfileDialog } from './ui/dialogs.tsx';
 import { Hud } from './ui/hud.tsx';
+import { useKeys } from './ui/keys.ts';
+import { LessonScreen } from './ui/lesson.tsx';
 import { Lobby, Results } from './ui/lobby.tsx';
 import { Menu } from './ui/menu.tsx';
 import { Btn, Dialog } from './ui/parts.tsx';
 import { viewport } from './viewport.ts';
 
-const codeInUrl = (): string | null => {
-  const code = /^\/r\/(\w+)\/?$/.exec(location.pathname)?.[1]?.toUpperCase() ?? null;
-  return code && CODE_PATTERN.test(code) ? code : null;
+const LESSON = '/huong-dan';
+
+/** The address decides which screen is open, so any of them can be reloaded, shared or left with the back button. */
+type Place = { at: 'menu' } | { at: 'lesson' } | { at: 'room'; code: string };
+const placeInUrl = (): Place => {
+  if (location.pathname.replace(/\/$/, '') === LESSON) return { at: 'lesson' };
+  const code = /^\/r\/(\w+)\/?$/.exec(location.pathname)?.[1]?.toUpperCase();
+  return code && CODE_PATTERN.test(code) ? { at: 'room', code } : { at: 'menu' };
 };
 
 /** The match lives on the server, so reloading after a crash loses nothing. */
@@ -43,32 +50,34 @@ export function App({ game, stage, inspected }: { game: Game; stage: Stage; insp
   const { w, h, unit } = useStore(viewport);
   const { crt } = useStore(settings);
   const { me, ready } = useStore(session);
-  const [code, setCode] = useState(codeInUrl);
+  const [place, setPlace] = useState(placeInUrl);
 
   useEffect(() => {
-    const onBack = (): void => setCode(codeInUrl());
+    const onBack = (): void => setPlace(placeInUrl());
     window.addEventListener('popstate', onBack);
     return () => window.removeEventListener('popstate', onBack);
   }, []);
   useEffect(() => {
-    stage.ornaments(code === null);
-  }, [stage, code]);
+    stage.ornaments(place.at === 'menu');
+  }, [stage, place]);
 
-  const enter = (next: string | null): void => {
-    history.pushState(null, '', next ? `/r/${next}` : '/');
-    setCode(next);
+  const go = (path: string): void => {
+    history.pushState(null, '', path);
+    setPlace(placeInUrl());
   };
 
   return (
     <>
       <div className="ui" style={{ width: w, height: h, transform: `scale(${unit})` }}>
         <Rescue>
-          {!ready ? null : code === null ? (
-            <Menu onEnter={enter} />
+          {!ready ? null : place.at === 'menu' ? (
+            <Menu onEnter={(code) => go(`/r/${code}`)} onLearn={() => go(LESSON)} />
+          ) : place.at === 'lesson' ? (
+            <LessonScreen game={game} inspected={inspected} onExit={() => go('/')} />
           ) : me ? (
-            <Room key={code} code={code} game={game} inspected={inspected} onExit={() => enter(null)} />
+            <Room key={place.code} code={place.code} game={game} inspected={inspected} onExit={() => go('/')} />
           ) : (
-            <ProfileDialog onDone={() => {}} onClose={() => enter(null)} />
+            <ProfileDialog onDone={() => {}} onClose={() => go('/')} />
           )}
         </Rescue>
       </div>
@@ -97,7 +106,6 @@ function Room({ code, game, inspected, onExit }: { code: string; game: Game; ins
   const socket = useMemo(() => new RoomSocket(code, (m) => game.receive(m)), [code, game, attempt]);
   const line = useStore(socket.state);
   const view = useStore(game.view);
-  const inspect = useStore(inspected);
   const [seenResults, setSeenResults] = useState('');
   const { room } = view;
   const results = room?.results ? JSON.stringify(room.results) : '';
@@ -117,17 +125,7 @@ function Room({ code, game, inspected, onExit }: { code: string; game: Game; ins
     if (line === 'signedOut') forgetMe();
   }, [line]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.scrim')) return;
-      const button = game.view.value.panel?.buttons.find((b) => b.key.toLowerCase() === e.key.toLowerCase());
-      if (!button || button.blocked !== undefined) return;
-      e.preventDefault();
-      button.press();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [game]);
+  useKeys(useCallback((key) => game.press(key), [game]));
 
   const leave = (): void => {
     game.leave();
@@ -151,7 +149,7 @@ function Room({ code, game, inspected, onExit }: { code: string; game: Game; ins
       {!room ? (
         <p className="loading">{vi.misc.loading}</p>
       ) : view.table ? (
-        <Hud game={game} view={view} room={room} inspect={inspect} onInspect={(s) => inspected.set(s)} onLeave={leave} />
+        <Hud game={game} view={view} room={room} inspected={inspected} onLeave={leave} />
       ) : results && results !== seenResults ? (
         <Results room={room} game={game} onClose={() => setSeenResults(results)} />
       ) : (

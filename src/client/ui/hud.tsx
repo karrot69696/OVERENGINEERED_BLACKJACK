@@ -1,5 +1,5 @@
 /** Everything around the table while a match is on. */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { BUST_OVER, handValue, type Seat } from '../../engine/index.ts';
 import { EMOTES, type RoomView } from '../../protocol/messages.ts';
 import { sfx } from '../audio/sfx.ts';
@@ -8,26 +8,22 @@ import { SKILL_COLOUR } from '../game/art/icons.ts';
 import type { Clock, Game, Snapshot } from '../game/game.ts';
 import { handZone, placeOf, seatSpot, type Place } from '../game/layout.ts';
 import { vi } from '../i18n/vi.ts';
-import { useStore } from '../store.ts';
+import { useStore, type Store } from '../store.ts';
 import { viewport } from '../viewport.ts';
 import { RulesDialog, SettingsDialog, SkillInfo } from './dialogs.tsx';
 import { Btn, Dialog, Icon } from './parts.tsx';
 
-export function Hud({ game, view, room, inspect, onInspect, onLeave }: {
+export function Hud({ game, view, room, inspected, onLeave }: {
   game: Game;
   view: Snapshot;
   room: RoomView;
-  inspect: Seat | null;
-  onInspect: (seat: Seat | null) => void;
+  inspected: Store<Seat | null>;
   onLeave: () => void;
 }) {
   const [open, setOpen] = useState<'log' | 'chat' | 'menu' | 'rules' | 'settings' | null>(null);
   const bounds = useStore(viewport);
-  const zone = handZone(bounds);
   const table = view.table!;
   const { you } = room;
-  const mine = you === null ? null : table.seats[you]!;
-  const total = mine && mine.hand.every((c) => c.face) ? handValue(mine.hand.map((c) => ({ face: c.face!, bonus: c.bonus }))) : null;
   const toggle = (what: typeof open): void => setOpen(open === what ? null : what);
 
   return (
@@ -51,53 +47,10 @@ export function Hud({ game, view, room, inspect, onInspect, onLeave }: {
         <Btn id="menu" title={vi.misc.menu} onClick={() => toggle('menu')}><Icon id="menu" /></Btn>
       </div>
 
-      <section className="console" style={{ left: zone.x - 4, width: zone.w + 8 }}>
-        {view.panel ? (
-          <>
-            <p className="hint">{view.panel.hint}</p>
-            <div className="row">
-              {view.panel.buttons.map((b) => (
-                <Btn
-                  key={b.id}
-                  id={b.id}
-                  tone={b.tone}
-                  disabled={b.blocked !== undefined}
-                  title={b.blocked || undefined}
-                  onClick={b.press}
-                  {...(b.skill && { style: { '--tone': SKILL_COLOUR[b.skill] } as React.CSSProperties })}
-                >
-                  {b.skill && <Icon id={b.skill} />}{b.label}{b.uses !== undefined && <sub>{b.uses}</sub>}
-                </Btn>
-              ))}
-              {view.panel.canMute && (
-                <label className="mute">
-                  <input type="checkbox" checked={view.autoPass} onChange={(e) => game.setAutoPass(e.target.checked)} />
-                  {vi.buttons.mute}
-                </label>
-              )}
-            </div>
-          </>
-        ) : (
-          <p className="hint waiting">
-            {!view.busy && view.waitingFor.length > 0 && vi.hints.waiting(view.waitingFor.map(game.name).join(', '))}
-            {you === null && view.waitingFor.length === 0 && vi.hints.watching}
-          </p>
-        )}
-        <div className="fuse-row">
-          {total !== null && mine!.hand.length > 0 && <Total value={total} landed={game.myCardsLanded} />}
-          <Fuse clock={view.clock} />
-        </div>
-      </section>
+      <Console game={game} view={view} />
+      <Skills game={game} view={view} inspected={inspected} />
 
-      {mine && table.round > 0 && (
-        <button type="button" className="my-skill panel" style={{ right: bounds.right + 90, '--tone': SKILL_COLOUR[mine.skill] } as React.CSSProperties} onClick={() => onInspect(you)}>
-          <span className="crest"><Icon id={mine.skill} size={32} /></span>
-          <b>{vi.skills[mine.skill].name}</b>
-          <small>{vi.rules.usesLeft(mine.uses)}</small>
-        </button>
-      )}
-
-      <Emotes game={game} you={you} />
+      <Emotes game={game} room={room} />
 
       {open === 'log' && (
         <Dialog title={vi.misc.log} onClose={() => setOpen(null)}>
@@ -119,13 +72,86 @@ export function Hud({ game, view, room, inspect, onInspect, onLeave }: {
         </Dialog>
       )}
       {open === 'rules' && <RulesDialog onClose={() => setOpen(null)} />}
-      {open === 'settings' && <SettingsDialog onClose={() => setOpen(null)} />}
-      {inspect !== null && table.round > 0 && (
-        <Dialog title={game.name(inspect)} onClose={() => onInspect(null)}>
-          <SkillInfo id={table.seats[inspect]!.skill} uses={table.seats[inspect]!.uses} />
+      {open === 'settings' && <SettingsDialog inRoom={{ room, game }} onClose={() => setOpen(null)} />}
+    </div>
+  );
+}
+
+/** Your side of the table: the question and its buttons, your time and your total. In the tutorial the coach asks the questions. */
+export function Console({ game, view, coach }: { game: Game; view: Snapshot; coach?: ReactNode }) {
+  const bounds = useStore(viewport);
+  const zone = handZone(bounds);
+  const { panel } = view;
+  const you = view.room!.you;
+  const hand = you === null ? [] : view.table!.seats[you]!.hand;
+  const total = hand.length > 0 && hand.every((c) => c.face) ? handValue(hand.map((c) => ({ face: c.face!, bonus: c.bonus }))) : null;
+  const hint = panel ? (
+    <p className="hint">{panel.hint}</p>
+  ) : (
+    <p className="hint waiting">
+      {!view.busy && view.waitingFor.length > 0 && vi.hints.waiting(view.waitingFor.map(game.name).join(', '))}
+      {you === null && view.waitingFor.length === 0 && vi.hints.watching}
+    </p>
+  );
+  return (
+    <section className="console" style={{ left: zone.x - 4, width: zone.w + 8 }}>
+      {coach === undefined ? hint : coach}
+      {panel && (
+        <div className="row">
+          {panel.buttons.filter((b) => !(b.skill && view.plain)).map((b) => (
+            <Btn
+              key={b.id}
+              id={b.id}
+              tone={b.tone}
+              disabled={b.blocked !== undefined}
+              title={b.blocked || undefined}
+              onClick={b.press}
+              {...(b.skill && { style: { '--tone': SKILL_COLOUR[b.skill] } as React.CSSProperties })}
+            >
+              {b.skill && <Icon id={b.skill} />}{b.label}{b.uses !== undefined && <sub>{b.uses}</sub>}
+            </Btn>
+          ))}
+          {panel.canMute && (
+            <label className="mute">
+              <input type="checkbox" checked={view.autoPass} onChange={(e) => game.setAutoPass(e.target.checked)} />
+              {vi.buttons.mute}
+            </label>
+          )}
+        </div>
+      )}
+      <div className="fuse-row">
+        {total !== null && <Total value={total} landed={game.myCardsLanded} />}
+        <Fuse clock={view.clock} />
+      </div>
+    </section>
+  );
+}
+
+/** Your skill beside your portrait, and what anyone's does once you ask. A new round shows its host first, then the skills. */
+export function Skills({ game, view, inspected }: { game: Game; view: Snapshot; inspected: Store<Seat | null> }) {
+  const bounds = useStore(viewport);
+  const inspect = useStore(inspected);
+  useEffect(() => () => inspected.set(null), [inspected]);
+  const { seats, round } = view.table!;
+  const you = view.room!.you;
+  if (view.plain || round === 0) return null;
+  const mine = you === null ? null : seats[you]!;
+  const read = inspect === null ? null : seats[inspect];
+  return (
+    <>
+      {mine && view.showing !== 'roundStarted' && (
+        <button type="button" className="my-skill panel" style={{ right: bounds.right + 90, '--tone': SKILL_COLOUR[mine.skill] } as React.CSSProperties} onClick={() => inspected.set(you)}>
+          <span className="crest"><Icon id={mine.skill} size={32} /></span>
+          <b>{vi.skills[mine.skill].name}</b>
+          <small>{vi.rules.usesLeft(mine.uses)}</small>
+        </button>
+      )}
+      {read && (
+        <Dialog title={game.name(inspect!)} onClose={() => inspected.set(null)}>
+          <SkillInfo id={read.skill} uses={read.uses} />
         </Dialog>
       )}
-    </div>
+    </>
   );
 }
 
@@ -174,7 +200,7 @@ function Log({ lines }: { lines: Snapshot['log'] }) {
   );
 }
 
-function Emotes({ game, you }: { game: Game; you: Seat | null }) {
+function Emotes({ game, room }: { game: Game; room: RoomView }) {
   const latest = useStore(game.emotes);
   const bounds = useStore(viewport);
   const [shown, setShown] = useState<NonNullable<typeof latest>[]>([]);
@@ -182,7 +208,7 @@ function Emotes({ game, you }: { game: Game; you: Seat | null }) {
     if (latest) setShown((s) => [...s.filter((e) => e.seat !== latest.seat), latest]);
   }, [latest]);
   return shown.map((e) => {
-    const place = placeOf(e.seat, you);
+    const place = placeOf(e.seat, room.you, room.seats.length);
     const at = seatSpot(place, bounds);
     const gone = (): void => setShown((s) => s.filter((other) => other.key !== e.key));
     return <Bubble key={e.key} text={vi.emotes[e.id]} place={place} x={at.x} y={at.y - 34} onGone={gone} />;

@@ -47,6 +47,8 @@ To ask **yes or no**, offer a single option. It is already selected, so the play
 
 - [askEach](../../src/engine/skill.ts) asks several players at the same time and goes on when all have answered.
 - No skill gives points yet. A new power for it also needs its own [PointReason](../../src/engine/table.ts).
+- [peekDeck](../../src/engine/skill.ts) shows its owner the next cards and waits until they have seen enough. That is a
+  question too, with "go on" as its only answer, so bots and time running out need nothing special.
 - A reaction can be skipped. A question halfway cannot: when time runs out, chance decides.
 - Not checked by the compiler, because not everything needs one: a line in the log
   ([describe](../../src/client/game/log.ts)) and a hint above the buttons ([#hint](../../src/client/game/controls.ts)).

@@ -1,5 +1,6 @@
 /** The Worker: a few JSON routes, and the door into each room. Everything else is static files. */
-import { CLOSE, CODE_ALPHABET, CODE_LENGTH, CODE_PATTERN } from '../protocol/messages.ts';
+import * as v from 'valibot';
+import { CLOSE, CODE_ALPHABET, CODE_LENGTH, CODE_PATTERN, NewRoom } from '../protocol/messages.ts';
 import { googleCallback, googleStart, saveProfile, signOut, whoIs } from './auth.ts';
 import type { Env } from './env.ts';
 import { PERSON_HEADER, refuse } from './room.ts';
@@ -64,10 +65,12 @@ const roomStub = (env: Env, code: string) => env.ROOMS.get(env.ROOMS.idFromName(
 
 async function createRoom(request: Request, env: Env): Promise<Response> {
   if (!(await whoIs(request, env))) return fail('signedOut', 401);
+  const wish = v.safeParse(NewRoom, await request.json().catch(() => null));
+  if (!wish.success) return fail('badRequest', 400);
   for (let attempt = 0; attempt < 5; attempt++) {
     const bytes = crypto.getRandomValues(new Uint32Array(CODE_LENGTH));
     const code = Array.from(bytes, (n) => CODE_ALPHABET[n % CODE_ALPHABET.length]).join('');
-    if (await roomStub(env, code).create(code)) return Response.json({ code });
+    if (await roomStub(env, code).create(code, wish.output.askTime)) return Response.json({ code });
   }
   return fail('busy', 503);
 }

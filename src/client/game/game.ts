@@ -16,7 +16,7 @@ import { Controls, type Panel } from './controls.ts';
 import { describe } from './log.ts';
 import type { Stage } from './stage.ts';
 
-type Step = { event: TableEvent } | { waiting: Waiting; at: number };
+type Step = { event: TableEvent } | { waiting: Waiting; at: number } | { room: RoomView };
 
 export interface Clock {
   seat: Seat;
@@ -32,14 +32,17 @@ export interface Snapshot {
   clock: Clock | null;
   waitingFor: Seat[];
   autoPass: boolean;
-  /** Events are still playing out. */
+  /** Events are still playing out, and this is the one on screen. */
   busy: boolean;
+  showing: TableEvent['t'] | null;
+  /** Skills are left out, see `Game.plain`. */
+  plain: boolean;
   /** Bẻ Lái's glimpse of the deck: the cards still to come, next one first. */
   foresight: readonly Face[];
   log: readonly { id: number; text: string; strong: boolean }[];
 }
 
-const EMPTY: Snapshot = { room: null, table: null, panel: null, clock: null, waitingFor: [], autoPass: false, busy: false, foresight: [], log: [] };
+const EMPTY: Snapshot = { room: null, table: null, panel: null, clock: null, waitingFor: [], autoPass: false, busy: false, showing: null, plain: false, foresight: [], log: [] };
 const LOG_LENGTH = 80;
 /** If the server stays silent this long after an answer, ask it where things stand. */
 const ANSWER_TIMEOUT = 3000;
@@ -48,6 +51,8 @@ export class Game {
   readonly view = new Store<Snapshot>(EMPTY);
   readonly emotes = new Store<{ seat: Seat; id: EmoteId; key: number } | null>(null);
   send: (message: ClientMessage) => void = () => {};
+  /** Leaves skills out of the picture. The tutorial starts that way. */
+  plain = false;
 
   readonly #stage: Stage;
   readonly #controls: Controls;
@@ -55,11 +60,14 @@ export class Game {
   #table: Table | null = null;
   #queue: Step[] = [];
   #running = false;
+  #showing: TableEvent['t'] | null = null;
   #generation = 0;
   #clocks: Clock[] = [];
   #ask: Ask | null = null;
   #autoPass = false;
   #foresight: readonly Face[] = [];
+  /** The cards you are being shown right now. They go away once you have seen enough. */
+  #peek: readonly Face[] | null = null;
   #log: Snapshot['log'] = [];
   #nextId = 1;
   #watchdog = 0;
@@ -79,17 +87,15 @@ export class Game {
   receive(message: ServerMessage): void {
     clearTimeout(this.#watchdog);
     switch (message.t) {
-      case 'room': {
-        const arrived = message.room.seats.filter((s) => s.kind === 'human').length;
-        const before = this.#room?.seats.filter((s) => s.kind === 'human').length ?? arrived;
-        if (arrived > before) sfx.play('join');
-        this.#room = message.room;
+      case 'room':
+        // The bots leave as soon as the server has played the match to its end. On screen they are
+        // still playing the last round, so news about the room waits until everything before it was shown.
+        if (this.#running) this.#queue.push({ room: message.room });
+        else this.#enter(message.room);
         break;
-      }
       case 'sync':
-        this.#generation++;
-        this.#running = false;
-        this.#queue = [];
+        for (const step of this.#queue) if ('room' in step) this.#enter(step.room);
+        this.#halt();
         this.#table = message.table;
         this.#foresight = [];
         this.#stage.reset(message.table);
@@ -111,6 +117,14 @@ export class Game {
   tapCard = (id: number): void => this.#controls.tapCard(id);
   tapSeat = (seat: Seat): boolean => this.#controls.tapSeat(seat);
 
+  /** The button with this key, if there is one to press. */
+  press(key: string): boolean {
+    const button = this.view.value.panel?.buttons.find((b) => b.key.toLowerCase() === key.toLowerCase());
+    if (!button || button.blocked !== undefined || (button.skill && this.plain)) return false;
+    button.press();
+    return true;
+  }
+
   setAutoPass(on: boolean): void {
     this.#autoPass = on;
     this.send({ t: 'autoPass', on });
@@ -122,17 +136,29 @@ export class Game {
     this.clear();
   }
 
-  clear(): void {
+  /** Drops whatever was still going to be shown. */
+  #halt(): void {
     this.#generation++;
-    clearTimeout(this.#watchdog);
     this.#running = false;
+    this.#showing = null;
     this.#queue = [];
-    this.#room = this.#table = this.#ask = null;
+  }
+
+  clear(): void {
+    clearTimeout(this.#watchdog);
+    this.#halt();
+    this.#room = this.#table = this.#ask = this.#peek = null;
     this.#clocks = [];
     this.#log = [];
     this.#controls.ask(null, null, this.name);
     this.#stage.reset(null);
     this.#publish();
+  }
+
+  #enter(room: RoomView): void {
+    const people = (r: RoomView): number => r.seats.filter((s) => s.kind === 'human').length;
+    if (this.#room && people(room) > people(this.#room)) sfx.play('join');
+    this.#room = room;
   }
 
   name = (seat: Seat): string => this.#room?.seats[seat]?.name ?? '';
@@ -148,8 +174,9 @@ export class Game {
     while (this.#queue.length > 0) {
       const speed = this.#speed();
       const step = this.#queue.shift()!;
-      if ('waiting' in step) {
-        this.#settle(step.waiting, step.at);
+      if (!('event' in step)) {
+        if ('room' in step) this.#enter(step.room);
+        else this.#settle(step.waiting, step.at);
         this.#publish();
         continue;
       }
@@ -166,6 +193,7 @@ export class Game {
     }
     this.#stage.speed = 1;
     this.#running = false;
+    this.#showing = null;
     this.#publish();
   }
 
@@ -180,7 +208,7 @@ export class Game {
         queued += durationOf(step.event);
         continue;
       }
-      if (step.waiting.clocks.length === 0) continue;
+      if ('room' in step || step.waiting.clocks.length === 0) continue;
       const opens = Math.min(...step.waiting.clocks.map((c) => step.at + c.endsIn - c.ms - NETWORK_GRACE));
       const left = opens - performance.now();
       if (left < -NETWORK_GRACE) return Infinity;
@@ -193,7 +221,9 @@ export class Game {
     const table = this.#table;
     if (!table) return;
     applyEvent(table, event);
+    this.#showing = event.t;
     this.#foresight = this.#recall(event);
+    this.#peek = event.t === 'deckPeeked' ? event.faces : null;
     this.#publish();
     this.#stage.play(event, this.name);
   }
@@ -209,13 +239,15 @@ export class Game {
   #settle(waiting: Waiting, at: number): void {
     this.#autoPass = waiting.autoPass;
     this.#ask = waiting.asks[0] ?? null;
+    if (this.#ask?.kind === 'look') this.#foresight = this.#peek = this.#ask.faces; // after a reload the question is all there is
+    else this.#peek = null;
     this.#clocks = waiting.clocks.map((c) => ({ seat: c.seat, ends: at + c.endsIn - NETWORK_GRACE, ms: c.ms }));
   }
 
   // ---------------------------------------------------------------- output
 
   #submit(ask: Ask, answer: Answer): void {
-    this.#ask = null;
+    this.#ask = this.#peek = null;
     this.#clocks = this.#clocks.filter((c) => c.seat !== ask.seat);
     this.send({ t: 'answer', ask: ask.id, answer });
     clearTimeout(this.#watchdog);
@@ -230,18 +262,19 @@ export class Game {
     const you = room?.you ?? null;
     this.#controls.ask(this.#ask, table, this.name);
     const { spec, cards, seats } = this.#controls;
-    // The last hands stay on the table until the finale has played.
-    const visible = room && (room.playing || this.#running) ? table : null;
+    const visible = room?.playing ? table : null;
     this.#stage.show({
       table: visible,
       you,
       seats: room?.seats ?? [],
+      plain: this.plain,
       goal: DEFAULT_RULES.winPoints,
       cards: new Set(spec?.kind === 'card' ? spec.cards : []),
       targets: new Set(spec?.kind === 'seats' ? spec.seats : []),
       chosenCards: cards,
       chosenSeats: seats,
       about: this.#controls.about,
+      peek: this.#peek,
       clocks: this.#clocks,
     });
     this.view.set({
@@ -252,6 +285,8 @@ export class Game {
       waitingFor: this.#clocks.map((c) => c.seat).filter((s) => s !== you),
       autoPass: this.#autoPass,
       busy: this.#running,
+      showing: this.#showing,
+      plain: this.plain,
       foresight: this.#foresight,
       log: this.#log,
     });

@@ -3,6 +3,7 @@ import type { Game } from '../game/game.ts';
 import { vi } from '../i18n/vi.ts';
 import { session } from '../net/api.ts';
 import { useStore } from '../store.ts';
+import { AskTimeSetting } from './dialogs.tsx';
 import { Btn, Icon, Portrait, useCopied } from './parts.tsx';
 
 /** A link others can open. "localhost" only works on this computer, so there `npm run dev` supplies its network address. */
@@ -43,10 +44,13 @@ export function Lobby({ room, game, onLeave }: { room: RoomView; game: Game; onL
           ))}
         </ul>
         <footer>
-          <label className="setting">
-            <input type="checkbox" role="switch" checked={room.shuffleSkills} disabled={!leads} onChange={(e) => game.send({ t: 'options', shuffleSkills: e.target.checked })} />
-            {vi.lobby.shuffle}
-          </label>
+          <div className="options">
+            <label className="setting">
+              {vi.lobby.shuffle}
+              <input type="checkbox" role="switch" checked={room.shuffleSkills} disabled={!leads} onChange={(e) => game.send({ t: 'options', shuffleSkills: e.target.checked })} />
+            </label>
+            <AskTimeSetting inRoom={{ room, game }} note={false} />
+          </div>
           <span className="gap" />
           {room.you === null ? (
             <p>{vi.hints.watching}</p>

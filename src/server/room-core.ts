@@ -26,6 +26,7 @@ import {
 import {
   CLOSE,
   SEATS,
+  type AskTime,
   type ClientMessage,
   type Result,
   type RoomView,
@@ -67,6 +68,8 @@ interface Look {
 export interface RoomState {
   code: string;
   shuffleSkills: boolean;
+  /** Stretches or shortens every time to answer. */
+  askTime: AskTime;
   /** In order of arrival. The first one seated and online leads the room. */
   members: Member[];
   match: {
@@ -115,10 +118,11 @@ const BOTS: Look[] = [
   { name: 'Bot Tất Tay', portrait: 'bot-6' },
 ];
 
-export function newRoomState(code: string, now: number): RoomState {
+export function newRoomState(code: string, now: number, askTime: AskTime = 1): RoomState {
   return {
     code,
     shuffleSkills: true,
+    askTime,
     members: [],
     match: null,
     busyUntil: 0,
@@ -136,7 +140,7 @@ export class RoomCore {
   #lastEmote = new Map<string, number>();
 
   constructor(state: RoomState, ports: RoomPorts) {
-    this.state = state;
+    this.state = { ...state, askTime: state.askTime ?? 1 }; // rooms saved before this option existed lack it
     this.#ports = ports;
     this.#match = state.match && Match.restore(state.match.save);
   }
@@ -190,7 +194,7 @@ export class RoomCore {
     const member = this.#member(personId);
     if (!member) return false;
     const { state } = this;
-    const mayManage = !state.match && this.#leader() === member;
+    const leads = this.#leader() === member;
 
     switch (message.t) {
       case 'answer': {
@@ -204,13 +208,21 @@ export class RoomCore {
         member.autoPass = message.on;
         this.#advance(now);
         return true;
-      case 'options':
-        if (!mayManage) return false;
-        state.shuffleSkills = message.shuffleSkills;
+      case 'options': {
+        const { shuffleSkills = state.shuffleSkills, askTime = state.askTime } = message;
+        // The time can change halfway through a match, the rules of the match cannot.
+        if (!leads || (state.match && shuffleSkills !== state.shuffleSkills)) return false;
+        state.shuffleSkills = shuffleSkills;
+        if (askTime !== state.askTime) {
+          state.askTime = askTime;
+          state.deadlines = {}; // whoever is being asked right now gets the whole new time
+        }
         this.#sendRoom();
+        this.#advance(now);
         return true;
+      }
       case 'start':
-        if (!mayManage) return false;
+        if (!leads || state.match) return false;
         this.#start(now);
         return true;
       case 'leave':
@@ -319,7 +331,7 @@ export class RoomCore {
     state.busyUntil =
       Math.max(now, state.busyUntil) + output.reduce((sum, { event }) => sum + durationOf(event), 0);
     state.deadlines = Object.fromEntries(
-      match.asks.map((ask) => [ask.id, state.deadlines[ask.id] ?? state.busyUntil + ask.ms + NETWORK_GRACE]),
+      match.asks.map((ask) => [ask.id, state.deadlines[ask.id] ?? state.busyUntil + this.#timeFor(ask) + NETWORK_GRACE]),
     );
     for (const m of state.members) {
       if (m.awaySince !== null) continue;
@@ -327,6 +339,10 @@ export class RoomCore {
       this.#ports.send(m.id, { t: 'events', events, waiting: this.#waiting(m, now) });
     }
     if (match.table.winner !== null) this.#finish(match, now);
+  }
+
+  #timeFor(ask: Ask): number {
+    return ask.ms * this.state.askTime;
   }
 
   /** The next question that need not wait for a person, with its answer. */
@@ -477,7 +493,7 @@ export class RoomCore {
         kind: a.kind,
         skill: a.kind === 'action' ? null : a.skill,
         endsIn: (this.state.deadlines[a.id] ?? now) - now,
-        ms: a.ms,
+        ms: this.#timeFor(a),
       })),
     };
   }
@@ -502,6 +518,7 @@ export class RoomCore {
       }),
       watching: state.members.filter((m) => m.seat === null && m.awaySince === null).length,
       shuffleSkills: state.shuffleSkills,
+      askTime: state.askTime,
       results: state.results,
       ranked: state.ranked,
     };

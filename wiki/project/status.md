@@ -2,7 +2,8 @@
 
 ## Done
 
-The whole game: rooms by link, four players or bots, every skill of the original, sound, statistics, and a phone layout.
+The whole game: rooms by link, four players or bots, every skill of the original, a tutorial, sound, statistics, and a
+phone layout.
 
 ## Never tried for real
 

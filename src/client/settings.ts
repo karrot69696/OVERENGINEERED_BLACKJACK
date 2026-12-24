@@ -1,3 +1,4 @@
+import { ASK_TIMES, type AskTime } from '../protocol/messages.ts';
 import { Store } from './store.ts';
 
 export interface Settings {
@@ -8,15 +9,18 @@ export interface Settings {
   shake: boolean;
   /** How fast animations play. 1 is normal. */
   pace: number;
+  /** How long people get to answer in the rooms you open. The room itself remembers it from then on. */
+  askTime: AskTime;
 }
 
 const KEY = 'lastdeal.settings';
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const defaults: Settings = { music: 0.5, sfx: 0.7, crt: true, shake: !calm, pace: 1 };
+const defaults: Settings = { music: 0.5, sfx: 0.7, crt: true, shake: !calm, pace: 1, askTime: 1 };
 
 function read(): Settings {
   try {
-    return { ...defaults, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>) };
+    const saved = { ...defaults, ...(JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Settings>) };
+    return ASK_TIMES.includes(saved.askTime) ? saved : { ...saved, askTime: defaults.askTime };
   } catch {
     return defaults; // storage blocked or damaged
   }

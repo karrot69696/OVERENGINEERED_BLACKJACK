@@ -34,7 +34,8 @@ export const KEY = [1, 2, 3, 4, 5, 6, 7, 8];
 
 /**
  * A match whose cards are known. Seat 3 hosts, so play goes 0, 1, 2, 3.
- * The default skills never interrupt, so a rules test only sees turns.
+ * The default skills never interrupt, so a rules test only sees turns. Bẻ Lái's look at the deck
+ * is over when this returns, unless the test wants to be there for it.
  */
 export function rig(options: {
   hands: [string, string, string, string];
@@ -44,6 +45,7 @@ export function rig(options: {
   host?: Seat;
   points?: number[];
   rules?: Partial<Rules>;
+  stopAtLook?: boolean;
 }): Match {
   const host = options.host ?? 3;
   const hands = options.hands.map(cards);
@@ -63,7 +65,10 @@ export function rig(options: {
     seat.uses = SKILLS[seat.skill].uses;
     seat.points = options.points?.[i] ?? 0;
   });
-  return new Match(state);
+  const match = new Match(state);
+  const [ask] = match.asks;
+  if (ask?.kind === 'look' && !options.stopAtLook) say(match, ask.seat, pass);
+  return match;
 }
 
 export const askFor = (m: Match, seat: Seat): Ask => {

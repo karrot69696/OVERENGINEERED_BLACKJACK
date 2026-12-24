@@ -10,7 +10,7 @@ import type { TableEvent } from '../engine/index.ts';
 export function durationOf(e: TableEvent): number {
   switch (e.t) {
     case 'roundStarted':
-      return 2600;
+      return 5000;
     case 'cardDrawn':
       return { deal: 150, rewind: 220, hit: 620 }[e.reason];
     case 'dealtBlackjack':
@@ -52,7 +52,7 @@ export function durationOf(e: TableEvent): number {
     case 'cardPeeked':
       return 500;
     case 'deckPeeked':
-      return 2200;
+      return 900; // only until the cards lie open: looking at them is a question with its own clock
     case 'thinking':
       return e.ms;
   }

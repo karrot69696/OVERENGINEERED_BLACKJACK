@@ -14,7 +14,7 @@ export function dice(seed: number): () => number {
 /** Any legal answer at all, to reach corners a sensible player would not. */
 export function randomAnswer(ask: Ask, random: () => number): Answer {
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(random() * xs.length)]!;
-  if (ask.kind === 'pick') return timeoutAnswer(ask, random);
+  if (ask.kind === 'pick' || ask.kind === 'look') return timeoutAnswer(ask, random);
   if (ask.kind === 'react') {
     if (random() < 0.3) return { do: 'pass' };
     const picked = timeoutAnswer({ ...ask, kind: 'pick', step: 'reveal', by: 0 }, random);

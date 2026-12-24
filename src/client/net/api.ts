@@ -1,4 +1,5 @@
 import type { HistoryRow, LeaderboardRow, Me, Stats } from '../../protocol/api.ts';
+import type { AskTime } from '../../protocol/messages.ts';
 import { Store } from '../store.ts';
 
 export const session = new Store<{ me: Me | null; google: boolean; ready: boolean }>({ me: null, google: false, ready: false });
@@ -28,7 +29,7 @@ export async function signOut(): Promise<void> {
   forgetMe();
 }
 
-export const createRoom = async (): Promise<string> => (await call<{ code: string }>('/api/rooms', {})).code;
+export const createRoom = async (askTime: AskTime): Promise<string> => (await call<{ code: string }>('/api/rooms', { askTime })).code;
 export const loadBoard = async (): Promise<LeaderboardRow[]> => (await call<{ rows: LeaderboardRow[] }>('/api/leaderboard')).rows;
 export const loadStats = (): Promise<{ stats: Stats | null; history: HistoryRow[] }> => call('/api/me/stats');
 

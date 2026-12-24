@@ -54,7 +54,9 @@
 
 ## Bẻ Lái
 
-- For free, you see the top three cards of the deck just before the first turn. You recognise them when someone draws them.
+- For free, you see the top three cards of the deck just before the first turn. They stay up until you press BỎ QUA or
+  [the time](rules.md#time-to-answer) is over, and the round waits for you. The others only see that you are looking.
+- You recognise those cards when someone draws them.
 - The card can go to anyone except you and whoever holds it, also to players who already stood.
 
 ## When skills meet
@@ -71,6 +73,7 @@ One hit, with everything in play:
 - **Owner:** Trả Hàng gains 1 use at the start of a turn and 3 as the host.
 - **Owner:** Hack Não shows both cards to the whole table, then they turn back.
 - **Owner:** reactions are asked one by one in seat order, with a switch to skip them until the next turn.
+- **Owner:** Bẻ Lái's owner gets time to look at the three cards, and a button to go on sooner.
 - **Owner:** the names and jokey lines.
 - Bẻ Lái also works on your own draw.
 - Lật Kèo's free look works without uses.

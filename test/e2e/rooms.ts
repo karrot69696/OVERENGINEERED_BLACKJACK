@@ -38,6 +38,7 @@ class Player {
   closed: number | null = null;
   received = 0;
   syncs = 0;
+  emotes = 0;
   #lastAnswer = 0;
   #ws!: WebSocket;
   readonly name: string;
@@ -69,6 +70,7 @@ class Player {
   #take(m: ServerMessage): void {
     if (m.t === 'bye') this.closed = m.code;
     if (m.t === 'room') this.room = m.room;
+    if (m.t === 'emote') this.emotes++;
     if (m.t === 'sync') [this.table, this.waiting, this.syncs] = [m.table, m.waiting, this.syncs + 1];
     if (m.t === 'events') {
       for (const e of m.events) applyEvent(this.table, e);
@@ -138,7 +140,8 @@ try {
   ) as [Player, Player];
 
   // ---- rooms
-  const { code } = (await (await post('/api/rooms', {}, { cookie: an.cookie })).json()) as { code: string };
+  assert.equal((await post('/api/rooms', { askTime: 99 }, { cookie: an.cookie })).status, 400);
+  const { code } = (await (await post('/api/rooms', { askTime: 2 }, { cookie: an.cookie })).json()) as { code: string };
   assert.match(code, /^[A-Z]{5}$/);
   const lost = await new Player('lost', chi.cookie).connect('AAAAA');
   await until(() => lost.closed !== null, 'a room that does not exist turns us away');
@@ -153,6 +156,15 @@ try {
   assert.deepEqual(an.room.seats.map((s) => s.name), ['An', 'Bình', 'Chị Đẹp', 'Dũng Sĩ']);
   step(`room ${code} seats four people, Vietnamese names intact`);
 
+  assert.deepEqual(players.map((p) => p.room.askTime), [2, 2, 2, 2]);
+  an.send({ t: 'options', askTime: 1 });
+  await until(() => players.every((p) => p.room.askTime === 1), 'everyone hears about the new waiting time');
+  binh.send({ t: 'options', askTime: 3 });
+  binh.send({ t: 'emote', id: 'hehe' }); // messages are handled in order, so the wish before it has been dealt with
+  await until(() => players.every((p) => p.emotes === 1), 'everyone sees Bình laugh');
+  assert.deepEqual(players.map((p) => p.room.askTime), [1, 1, 1, 1]);
+  step('the waiting time is set by whoever opened the room, and nobody else');
+
   binh.send({ t: 'start' });
   dung.send('not json');
   dung.send('x'.repeat(5000));
@@ -161,7 +173,7 @@ try {
 
   dung.syncs = 0;
   for (let i = 0; i < 200; i++) dung.send({ t: 'sync' });
-  await wait(1100);
+  await wait(2100); // the flood can run over into a second clock second, and Dũng is not heard before that one is over
   assert.ok(dung.syncs > 0 && dung.syncs <= 40, `200 messages at once got ${dung.syncs} replies`); // 20 in each clock second
   step('a flood of messages is cut off');
 

@@ -352,6 +352,31 @@ small {
   gap: 8px;
   cursor: pointer;
 }
+.setting > span:first-child small {
+  display: block;
+  line-height: 14px;
+}
+.stepper {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+}
+.stepper b {
+  min-width: 62px;
+  color: var(--gold);
+  text-align: center;
+}
+.stepper .btn > span {
+  min-height: 18px;
+  padding-inline: 7px;
+}
+@media (pointer: coarse) {
+  .stepper .btn > span {
+    min-height: 26px;
+    padding-inline: 11px;
+  }
+}
 [role='switch'] {
   position: relative;
   flex: none;
@@ -577,6 +602,11 @@ dd {
   text-shadow: 0 2px 0 #120c1c;
   user-select: text;
   -webkit-user-select: text;
+}
+.options {
+  display: grid;
+  gap: 5px;
+  width: 232px;
 }
 .chairs {
   display: grid;
@@ -902,6 +932,67 @@ dd {
   overflow-y: auto;
 }
 
+/* ------------------------------------------------------------ tutorial */
+
+.lesson .corner {
+  display: grid;
+  justify-items: start;
+  gap: 5px;
+}
+.coach {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 360px;
+  padding: 2px 5px 3px 8px;
+  animation: drop 0.35s cubic-bezier(0.3, 1.7, 0.5, 1);
+}
+.coach p {
+  line-height: 16px;
+}
+.coach b,
+.last-round + p b {
+  color: var(--gold);
+}
+/* The one thing to press. It glows without moving, so it stays easy to hit. */
+.lesson .console .btn:not([aria-disabled='true'], .quiet)::after {
+  position: absolute;
+  inset: -4px -4px -3px;
+  border: 2px solid var(--gold);
+  animation: beckon 0.7s ease-in-out infinite alternate;
+  content: '';
+  pointer-events: none;
+}
+.last-round {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.last-round li {
+  display: grid;
+  justify-items: center;
+  gap: 3px;
+  padding: 5px 0;
+  background: #0003;
+}
+.last-round li.first {
+  background: #ffc83d2b;
+}
+.last-round li:not(.first) .frame {
+  background: var(--mauve);
+}
+.last-round strong {
+  color: var(--gold);
+  font-size: 32px;
+  line-height: 26px;
+}
+.last-round li:not(.first) strong {
+  color: var(--ash);
+}
+.row.ends {
+  justify-content: space-between;
+}
+
 .toast {
   position: absolute;
   z-index: 30;
@@ -975,6 +1066,10 @@ dd {
 @keyframes burn {
   from { transform: scaleX(1); }
   to { transform: scaleX(0); }
+}
+@keyframes beckon {
+  from { opacity: 0.15; }
+  to { opacity: 1; box-shadow: 0 0 6px 1px #ffc83daa; }
 }
 @keyframes turn {
   0%, 20% { transform: rotate(0); }

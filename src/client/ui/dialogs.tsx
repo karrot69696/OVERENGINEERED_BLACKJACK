@@ -1,12 +1,13 @@
 /** Everything that opens on top of a screen: profile, rules, settings, leaderboard, hero details. */
 import { useEffect, useState } from 'react';
-import type { SkillId } from '../../engine/index.ts';
+import { DEFAULT_RULES, type SkillId } from '../../engine/index.ts';
 import { SKILL_IDS } from '../../engine/table.ts';
 import type { HistoryRow, LeaderboardRow, Stats } from '../../protocol/api.ts';
-import { NAME_MAX } from '../../protocol/messages.ts';
+import { ASK_TIMES, NAME_MAX, type RoomView } from '../../protocol/messages.ts';
 import { hasMusic } from '../audio/music.ts';
 import { SKILL_COLOUR } from '../game/art/icons.ts';
 import { PORTRAIT_IDS } from '../game/art/portraits.ts';
+import type { Game } from '../game/game.ts';
 import { RULES } from '../i18n/rules.ts';
 import { vi } from '../i18n/vi.ts';
 import { googleUrl, inAppBrowser, loadBoard, loadStats, saveProfile, session, signOut } from '../net/api.ts';
@@ -85,7 +86,59 @@ export function RulesDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
-export function SettingsDialog({ onClose }: { onClose: () => void }) {
+/** The room somebody is in, for settings that belong to all of it. */
+export interface InRoom {
+  room: RoomView;
+  game: Game;
+}
+
+/**
+ * How long people get to answer. Everyone waits for everyone, so inside a room it
+ * is the room's, and only its leader can change it. Outside, it is what your next room starts with.
+ */
+export function AskTimeSetting({ inRoom, note = true }: { inRoom?: InRoom | undefined; note?: boolean }) {
+  const own = useStore(settings).askTime;
+  const value = inRoom?.room.askTime ?? own;
+  const mine = !inRoom || (inRoom.room.you !== null && inRoom.room.you === inRoom.room.leader);
+  const seconds = (ms: number): number => (ms * value) / 1000;
+  const step = (id: string, by: -1 | 1) => {
+    const next = ASK_TIMES[ASK_TIMES.indexOf(value) + by];
+    return (
+      <Btn
+        id={id}
+        title={by < 0 ? vi.settings.less : vi.settings.more}
+        disabled={next === undefined}
+        onClick={() => {
+          if (next === undefined) return;
+          changeSettings({ askTime: next });
+          inRoom?.game.send({ t: 'options', askTime: next });
+        }}
+      >
+        {by < 0 ? '-' : '+'}
+      </Btn>
+    );
+  };
+  return (
+    <div className="setting" role="group" aria-label={vi.settings.askTime}>
+      <span>
+        {vi.settings.askTime}
+        {note && (
+          <small>
+            {vi.settings.askTimeNote(seconds(DEFAULT_RULES.actionMs), seconds(DEFAULT_RULES.reactMs))}{' '}
+            {!inRoom ? vi.settings.askTimeOwn : mine ? vi.settings.askTimeRoom : vi.settings.askTimeLeader}
+          </small>
+        )}
+      </span>
+      <span className="stepper">
+        {mine && step('time-less', -1)}
+        <b data-id="ask-time">{vi.settings.seconds(seconds(DEFAULT_RULES.actionMs))}</b>
+        {mine && step('time-more', 1)}
+      </span>
+    </div>
+  );
+}
+
+export function SettingsDialog({ inRoom, onClose }: { inRoom?: InRoom; onClose: () => void }) {
   const s = useStore(settings);
   const slider = (key: 'music' | 'sfx') => (
     <label className="setting">
@@ -101,6 +154,7 @@ export function SettingsDialog({ onClose }: { onClose: () => void }) {
   );
   return (
     <Dialog title={vi.menu.settings} onClose={onClose}>
+      <AskTimeSetting inRoom={inRoom} />
       {hasMusic && slider('music')}
       {slider('sfx')}
       {toggle(vi.settings.fast, s.pace > 1, (on) => ({ pace: on ? 2 : 1 }))}

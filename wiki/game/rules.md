@@ -63,16 +63,20 @@ until someone leads alone.
 
 | Question | Time | If it runs out |
 |---|---|---|
-| Your turn | 30 s | Stand. A host battles the next player in line. |
-| A chance to react | 8 s | Pass |
-| Choosing a card for a Hack Não | 20 s | A random card |
+| Your turn | 60 s | Stand. A host battles the next player in line. |
+| A chance to react | 16 s | Pass |
+| Choosing a card for a Hack Não | 40 s | A random card |
+| Looking at the next three cards with Bẻ Lái | 10 s | The round goes on |
+
+The room leader can make all of them shorter or longer together: half, one and a half, two or three times these. On screen
+the setting goes by the length of a turn, from 30 to 180 seconds. See [rooms](../server/rooms.md).
 
 ## Decisions
 
 - **Owner:** the host picks one player at a time, and each battle is shown and settled before the next.
 - **Owner:** a host dealt a Xì dách gets 9 and the round ends.
 - **Owner:** every new Xì dách or Ngũ linh pays, not only the first.
-- **Owner:** 8 seconds per reaction.
+- **Owner:** 60 seconds for a turn and 16 per reaction, twice as long as in the first version, with a setting to change it.
 - The same cards never pay twice, so going back in time with Quay Xe cannot farm points.
 - Players dealt a Xì dách are paid even when the host has one too.
 - The highest score wins, not the first to pass 15.

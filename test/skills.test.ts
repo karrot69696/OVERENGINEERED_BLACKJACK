@@ -110,6 +110,17 @@ describe('Bẻ Lái', () => {
     expect(peek.event).toMatchObject({ faces: [{ rank: 7 }, { rank: 2 }, { rank: 3 }] });
   });
 
+  it('holds the table until its owner has seen enough', () => {
+    const m = rig({ hands: ['TS 6S', 'TH 6H', 'TD 4D', 'TC 9C'], next: '7S 2S 3S', skills, stopAtLook: true });
+    expect(m.asks).toEqual([{ id: 1, seat: 0, kind: 'look', skill: 'beLai', ms: 10_000, faces: [{ rank: 7, suit: 'S' }, { rank: 2, suit: 'S' }, { rank: 3, suit: 'S' }] }]);
+    expect(kinds(m)).not.toContain('turnStarted');
+    for (const answer of [hit, stand, pickSeat(1), battle(1)]) expect(m.submit(1, answer)).toBe(false);
+    say(m, 0, pass);
+    expect(kinds(m)).toEqual(['turnStarted']);
+    expect(askFor(m, 0)).toMatchObject({ kind: 'action' });
+    expect(uses(m, 0)).toBe(3); // looking is free
+  });
+
   it('recognises a foreseen card when someone draws it, and nobody else does', () => {
     const m = rig({ hands: ['5S 5H', 'TS 6H', '9S 8H', 'TD 7C'], next: '4C 3C', skills: ['hackNao', 'beLai', 'traHang', 'traHang'] });
     m.takeOutput();

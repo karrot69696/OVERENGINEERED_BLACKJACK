@@ -66,7 +66,7 @@ export class Controls {
   /** What is being chosen on the table right now, if anything. */
   get spec(): ChoiceSpec | null {
     const ask = this.#ask;
-    if (!ask) return null;
+    if (!ask || ask.kind === 'look') return null;
     if (ask.kind !== 'action') return ask.choices;
     if (this.#mode === 'battle') return { kind: 'seats', seats: ask.battle, count: 1 };
     return this.#mode === 'skill' && 'choices' in ask.skill ? ask.skill.choices : null;
@@ -145,6 +145,10 @@ export class Controls {
   get panel(): Panel | null {
     const ask = this.#ask;
     if (!ask) return null;
+    if (ask.kind === 'look') {
+      const done: Button = { id: 'pass', label: vi.buttons.skip, tone: 'go', key: 'Enter', press: () => this.#send({ do: 'pass' }) };
+      return { hint: vi.hints.look, buttons: [done], canMute: false };
+    }
     if (ask.kind === 'action' && this.#mode === 'open') return this.#turn(ask);
 
     const skill = ask.kind === 'action' ? this.#table!.seats[ask.seat]!.skill : ask.skill;

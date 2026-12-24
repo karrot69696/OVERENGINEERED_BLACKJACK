@@ -43,7 +43,8 @@ export interface Ctx {
   hide(cardIds: readonly number[]): void;
   boost(cardId: number, amount: number): void;
   peekCard(cardId: number): void;
-  peekDeck(count: number): void;
+  /** Shows the owner the top of the deck, and waits until they have seen enough. */
+  peekDeck(count: number): Flow;
   gainUses(amount: number): void;
   snapshot(): void;
   rewind(): void;

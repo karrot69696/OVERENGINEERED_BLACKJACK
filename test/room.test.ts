@@ -180,6 +180,58 @@ describe('the clock', () => {
   });
 });
 
+describe('the time to answer', () => {
+  const clockOf = (client: Client) => client.waiting.clocks[0]!;
+
+  it('is the rules\' own unless the leader stretches it, and then everybody gets the same', () => {
+    const an = w.join('an');
+    const binh = w.join('binh');
+    expect(an.room.askTime).toBe(1);
+    expect(w.tell('binh', { t: 'options', askTime: 3 })).toBe(false);
+    expect(w.tell('an', { t: 'options', askTime: 2 })).toBe(true);
+    expect([binh.room.askTime, binh.room.shuffleSkills]).toEqual([2, true]);
+    w.tell('an', { t: 'start' });
+    w.play(['an', 'binh'], () => binh.waiting.asks[0]?.kind === 'action');
+    expect(clockOf(binh).ms).toBe(120_000);
+    expect(clockOf(an)).toEqual(clockOf(binh));
+    expect(clockOf(an).endsIn).toBeGreaterThan(120_000);
+    const { id } = binh.waiting.asks[0]!;
+    w.wait(120_000);
+    expect(binh.waiting.asks[0]!.id).toBe(id);
+    w.wait(clockOf(binh).endsIn - 120_000);
+    expect(binh.waiting.asks[0]?.id).not.toBe(id);
+  });
+
+  it('can change in the middle of a match, for whoever is being asked too', () => {
+    const an = w.join('an');
+    const binh = w.join('binh');
+    w.tell('an', { t: 'start' });
+    w.play(['an', 'binh'], () => binh.waiting.asks[0]?.kind === 'action');
+    const { id } = binh.waiting.asks[0]!;
+    w.wait(clockOf(binh).endsIn - 1000);
+    expect(w.tell('binh', { t: 'options', askTime: 3 })).toBe(false);
+    expect(w.tell('an', { t: 'options', askTime: 0.5 })).toBe(true);
+    expect(an.waiting.clocks).toEqual([{ seat: 1, kind: 'action', skill: null, endsIn: 30_000 + NETWORK_GRACE, ms: 30_000 }]);
+    expect(binh.waiting.clocks).toEqual(an.waiting.clocks);
+    expect(binh.waiting.asks[0]!.id).toBe(id);
+    expect(w.tell('an', { t: 'options', shuffleSkills: false })).toBe(false); // the rules of a running match stand
+    w.wait(30_000 + NETWORK_GRACE);
+    expect(binh.waiting.asks[0]?.id).not.toBe(id);
+  });
+
+  it('accepts only the choices on offer', () => {
+    for (const askTime of [0, 0.1, 4, -1, '2', null]) expect(parseClientMessage(JSON.stringify({ t: 'options', askTime }))).toBeNull();
+    expect(parseClientMessage('{"t":"options","askTime":1.5}')).toEqual({ t: 'options', askTime: 1.5 });
+  });
+
+  it('is what the rules say in a room saved before it could be chosen', () => {
+    w.join('an');
+    const { askTime: _, ...older } = structuredClone(w.core.save());
+    const core = new RoomCore(older as RoomState, { ...({} as RoomPorts), send: () => {} });
+    expect(core.state.askTime).toBe(1);
+  });
+});
+
 describe('dropping out', () => {
   const twoPlaying = () => {
     w.join('an');

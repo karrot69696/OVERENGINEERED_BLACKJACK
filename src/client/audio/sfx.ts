@@ -110,6 +110,13 @@ const SOUNDS = {
     run([0, 2, 4, 5, 7, 9, 10, 12], 0.055, { gain: 0.11, for: 0.2 });
     run([5, 7, 9, 12], 0.11, { wave: 'triangle', gain: 0.12, for: 0.4 });
   },
+  /** A new host: a drum, then a short fanfare. */
+  crown: () => {
+    thud();
+    run([0, 0, 2], 0.09, { at: 0.05, for: 0.1, gain: 0.1 });
+    [4, 7].forEach((s) => tone({ at: 0.34, from: note(s), for: 0.7, gain: 0.09 }));
+    run([9, 10, 12], 0.07, { at: 0.4, wave: 'triangle', gain: 0.12, for: 0.3 });
+  },
   win: () => {
     run([0, 2, 4, 5], 0.12, { for: 0.2 });
     [5, 7, 9].forEach((s) => tone({ at: 0.5, from: note(s), for: 0.9, gain: 0.1 }));

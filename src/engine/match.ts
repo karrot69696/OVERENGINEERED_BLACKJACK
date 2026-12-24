@@ -32,7 +32,7 @@ import {
 import { redact } from './view.ts';
 
 /** Bump when a change would make old answers replay differently. */
-export const ENGINE_VERSION = 1;
+export const ENGINE_VERSION = 2;
 
 export interface Rules {
   winPoints: number;
@@ -42,9 +42,11 @@ export interface Rules {
   hostBlackjack: number;
   fiveCards: number;
   shuffleSkills: boolean;
+  /** How long people get to answer. The room leader can stretch or shorten all of them together. */
   actionMs: number;
   pickMs: number;
   reactMs: number;
+  lookMs: number;
 }
 
 export const DEFAULT_RULES: Rules = {
@@ -55,9 +57,10 @@ export const DEFAULT_RULES: Rules = {
   hostBlackjack: 9,
   fiveCards: 5,
   shuffleSkills: true,
-  actionMs: 30_000,
-  pickMs: 20_000,
-  reactMs: 8_000,
+  actionMs: 60_000,
+  pickMs: 40_000,
+  reactMs: 16_000,
+  lookMs: 10_000,
 };
 
 /** Per-player counts for the end screen and saved statistics. */
@@ -572,6 +575,7 @@ export class Match {
   #ctx(me: Seat): Ctx {
     const { state, table } = this;
     const seatState = table.seats[me]!;
+    const emit = (event: TableEvent): void => this.#emit(event);
     const holderOf = (cardId: number): Seat | null => findCard(table, cardId)?.seat ?? null;
     const returnToDeck = (cardId: number, reason: 'skill' | 'rewind'): void => {
       const { seat, card } = findCard(table, cardId)!;
@@ -636,10 +640,11 @@ export class Match {
         this.#learn(cardId, me);
         this.#emit({ t: 'cardPeeked', viewer: me, seat, cardId, face: card.face });
       },
-      peekDeck: (n) => {
+      peekDeck: function* (n) {
         const faces = state.deck.slice(-n).reverse();
         for (const face of faces) (state.foreseenBy[faceKey(face)] ??= []).push(me);
-        this.#emit({ t: 'deckPeeked', viewer: me, faces });
+        emit({ t: 'deckPeeked', viewer: me, faces });
+        yield [{ kind: 'look', seat: me, ms: state.rules.lookMs, skill: seatState.skill, faces }];
       },
       gainUses: (amount) => this.#emit({ t: 'usesGained', seat: me, amount, uses: seatState.uses + amount }),
       snapshot: () =>

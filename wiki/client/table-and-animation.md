@@ -17,8 +17,24 @@ flowchart LR
   [juice](../../src/client/game/slab.ts) is the small wobble that says "this one".
 - Every card and portrait is a [Slab](../../src/client/game/slab.ts): flat pixel art on a mesh that tilts, flips and bends in
   real perspective, catches light and throws a shadow. Boosted cards shimmer. Cards going back to the deck burn up.
+- A page in the background draws nothing, but the match goes on. When its player comes back, what they missed is skipped and
+  the table appears as it is now.
 - The table is drawn in "art pixels", at least 640 × 360 of them, scaled up in crisp steps.
 - The next player sits on your right, as in Sanguosha. Spectators see the table from seat 1.
+
+## Reading the table
+
+| You see | It means |
+|---|---|
+| ĐANG CÓ LƯỢT, floating slowly over someone and pointing at them | It is their turn. A chance to react is not a turn. |
+| A bar under a name, burning from green to red | They are being asked something, and this is their time. A bot's bar is only for show: it answers at once. |
+| A twisted gold frame with a crown and rubies | The host |
+| The number on a player card | Their points. The closer to 15, the harder it glows and beats and the more sparks it throws. From 15 on it is red. |
+
+- **A new round** begins with its host. Their portrait comes to the middle, grows, is crowned, gets a joke, and goes back to
+  its seat in the gold frame. Only then does everyone see their skills, so nobody misses either.
+- **Bẻ Lái's three cards** are held up in the middle for their owner, over a darkened table, until they press BỎ QUA. After
+  that the ranks stay as small numbers next to the deck.
 
 ## Numbers and words come after the picture
 
@@ -34,7 +50,11 @@ landed, however slow the device. A log line appears when its event is over, and 
 | Shouts, sparks, beams, confetti, screen shake | [play](../../src/client/game/stage.ts), [Fx](../../src/client/game/fx.ts) |
 | The stripe with the hero when a skill is used | [#cutIn](../../src/client/game/stage.ts) |
 | A battle | [#battleSigns](../../src/client/game/stage.ts), [#fight](../../src/client/game/stage.ts) |
-| The player cards: beads, stamps, name, crest | [SeatView](../../src/client/game/seatView.ts) |
+| The player cards: gold frame, beads, stamps, name, crest, time bar | [SeatView](../../src/client/game/seatView.ts) |
+| The points and their glow | [ScoreChip](../../src/client/game/scoreChip.ts) |
+| ĐANG CÓ LƯỢT | [TurnTag](../../src/client/game/turnTag.ts) |
+| The host's entrance | [#enthrone](../../src/client/game/stage.ts) |
+| Bẻ Lái's three cards | [#holdUp](../../src/client/game/stage.ts) |
 | Where things are placed | [layout.ts](../../src/client/game/layout.ts) |
 | The swirling background and its colours | [MOODS](../../src/client/game/background.ts) |
 
@@ -43,3 +63,5 @@ landed, however slow the device. A log line appears when its event is over, and 
 - **Owner:** the background takes its swirl from Balatro. The table is laid out like Sanguosha, with player cards that
   show skill, points and name.
 - **Owner:** 8-bit pixel art, bouncy, and cards that move as if they were 3D.
+- **Owner:** everyone's time bar is visible, the points glow harder the higher they get, the host comes to the middle of the
+  table and has a gilded frame, and a floating tag points at whoever's turn it is.

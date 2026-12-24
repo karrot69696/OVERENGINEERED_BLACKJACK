@@ -18,8 +18,11 @@ get in each other's way. The logic is in [RoomCore](../../src/server/room-core.t
 | Nobody is connected | The room is deleted after 10 minutes, once its results are saved. |
 
 - A room holds 16 people: four seats, the rest watch. Seats go to whoever has waited longest.
-- The **room leader** is the person with a seat who has been there longest and is connected. They start the match and
-  choose the options, between matches only. Do not confuse them with the host (nhà cái), who changes every round.
+- The **room leader** is the person with a seat who has been there longest and is connected. Do not confuse them with the
+  host (nhà cái), who changes every round.
+- The leader starts the match and has two options. Whether skills change every round can be set between matches only. The
+  **waiting time** can change at any moment, applies to everyone, and is explained in [rules](../game/rules.md#time-to-answer).
+- A new room starts with the waiting time in its creator's settings.
 - Room codes are five letters without the ones that sound or look alike.
 - The result belongs to whoever sat there when the match started, even if a bot finished it.
 
@@ -27,6 +30,8 @@ get in each other's way. The logic is in [RoomCore](../../src/server/room-core.t
 
 - **Owner:** joining is by code or link only. There is no list of open rooms.
 - **Owner:** one to four people can start. Bots fill the rest.
+- **Owner:** the waiting time can be changed in the settings.
+- The waiting time belongs to the room, not to each player, because everybody waits for the slowest one.
 - The room uses no timers, only one alarm for the next thing due. That is what lets it sleep, which keeps it
   [free](hosting.md).
 - Rooms run in South-East Asia, close to the players.

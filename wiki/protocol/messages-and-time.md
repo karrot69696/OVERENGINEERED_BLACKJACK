@@ -9,7 +9,7 @@ The browser sends choices. The server sends what happened. All of them are in
 |---|---|
 | `answer` | Answers one question by its number. Late or illegal answers are ignored. |
 | `autoPass` | "Don't ask me until the next turn" |
-| `start` `options` | Room leader only, between matches |
+| `start` `options` | Room leader only. `start`, and whether skills change every round, only between matches. The waiting time at any moment. |
 | `emote` `leave` | |
 | `sync` | "Send me the whole table again" |
 
@@ -33,10 +33,15 @@ Animations must never eat into anyone's thinking time, and the server does not s
   animation takes means changing it there**, or clocks start too early.
 - The server adds up the lengths of what it has sent. A question's clock starts when those animations are over, and the
   server waits 1.5 seconds longer than the clock shows, for slow connections.
+- The rules say how long each kind of question lasts, and the room's waiting time multiplies that. When the leader changes
+  it, whoever is being asked at that moment gets the whole new time.
 - Bots answer at once. Their "thinking" is one more event with a length.
 - Clocks are sent as "time left", so devices never need to agree on the time.
 - The browser plays events one by one and shows a question when everything before it has been seen. If it falls behind,
   say after a locked phone, it speeds up, and skips ahead when the question should already be open.
+- News about the room (`room`) waits in the same line. With nobody left to ask, the server plays the last round to its end
+  at once and sends the bots away, while browsers still have half a minute of it to show. Taken at once, that news would
+  leave empty seats at a table where bots are still playing.
 
 ## A bad connection
 

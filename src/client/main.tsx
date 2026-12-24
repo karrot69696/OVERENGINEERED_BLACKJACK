@@ -20,7 +20,7 @@ let game!: Game;
 const stage = await Stage.create(document.getElementById('table')!, {
   onCard: (id) => game.tapCard(id),
   onSeat: (seat) => {
-    if (!game.tapSeat(seat)) inspected.set(seat);
+    if (!game.tapSeat(seat) && !game.plain) inspected.set(seat);
   },
 });
 game = new Game(stage);

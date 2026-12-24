@@ -1,21 +1,27 @@
 /**
  * A player at the table, laid out like a Sanguosha hero card: skill crest top
- * left, dealer badge top right, points as beads down the left edge, name below.
- * The whole card is one picture on a Slab, so it can tilt, flash and shake.
+ * left, points as beads down the left edge and on a chip, name below, and under
+ * it the time they have left. The host sits in a carved gold frame.
+ * The card itself is one picture on a Slab, so it can tilt, flash and shake.
  */
 import { CanvasSource, Container, Sprite, Texture } from 'pixi.js';
 import type { SeatStatus, SkillId } from '../../engine/index.ts';
 import { icon, SKILL_COLOUR, SKILL_TILE } from './art/icons.ts';
+import { pixels } from './art/light.ts';
 import { C, hex } from './art/palette.ts';
 import { Pix, textWidth } from './art/pix.ts';
 import { portrait, PORTRAIT } from './art/portraits.ts';
 import { vi } from '../i18n/vi.ts';
+import { ScoreChip } from './scoreChip.ts';
 import { Slab } from './slab.ts';
+import { popIn } from './text.ts';
 
 /** The frame, without the parts that hang over its edges. */
 export const FRAME = { w: PORTRAIT.w + 8, h: PORTRAIT.h + 8 } as const;
 const PAD = 22;
-const SHEET = { w: FRAME.w + PAD * 2, h: FRAME.h + 20 } as const;
+const TOP = 10;
+const SHEET = { w: FRAME.w + PAD * 2, h: FRAME.h + TOP + 18 } as const;
+const BAR = { w: FRAME.w + 8, h: 8 } as const;
 const FONT = '16px "LastDeal Pixel"';
 
 export interface SeatLook {
@@ -44,6 +50,9 @@ const DIGITS: Record<string, string[]> = {
   9: ['###', '#.#', '###', '..#', '###'],
 };
 
+const CROWN = ['..k...k...k..', '.kyk.kyk.kyk.', '.kyykyyykyyk.', '.kyyyyyyyyyk.', '.kyryyryyryk.', '.kaaaaaaaaak.', '..kkkkkkkkk..'];
+const GLINT = ['...w...', '...w...', '..www..', 'wwwwwww', '..www..', '...w...', '...w...'];
+
 export function digits(p: Pix, x: number, y: number, n: number, colour: string): void {
   [...String(n)].forEach((d, i) => p.bitmap(x + i * 4, y, DIGITS[d]!, colour));
 }
@@ -54,7 +63,10 @@ export class SeatView {
   readonly #pix = new Pix(SHEET.w, SHEET.h);
   readonly #source = new CanvasSource({ resource: this.#pix.canvas, scaleMode: 'linear' });
   readonly #timer = new Container();
+  readonly #burning = new Container();
   readonly #fill: Sprite;
+  readonly #chip = new ScoreChip();
+  readonly #glint: Sprite;
   #face: HTMLCanvasElement | null = null;
   #faceId = '';
   #key = '';
@@ -72,11 +84,20 @@ export class SeatView {
       s.position.set(x, y);
       return s;
     };
-    this.#fill = bar(FRAME.w - 4, 3, C.jade, -FRAME.w / 2 + 2, 1);
-    this.#timer.addChild(bar(FRAME.w, 5, C.ink, -FRAME.w / 2, 0), this.#fill);
-    this.#timer.y = FRAME.h / 2 + 11;
+    this.#fill = bar(BAR.w - 4, BAR.h - 4, C.jade, 0, 0);
+    const shine = bar(BAR.w - 4, 1, C.white, 0, 0);
+    shine.alpha = 0.5;
+    this.#burning.addChild(this.#fill, shine);
+    this.#burning.position.set(-BAR.w / 2 + 2, 2);
+    this.#timer.addChild(bar(BAR.w, BAR.h, C.ink, -BAR.w / 2, 0), bar(BAR.w - 2, BAR.h - 2, C.plum, -BAR.w / 2 + 1, 1), this.#burning);
+    this.#timer.y = FRAME.h / 2 + 10;
     this.#timer.visible = false;
-    this.slab.root.addChild(this.#timer);
+
+    const star = new Pix(7, 7).bitmap(0, 0, GLINT, C.white, { w: C.white });
+    this.#glint = new Sprite({ texture: pixels(star), anchor: 0.5 });
+    this.#chip.root.y = 17;
+    this.slab.root.addChildAt(this.#chip.behind, 0);
+    this.slab.root.addChild(this.#glint, this.#timer, this.#chip.root);
     this.root.addChild(this.slab.root);
   }
 
@@ -84,12 +105,14 @@ export class SeatView {
   timer(left: number | null): void {
     this.#timer.visible = left !== null;
     if (left === null) return;
-    this.#fill.width = Math.max(0, (FRAME.w - 4) * left);
+    this.#burning.scale.x = left;
     this.#fill.tint = hex(left > 0.5 ? C.jade : left > 0.25 ? C.gold : C.red);
   }
 
   set(look: SeatLook): void {
     this.look = look;
+    this.#chip.root.visible = look.goal > 0;
+    if (look.goal > 0) this.#chip.set(look.points, look.goal, FRAME.w / 2 + 5);
     if (look.portrait !== this.#faceId) {
       this.#faceId = look.portrait;
       void portrait(look.portrait).then((art) => {
@@ -109,11 +132,15 @@ export class SeatView {
     if (!look) return;
     const p = this.#pix;
     p.ctx.clearRect(0, 0, p.w, p.h);
-    const [fx, fy] = [PAD, 6];
+    const [fx, fy] = [PAD, TOP];
     const accent = look.skill ? SKILL_COLOUR[look.skill] : C.mauve;
 
-    p.panel(fx, fy, FRAME.w, FRAME.h, C.ink, [3, 2, 1]);
-    p.panel(fx + 1, fy + 1, FRAME.w - 2, FRAME.h - 2, look.acting ? C.gold : accent, [2, 1]);
+    if (look.host) {
+      this.#gild(p, fx, fy);
+    } else {
+      p.panel(fx, fy, FRAME.w, FRAME.h, C.ink, [3, 2, 1]);
+      p.panel(fx + 1, fy + 1, FRAME.w - 2, FRAME.h - 2, look.acting ? C.cream : accent, [2, 1]);
+    }
     p.rect(fx + 3, fy + 3, FRAME.w - 6, FRAME.h - 6, C.ink);
     const [px, py] = [fx + 4, fy + 4];
     if (this.#face) p.ctx.drawImage(this.#face, px, py);
@@ -139,6 +166,21 @@ export class SeatView {
     this.#source.update();
   }
 
+  /** The host's frame: twisted gold, a crown on top and a ruby on either side. */
+  #gild(p: Pix, x: number, y: number): void {
+    const [w, h] = [FRAME.w, FRAME.h];
+    p.panel(x - 4, y - 4, w + 8, h + 8, C.ink, [3, 2, 1]).panel(x - 3, y - 3, w + 6, h + 6, C.gold, [2, 1]);
+    p.shape(x - 2, y - 2, w + 4, h + 4, C.amber, (px, py) => (px + py) % 7 < 3);
+    p.rect(x - 1, y - 3, w + 2, 1, C.cream).rect(x - 3, y - 1, 1, h + 2, C.cream);
+    p.rect(x + w + 2, y - 1, 1, h + 2, C.brown).rect(x - 1, y + h + 2, w + 2, 1, C.brown);
+    p.rect(x + 2, y + 2, w - 4, h - 4, C.brown);
+    for (const side of [x - 4, x + w - 5]) {
+      p.panel(side, y + 34, 9, 13, C.ink, [2, 1]).panel(side + 1, y + 35, 7, 11, C.gold, [1]).panel(side + 2, y + 37, 5, 7, C.red, [1]);
+      p.rect(side + 3, y + 38, 1, 2, C.cream);
+    }
+    p.bitmap(x + w / 2 - 9, y - 9, CROWN, C.ink, { k: C.ink, y: C.gold, a: C.amber, r: C.red });
+  }
+
   #beads(p: Pix, x: number, y: number, { points, goal }: SeatLook): void {
     const step = (PORTRAIT.h - 20) / goal;
     p.rect(x, y + 17, 8, PORTRAIT.h - 17, '#1a1326cc');
@@ -149,10 +191,6 @@ export class SeatView {
       p.rect(x + 2, top, 5, h, on ? (i >= goal - 5 ? C.gold : C.jade) : '#ffffff22');
       if (on) p.rect(x + 2, top, 2, 1, C.white);
     }
-    const text = String(points);
-    const w = textWidth(p.ctx, text, FONT) + 7;
-    p.panel(x + 9, y + PORTRAIT.h - 26, w, 15, C.ink, [1]).panel(x + 10, y + PORTRAIT.h - 25, w - 2, 13, C.gold, [1]);
-    p.text(x + 13, y + PORTRAIT.h - 14, text, C.ink);
   }
 
   #stamp(p: Pix, x: number, y: number, look: SeatLook): void {
@@ -169,21 +207,39 @@ export class SeatView {
               : null;
     if (!stamp) return;
     const [text, back, front] = stamp;
-    const top = y + 33;
+    const top = y + 28;
     p.rect(x, top, PORTRAIT.w, 19, C.ink).rect(x, top + 1, PORTRAIT.w, 17, back);
     p.rect(x, top + 1, PORTRAIT.w, 1, '#ffffff66').rect(x, top + 16, PORTRAIT.w, 2, '#00000033');
     p.text(Math.round(x + (PORTRAIT.w - textWidth(p.ctx, text, FONT)) / 2), top + 15, text, front);
   }
 
-  #ribbon(p: Pix, x: number, y: number, { name, side, acting }: SeatLook): void {
+  #ribbon(p: Pix, x: number, y: number, { name, side, acting, host }: SeatLook): void {
     const w = Math.max(FRAME.w - 8, Math.ceil(textWidth(p.ctx, name, FONT)) + 11);
     const left = { left: x + 1, center: x + Math.round((FRAME.w - w) / 2), right: x + FRAME.w - w - 1 }[side];
     p.panel(left, y, w, 20, C.ink, [2, 1]);
-    p.panel(left + 1, y + 1, w - 2, 18, acting ? C.gold : C.plum, [1]).rect(left + 2, y + 16, w - 4, 2, acting ? C.amber : C.night);
+    const [back, shade] = acting ? [C.gold, C.amber] : host ? [C.wine, C.gold] : [C.plum, C.night];
+    p.panel(left + 1, y + 1, w - 2, 18, back, [1]).rect(left + 2, y + (host && !acting ? 17 : 16), w - 4, host && !acting ? 1 : 2, shade);
+    if (host && !acting) p.rect(left + 2, y + 1, w - 4, 1, C.gold);
     p.text(Math.round(left + (w - textWidth(p.ctx, name, FONT)) / 2), y + 15, name, acting ? C.ink : C.cream);
   }
 
   update(dt: number, time: number): void {
     this.slab.update(dt, time);
+    this.#chip.update(dt, time + this.slab.phase);
+    this.#twinkle(time + this.slab.phase);
+  }
+
+  /** Light catching the gold, somewhere else along the frame every time. */
+  #twinkle(time: number): void {
+    const beat = time * 0.9;
+    const t = beat % 1;
+    this.#glint.visible = this.look?.host === true && t < 0.5;
+    if (!this.#glint.visible) return;
+    const spin = Math.floor(beat) * 2.4; // the golden angle, so neighbours in time are far apart
+    const [x, y] = [Math.cos(spin), Math.sin(spin)];
+    const reach = Math.max(Math.abs(x), Math.abs(y)); // from a circle out to the rectangle
+    this.#glint.position.set((x / reach) * (FRAME.w / 2 + 1), (y / reach) * (FRAME.h / 2 + 1) - 4);
+    this.#glint.scale.set(popIn(Math.sin(t * 2 * Math.PI)));
+    this.#glint.rotation = t * 1.5;
   }
 }

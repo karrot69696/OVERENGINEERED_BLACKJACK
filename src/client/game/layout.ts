@@ -8,10 +8,10 @@ import { clamp } from './spring.ts';
 
 export const MIN = { w: 640, h: 360 } as const;
 
-/** Seen from your chair: the next player sits on your right, as in Sanguosha. */
+/** Seen from your chair: the next player sits on your right, as in Sanguosha. Two players face each other. */
 export type Place = 'me' | 'right' | 'top' | 'left';
-const PLACES: readonly Place[] = ['me', 'right', 'top', 'left'];
-export const placeOf = (seat: Seat, you: Seat | null, count = 4): Place => PLACES[(seat - (you ?? 0) + count) % count]!;
+const PLACES: Record<number, readonly Place[]> = { 2: ['me', 'top'], 4: ['me', 'right', 'top', 'left'] };
+export const placeOf = (seat: Seat, you: Seat | null, count: number): Place => PLACES[count]![(seat - (you ?? 0) + count) % count]!;
 
 export interface Bounds {
   w: number;
@@ -33,7 +33,7 @@ export function pickScale(deviceW: number, deviceH: number): number {
 
 export function seatSpot(place: Place, b: Bounds): Point {
   const edge = FRAME.w / 2 + 8;
-  const middle = clamp(b.h * 0.4, 130, b.h - 210);
+  const middle = clamp(b.h * 0.42, 130, b.h - 210); // leaves room for the turn tag above it and above your own seat
   switch (place) {
     case 'me':
       return { x: b.w - b.right - edge, y: b.h - FRAME.h / 2 - 20 };
@@ -42,8 +42,25 @@ export function seatSpot(place: Place, b: Bounds): Point {
     case 'left':
       return { x: b.left + edge, y: middle };
     case 'top':
-      return { x: b.w / 2 - 66, y: FRAME.h / 2 + 12 };
+      return { x: b.w / 2 - 66, y: FRAME.h / 2 + 15 }; // a host's crown reaches the edge of the screen
   }
+}
+
+/**
+ * The tip of the arrow on the "whose turn" tag. It hangs above a player, or below the one at the top.
+ * `x` is their middle and `shift` moves the words aside where they would leave the screen.
+ */
+export function turnSpot(place: Place, width: number, b: Bounds): { x: number; y: number; below: boolean; shift: number } {
+  const { x, y } = seatSpot(place, b);
+  const below = place === 'top';
+  const middle = clamp(x, b.left + 4 + width / 2, b.w - b.right - 4 - width / 2);
+  return { x, y: below ? y + FRAME.h / 2 + 20 : y - FRAME.h / 2 - 13, below, shift: middle - x };
+}
+
+/** Where a new host is shown to the table: `zoom` keeps the picture's pixels whole, `reach` is how far down it goes. */
+export function throneSpot(b: Bounds, pixel: number): Point & { zoom: number; reach: number } {
+  const zoom = Math.max(1, Math.round(clamp((b.h * 0.5) / FRAME.h, 1.7, 2.6) * pixel) / pixel);
+  return { x: b.w / 2, y: b.h * 0.37, zoom, reach: (FRAME.h / 2 + 8) * zoom };
 }
 
 export const deckSpot = (b: Bounds): Point => ({ x: b.w - b.right - 26, y: 34 });

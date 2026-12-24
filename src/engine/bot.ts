@@ -25,6 +25,8 @@ export function botAnswer(ask: Ask, table: Table, random: () => number): Answer 
       return mind.react(ask);
     case 'pick':
       return mind.pick(ask);
+    case 'look':
+      return { do: 'pass' };
   }
 }
 

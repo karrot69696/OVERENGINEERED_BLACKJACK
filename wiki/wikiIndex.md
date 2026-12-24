@@ -61,6 +61,7 @@ flowchart LR
 |---|---|
 | Table layout, how events become animation, how cards move | [table-and-animation.md](client/table-and-animation.md) |
 | Buttons, picking cards and players, keys, screens, settings | [controls-and-screens.md](client/controls-and-screens.md) |
+| What the tutorial teaches, and how it plays the same way every time | [tutorial.md](client/tutorial.md) |
 | Sound effects, using an audio file, music | [sound.md](client/sound.md) |
 | Portraits, card faces, icons, colours, fonts, Vietnamese text | [art-and-text.md](client/art-and-text.md) |
 

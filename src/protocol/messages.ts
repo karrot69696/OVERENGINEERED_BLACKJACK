@@ -16,6 +16,10 @@ export const CODE_ALPHABET = 'ABCDEFGHKLMNPQRSTUVXY';
 export const CODE_LENGTH = 5;
 export const CODE_PATTERN = new RegExp(`^[${CODE_ALPHABET}]{${CODE_LENGTH}}$`);
 
+/** What the room leader can choose. All times to answer are multiplied by it, so 1 is how the rules have them. */
+export const ASK_TIMES = [0.5, 1, 1.5, 2, 3] as const;
+export type AskTime = (typeof ASK_TIMES)[number];
+
 export const EMOTES = ['lendi', 'runtay', 'ngon', 'thoixong', 'bao', 'cay', 'tinhqua', 'hehe'] as const;
 export type EmoteId = (typeof EMOTES)[number];
 
@@ -37,11 +41,14 @@ const Answer = v.variant('do', [
   v.strictObject({ do: v.literal('pass') }),
 ]);
 
+const AskTime = v.picklist(ASK_TIMES);
+export const NewRoom = v.object({ askTime: v.optional(AskTime, 1) });
+
 export const ClientMessage = v.variant('t', [
   v.strictObject({ t: v.literal('answer'), ask: id, answer: Answer }),
   /** "Stop asking me until the next turn." */
   v.strictObject({ t: v.literal('autoPass'), on: v.boolean() }),
-  v.strictObject({ t: v.literal('options'), shuffleSkills: v.boolean() }),
+  v.strictObject({ t: v.literal('options'), shuffleSkills: v.optional(v.boolean()), askTime: v.optional(AskTime) }),
   v.strictObject({ t: v.literal('start') }),
   v.strictObject({ t: v.literal('leave') }),
   v.strictObject({ t: v.literal('emote'), id: v.picklist(EMOTES) }),
@@ -89,6 +96,7 @@ export interface RoomView {
   seats: SeatView[];
   watching: number;
   shuffleSkills: boolean;
+  askTime: AskTime;
   /** The last finished match, best first. */
   results: Result[] | null;
   /** Whether that match counted towards statistics. */

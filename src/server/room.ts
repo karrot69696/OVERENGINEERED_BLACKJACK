@@ -1,6 +1,6 @@
 /** The Durable Object: one per room. Sockets, storage and the alarm clock around RoomCore. */
 import { DurableObject } from 'cloudflare:workers';
-import { CLOSE, parseClientMessage, type ServerMessage } from '../protocol/messages.ts';
+import { CLOSE, parseClientMessage, type AskTime, type ServerMessage } from '../protocol/messages.ts';
 import type { Env } from './env.ts';
 import { Outbox } from './outbox.ts';
 import { newRoomState, RoomCore, type Person, type RoomPorts, type RoomState } from './room-core.ts';
@@ -49,9 +49,9 @@ export class Room extends DurableObject<Env> {
   }
 
   /** False when the code is taken. */
-  create(code: string): boolean {
+  create(code: string, askTime: AskTime): boolean {
     if (this.#core) return false;
-    this.#core = this.#open(newRoomState(code, Date.now()));
+    this.#core = this.#open(newRoomState(code, Date.now(), askTime));
     this.#store();
     return true;
   }

@@ -1,4 +1,5 @@
 /** Questions the engine puts to players, and the answers it accepts. */
+import type { Face } from './cards.ts';
 import type { Mode, Seat, SkillId } from './table.ts';
 
 /** What a player has to choose from. The engine lists every legal option up front. */
@@ -50,8 +51,19 @@ export interface PickAsk {
   choices: ChoiceSpec;
 }
 
-export type Ask = ActionAsk | ReactAsk | PickAsk;
-export type AskDraft = Omit<ActionAsk, 'id'> | Omit<ReactAsk, 'id'> | Omit<PickAsk, 'id'>;
+/** Cards only you may see. The table waits until you pass, which here means "seen enough". */
+export interface LookAsk {
+  id: number;
+  kind: 'look';
+  seat: Seat;
+  ms: number;
+  skill: SkillId;
+  /** The next card comes first. */
+  faces: Face[];
+}
+
+export type Ask = ActionAsk | ReactAsk | PickAsk | LookAsk;
+export type AskDraft = Omit<ActionAsk, 'id'> | Omit<ReactAsk, 'id'> | Omit<PickAsk, 'id'> | Omit<LookAsk, 'id'>;
 
 export type Answer =
   | { do: 'hit' }
@@ -93,13 +105,14 @@ export function isLegal(ask: Ask, answer: Answer): boolean {
         return false;
     }
   }
+  if (ask.kind === 'look') return answer.do === 'pass';
   if (answer.do === 'pass') return ask.kind === 'react';
   return answer.do === 'pick' && choiceFits(ask.choices, answer.choice);
 }
 
 /** What happens when the clock runs out: stand, battle the next player in line, pass, or pick at random. */
 export function timeoutAnswer(ask: Ask, random: () => number): Answer {
-  if (ask.kind === 'react') return { do: 'pass' };
+  if (ask.kind === 'react' || ask.kind === 'look') return { do: 'pass' };
   if (ask.kind === 'action') {
     return ask.stand ? { do: 'stand' } : { do: 'battle', seat: ask.battle[0]! };
   }

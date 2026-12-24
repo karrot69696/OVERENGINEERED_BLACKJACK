@@ -1,0 +1,165 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { botAnswer, handValue, type Ask, type Table } from '../src/engine/index.ts';
+import type { StageView } from '../src/client/game/stage.ts';
+import { LESSON } from '../src/client/i18n/lesson.ts';
+import type { ServerMessage } from '../src/protocol/messages.ts';
+import { newRoomState, RoomCore } from '../src/server/room-core.ts';
+import { dice } from './simulate.ts';
+
+// The few things the browser code asks of its surroundings before it draws anything.
+vi.stubGlobal('window', globalThis);
+vi.stubGlobal('matchMedia', () => ({ matches: false }));
+const { Game } = await import('../src/client/game/game.ts');
+const { Lesson } = await import('../src/client/game/lesson.ts');
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => void vi.useRealTimers());
+
+/** The browser's game with a canvas that only takes notes. */
+function browser() {
+  const shown: { view: StageView; table: Table }[] = [];
+  const played: string[] = [];
+  const game = new Game({
+    fx: { shakeOn: false },
+    speed: 1,
+    landed: () => true,
+    play: (e: { t: string }) => played.push(e.t),
+    reset: () => {},
+    show: (view: StageView) => view.table && shown.push({ view, table: structuredClone(view.table) }),
+  } as never);
+  return { game, shown, played };
+}
+
+/** One player's screen, fed by a real room. `shown` is everything the table looked like, moment by moment. */
+function seatedAt(seed: number) {
+  const random = dice(seed);
+  const { game, shown } = browser();
+  let asks: Ask[] = [];
+  const room = new RoomCore(newRoomState('ABCDE', Date.now()), {
+    send: (_id, sent) => {
+      const message = JSON.parse(JSON.stringify(sent)) as ServerMessage;
+      if ('waiting' in message) asks = message.waiting.asks;
+      game.receive(message);
+    },
+    close: () => {},
+    finished: () => {},
+    random,
+    key: () => Array.from({ length: 8 }, () => Math.floor(random() * 2 ** 32)),
+    newId: () => 'match',
+  });
+  game.send = (message) => void room.receive('an', message, Date.now());
+  room.join({ id: 'an', name: 'An', portrait: 'hero-1', guest: true }, Date.now());
+
+  /** Answers whatever is on screen the way a bot would. */
+  const act = async (): Promise<void> => {
+    if (game.view.value.panel) game.send({ t: 'answer', ask: asks[0]!.id, answer: botAnswer(asks[0]!, game.view.value.table!, random) });
+    await vi.advanceTimersByTimeAsync(300);
+  };
+  return { game, room, shown, act };
+}
+
+it('keeps everyone at the table until the last round has played out', async () => {
+  const { game, room, shown, act } = seatedAt(3);
+  game.send({ t: 'start' });
+  while (room.state.match) await act();
+  expect(game.view.value.busy).toBe(true); // the room is done, the screen is not
+  while (game.view.value.busy) await act();
+
+  const rounds = new Set<number>();
+  for (const { view, table } of shown) {
+    if (table.round === 0) continue;
+    if (view.seats.some((s) => s.name === '' || !s.online)) rounds.add(table.round);
+  }
+  expect([...rounds]).toEqual([]);
+  expect(game.view.value.log.map((l) => l.text).filter((text) => /^ | {2}|^(rút|dùng|dằn)/.test(text))).toEqual([]);
+  expect(game.view.value).toMatchObject({ table: null, room: { playing: false } });
+});
+
+describe('the tutorial', () => {
+  /** Goes through it the way a learner does: read, then press the only thing that can be pressed. */
+  async function learn(returnFirst: 8 | 5) {
+    const { game, shown, played } = browser();
+    const lesson = new Lesson({ name: 'An', portrait: 'hero-1' }, game);
+    game.send = lesson.send;
+    lesson.start();
+    const me = () => game.view.value.table!.seats[0]!;
+    const story: { say: string; total: number; points: number; press: string }[] = [];
+    while (!lesson.coach.value.over) {
+      while (game.view.value.busy) await vi.advanceTimersByTimeAsync(200);
+      const { say, more } = lesson.coach.value;
+      const total = handValue(me().hand.map((c) => ({ face: c.face!, bonus: c.bonus })));
+      const open = () => game.view.value.panel?.buttons.filter((b) => b.blocked === undefined).map((b) => b.id) ?? [];
+      const press = async (id: string) => {
+        game.view.value.panel!.buttons.find((b) => b.id === id)!.press();
+        await vi.advanceTimersByTimeAsync(1);
+      };
+      expect(game.view.value.clock).toBeNull(); // nobody is rushed
+      story.push({ say: say!, total, points: me().points, press: more ? 'next' : open().join() });
+      if (more) {
+        expect(open()).toEqual([]);
+        lesson.next();
+      } else {
+        await press(open()[0]!);
+        if (game.view.value.panel) {
+          // Trả Hàng: choose the card, unless there is only one to choose, and confirm.
+          const { cards, chosenCards } = shown.at(-1)!.view;
+          if (chosenCards.length === 0) game.tapCard([...cards].find((id) => me().hand.find((c) => c.id === id)!.face!.rank === returnFirst)!);
+          expect(open()).toEqual(['confirm', 'cancel']);
+          await press('confirm');
+        }
+      }
+    }
+    return { story, played, shown };
+  }
+
+  it.each([8, 5] as const)('tells the truth about the cards at every step, returning the %i first', async (returnFirst) => {
+    const { story, played } = await learn(returnFirst);
+    expect(story).toEqual([
+      { say: LESSON.hello, total: 0, points: 0, press: 'next' },
+      { say: LESSON.firstHit, total: 9, points: 0, press: 'hit' },
+      { say: LESSON.secondHit, total: 15, points: 0, press: 'hit' },
+      { say: LESSON.stand, total: 21, points: 0, press: 'stand' },
+      { say: LESSON.battle, total: 21, points: 0, press: 'next' },
+      { say: LESSON.won, total: 21, points: 2, press: 'next' },
+      { say: LESSON.skills, total: 15, points: 2, press: 'next' },
+      { say: LESSON.returnNine, total: 24, points: 2, press: 'skill' },
+      { say: LESSON.thirdHit, total: 15, points: 2, press: 'hit' },
+      { say: LESSON.returnMore, total: 23, points: 2, press: 'skill' },
+      { say: LESSON.returnLast, total: returnFirst === 8 ? 15 : 18, points: 2, press: 'skill' },
+      { say: LESSON.lastHit, total: 10, points: 2, press: 'hit' },
+      { say: LESSON.blackjack, total: 21, points: 5, press: 'next' },
+    ]);
+    // Numbers the coach mentions out loud.
+    for (const { say, total } of story) {
+      const said = [...say.matchAll(/(\d+) nút/g)].map((m) => Number(m[1]));
+      if (say !== LESSON.hello && say !== LESSON.won && said.length > 0) expect(said).toContain(total);
+    }
+    expect(played.filter((t) => t === 'roundStarted')).toHaveLength(2);
+    expect(played).toContain('cardMoved');
+  });
+
+  it('shows the battle it talks about, and no skills before they are taught', async () => {
+    const { shown } = await learn(8);
+    const battles = shown.filter(({ table }) => table.seats[1]!.hand.length === 3 && table.seats[1]!.hand.every((c) => c.faceUp));
+    expect(handValue(battles[0]!.table.seats[1]!.hand.map((c) => ({ face: c.face!, bonus: 0 })))).toBe(25);
+    const plain = new Map<number, Set<boolean>>();
+    for (const { view, table } of shown) plain.set(table.round, (plain.get(table.round) ?? new Set()).add(view.plain));
+    expect([...plain.get(1)!]).toEqual([true]);
+    expect([...plain.get(2)!]).toEqual([false]);
+  });
+
+  it('takes no other move than the one being taught', async () => {
+    const { game } = browser();
+    const lesson = new Lesson({ name: 'An', portrait: 'hero-1' }, game);
+    lesson.start();
+    lesson.next();
+    while (game.view.value.busy) await vi.advanceTimersByTimeAsync(200);
+    const before = structuredClone(game.view.value.table);
+    for (let ask = 0; ask < 5; ask++) lesson.send({ t: 'answer', ask, answer: { do: 'stand' } });
+    lesson.send({ t: 'sync' });
+    lesson.next();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(game.view.value.table).toEqual(before);
+    expect(lesson.coach.value.say).toBe(LESSON.firstHit);
+  });
+});
