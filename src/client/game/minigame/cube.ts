@@ -1,5 +1,7 @@
 /** A player in a minigame: a cube with their picture on the front. */
 import { CanvasSource, Container, Graphics, Sprite, Texture } from 'pixi.js';
+import type { Suit } from '../../../engine/index.ts';
+import type { Dir } from '../../../engine/minigames/grid.ts';
 import type { Runner } from '../../../engine/minigames/runner.ts';
 import { C } from '../art/palette.ts';
 import { Pix } from '../art/pix.ts';
@@ -13,6 +15,7 @@ export interface Person {
   colour: string;
   /** The same, in the shade. */
   shade: string;
+  suit: Suit;
 }
 
 const HALF = METRE / 2;
@@ -21,6 +24,8 @@ const DEPTH = 9;
 const FULL = Math.PI * 2;
 /** A jump takes half a second, and so does the somersault. */
 const SOMERSAULT = FULL / 0.5;
+/** How far it leans over while it slides. */
+const LEAN = 0.1;
 
 /** What just happened to a cube, for whoever makes noise and sparks. */
 export type Moment = 'jump' | 'land' | 'crash' | 'back';
@@ -39,6 +44,7 @@ export class Cube {
   /** How long ago the wings beat. */
   #beat = 1;
   #before: Pick<Runner, 'vy' | 'grounded' | 'crashes' | 'down'> | null = null;
+  #way: Dir | null = null;
 
   constructor(person: Person, winged: boolean) {
     this.#person = person;
@@ -90,6 +96,16 @@ export class Cube {
     this.#beat = Math.min(1, this.#beat + dt / 0.28);
     const flutter = this.#beat < 1 ? Math.cos(this.#beat * FULL) : 0.8 + Math.sin(this.#age * 9) * 0.2;
     this.#wing!.scale.set(2, 2 * flutter);
+  }
+
+  /** Slides over the floor that way. Every turn squeezes it a little. */
+  slide(way: Dir | null, dt: number): void {
+    if (way !== this.#way) this.#stretch.snap(0.8);
+    this.#way = way;
+    const lean = way === 'right' ? LEAN : way === 'left' ? -LEAN : 0;
+    this.#turn += (lean - this.#turn) * (1 - Math.exp(-dt * 16));
+    this.#stretch.to = 1;
+    this.idle(dt);
   }
 
   /** Bounces once, for the joy of it. */

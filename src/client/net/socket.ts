@@ -25,8 +25,11 @@ export class RoomSocket {
     this.#connect();
   }
 
-  send = (message: ClientMessage): void => {
-    if (this.#ws?.readyState === WebSocket.OPEN) this.#ws.send(JSON.stringify(message));
+  /** Returns false when the line is down. */
+  send = (message: ClientMessage): boolean => {
+    if (this.#ws?.readyState !== WebSocket.OPEN) return false;
+    this.#ws.send(JSON.stringify(message));
+    return true;
   };
 
   close(): void {

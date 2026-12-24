@@ -38,7 +38,7 @@ import {
 import { redact } from './view.ts';
 
 /** Bump when a change would make old answers replay differently. */
-export const ENGINE_VERSION = 4;
+export const ENGINE_VERSION = 5;
 
 /** Per-player counts for the end screen and saved statistics. */
 export interface Tally {
@@ -131,7 +131,9 @@ function setUpRound(state: MatchState): void {
   const { table, rng, rules } = state;
   const first = table.round === 0;
   const count = table.seats.length;
-  const host = first ? randomInt(rng, count) : (table.host + 1) % count;
+  // Whoever is trying out a minigame has the first turn, so that they need not wait for it.
+  const eager = rules.rigged && rules.rigged !== 'never' ? rules.rigged.seat : null;
+  const host = !first ? (table.host + 1) % count : eager === null ? randomInt(rng, count) : (eager + count - 1) % count;
   const skills = first || rules.shuffleSkills ? dealSkills(state, host) : table.seats.map((s) => s.skill);
   state.deck = shuffle(rng, freshDeck());
   state.knownBy = {};
@@ -156,7 +158,9 @@ function setUpRound(state: MatchState): void {
 /** Everyone gets a different skill. Whoever needs a disguise gets one that nobody else holds. */
 function dealSkills({ rng, rules, table }: MatchState, host: Seat): SkillId[] {
   const { rigged } = rules;
-  const inPlay = SKILL_IDS.filter((id) => (rules.shuffleSkills || !SKILLS[id].neverHost) && !(rigged === 'never' && id === 'anhEm'));
+  // Nobody can cancel a minigame that is being tried out.
+  const missing: SkillId | null = rigged && (rigged === 'never' ? 'anhEm' : 'batBai');
+  const inPlay = SKILL_IDS.filter((id) => (rules.shuffleSkills || !SKILLS[id].neverHost) && id !== missing);
   for (;;) {
     const skills = shuffle(rng, inPlay).slice(0, table.seats.length);
     if (rigged && rigged !== 'never' && skills[rigged.seat] !== 'anhEm') continue; // shuffled again until it fits

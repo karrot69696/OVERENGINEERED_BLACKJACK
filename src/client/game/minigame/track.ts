@@ -7,11 +7,11 @@ import { vi } from '../../i18n/vi.ts';
 import { C, hex } from '../art/palette.ts';
 import { Fx } from '../fx.ts';
 import type { Bounds } from '../layout.ts';
-import { PixelText } from '../text.ts';
 import { capital, depths, FLAG, flag, ground, heaven, layers, METRE, moon, pole, rope, shaft, sign, sky, spike, stack, type Layer } from './art.ts';
-import { Ranking, TimeLeft } from './board.ts';
+import { Overhead } from './board.ts';
 import { Cube, type Person } from './cube.ts';
 import type { Race } from './race.ts';
+import type { Scene } from './show.ts';
 
 /** Room below the line on which they run. */
 const BELOW = 98;
@@ -27,7 +27,7 @@ interface Prop {
   to: number;
 }
 
-export class Track {
+export class Track implements Scene {
   readonly root = new Container();
   readonly #race: Race;
   readonly #people: readonly Person[];
@@ -49,9 +49,7 @@ export class Track {
   readonly #flags: Sprite[] = [];
   readonly #record: Sprite;
   readonly #cubes: Cube[];
-  readonly #clock = new TimeLeft();
-  readonly #ranking: Ranking;
-  readonly #how: PixelText;
+  readonly #overhead: Overhead;
   #bounds: Bounds = { w: 640, h: 360, left: 0, right: 0 };
   #pixel = 1;
   #floor = 0;
@@ -60,7 +58,6 @@ export class Track {
   #lag = 0;
   #trail = 0;
   #flag = 0;
-  #second: number | null = null;
   #stopped = false;
 
   constructor(race: Race, people: readonly Person[], you: Seat | null, screen: Fx) {
@@ -87,19 +84,22 @@ export class Track {
     this.#record = plain(C.gold);
     this.#record.alpha = 0.4;
     this.#cubes = people.map((person) => new Cube(person, game === 'lachLuat'));
-    this.#ranking = new Ranking(people, you);
-    this.#how = new PixelText('', { align: 'center' });
+    this.#overhead = new Overhead(people, you);
     this.#world.addChild(this.#things, this.#record);
     // You are in front of everyone else.
     for (const seat of [...people.keys()].sort((a, b) => Number(a === you) - Number(b === you))) this.#world.addChild(this.#cubes[seat]!.root);
     this.#world.addChild(this.#sparks.root);
-    this.root.addChild(this.#far, this.#depths, this.#ground, this.#world, this.#ranking.root, this.#clock.root, this.#how);
+    this.root.addChild(this.#far, this.#depths, this.#ground, this.#world, this.#overhead.root);
+  }
+
+  get middle(): number {
+    return this.#bounds.w / 2;
   }
 
   /** `pixel` is the size of a screen pixel in art pixels. Everything moves by whole ones, or it would shimmer. */
   resize(bounds: Bounds, pixel: number): void {
     [this.#bounds, this.#pixel] = [bounds, pixel];
-    const { w, h, left } = bounds;
+    const { w, h } = bounds;
     const flying = this.#race.game.game === 'lachLuat';
     this.#floor = Math.round(flying ? (h + SKY * METRE) / 2 : h - BELOW);
     this.#heaven.setSize(w, h);
@@ -113,9 +113,7 @@ export class Track {
       sprite.width = w;
       sprite.y = this.#floor - look.up - look.texture.height;
     }
-    this.#clock.root.position.set(Math.round(w / 2), 6);
-    this.#ranking.root.position.set(left + 6, 8);
-    this.#how.position.set(Math.round(w / 2), this.#floor + (flying ? -20 : 40));
+    this.#overhead.place(bounds, { x: w / 2, y: this.#floor + (flying ? -20 : 40) });
     this.#build();
   }
 
@@ -156,12 +154,10 @@ export class Track {
     this.#flag = -1; // so that the flags get their colours again
   }
 
-  /** What to do, for as long as you have not done it. */
   remind(text: string): void {
-    this.#how.set(text);
+    this.#overhead.remind(text);
   }
 
-  /** The results are up. Nothing moves or makes a sound any more. */
   stop(): void {
     this.#stopped = true;
   }
@@ -174,20 +170,7 @@ export class Track {
     race.racers.forEach((_, seat) => this.#move(seat, dt, now));
     this.#sparks.update(dt);
     this.#scroll();
-    const left = race.game.playMs - race.elapsed(now);
-    this.#clock.show(left, race.game.playMs);
-    this.#tick(left);
-    this.#ranking.show(race.metres, vi.minigame.metres, race.racers.map((r) => r.lost), dt);
-    const mine = this.#you === null ? null : race.racers[this.#you]!.run;
-    this.#how.visible = mine !== null && !mine.steered && left > 0;
-    this.#how.alpha = left < race.game.playMs - 1500 ? 0.6 + Math.sin(now / 90) * 0.4 : 1; // somebody has not noticed that it is on
-  }
-
-  /** The last seconds can be heard. */
-  #tick(left: number): void {
-    const second = Math.ceil(left / 1000);
-    if (second !== this.#second && second > 0 && second <= 5) sfx.play('warn');
-    this.#second = second;
+    this.#overhead.show(race, dt, now);
   }
 
   /** Whoever is watching goes with the one in front. */
@@ -233,7 +216,7 @@ export class Track {
       this.#sparks.burst(at, [colour, shade, C.cream, C.ink], mine ? 46 : 16, mine ? 230 : 130);
       if (mine) {
         this.#screen.rumble(0.55);
-        this.#sparks.say({ x: at.x, y: Math.max(at.y - 40, 60 - this.#floor) }, vi.minigames[this.#race.game.game].oops, { size: 2, colour: C.red }, 0.7, 14);
+        this.#sparks.say({ x: at.x, y: Math.max(at.y - 40, 60 - this.#floor) }, vi.minigame.crash[this.#race.game.game], { size: 2, colour: C.red }, 0.7, 14);
         sfx.play('crash');
       }
     }

@@ -24,6 +24,9 @@ import {
   type Seat,
   type Tally,
 } from '../engine/index.ts';
+import { finalTiles, settleTurn } from '../engine/minigames/arena.ts';
+import { LATE_MS, type Turn } from '../engine/minigames/grid.ts';
+import { isRace } from '../engine/minigames/index.ts';
 import { metresOf, reach, stepsIn, type Runner } from '../engine/minigames/runner.ts';
 import {
   CLOSE,
@@ -50,8 +53,6 @@ const MAX_PEOPLE = 16;
 const EMOTE_GAP = 1_200;
 /** Steps a cube may be ahead of our clock: a browser's runs a little differently. */
 const AHEAD = 15;
-/** Reports come twice a second. One in so many steps is written down, in case the room has to be woken from storage. */
-const WRITE_DOWN = 300;
 
 export interface Person {
   id: string;
@@ -95,8 +96,10 @@ export interface RoomState {
    * Only its owner is told. The table sees the usual time, or the difference would give them away.
    */
   decoys?: Record<number, { ends: number; ms: number }>;
-  /** The last believable report from each player in a minigame, by ask id. */
+  /** In a race: the last believable report from each player, by ask id. */
   runs?: Record<number, Runner>;
+  /** On a board: every turn of each player, by ask id. Everything else follows from those. */
+  turns?: Record<number, Turn[]>;
   /** See the message `rig`. */
   rig?: Rig | null;
   results: Result[] | null;
@@ -152,13 +155,13 @@ export function newRoomState(code: string, now: number, askTime: AskTime = 1): R
 }
 
 export class RoomCore {
-  readonly state: RoomState & Required<Pick<RoomState, 'decoys' | 'runs'>>;
+  readonly state: RoomState & Required<Pick<RoomState, 'decoys' | 'runs' | 'turns'>>;
   readonly #ports: RoomPorts;
   #match: Match | null;
   #lastEmote = new Map<string, number>();
 
   constructor(state: RoomState, ports: RoomPorts) {
-    this.state = { ...state, askTime: state.askTime ?? 1, decoys: state.decoys ?? {}, runs: state.runs ?? {} }; // rooms saved before these existed lack them
+    this.state = { ...state, askTime: state.askTime ?? 1, decoys: state.decoys ?? {}, runs: state.runs ?? {}, turns: state.turns ?? {} }; // rooms saved before these existed lack them
     this.#ports = ports;
     this.#match = state.match && Match.restore(state.match.save);
   }
@@ -189,7 +192,7 @@ export class RoomCore {
       state.busyUntil = now;
       state.deadlines = {};
       state.decoys = {};
-      state.runs = {}; // a minigame starts over
+      [state.runs, state.turns] = [{}, {}]; // a minigame starts over
       this.#advance(now);
     }
   }
@@ -209,8 +212,8 @@ export class RoomCore {
 
   // -------------------------------------------------------------- messages
 
-  /** Returns true when the room changed and must be saved. */
-  receive(personId: string, message: ClientMessage, now: number): boolean {
+  /** Returns true when the room changed and must be saved, and 'soon' when that can wait for a few seconds. */
+  receive(personId: string, message: ClientMessage, now: number): boolean | 'soon' {
     const member = this.#member(personId);
     if (!member) return false;
     const { state } = this;
@@ -255,9 +258,11 @@ export class RoomCore {
           this.#broadcast({ t: 'emote', seat: member.seat, id: message.id });
         }
         return false;
-      case 'run': {
+      case 'run':
+      case 'turn': {
         const ask = this.#match?.asks.find((a) => a.id === message.ask && a.seat === member.seat && a.kind === 'game');
-        return ask !== undefined && this.#follow(ask, message.run, now);
+        if (!ask) return false;
+        return message.t === 'run' ? this.#follow(ask, message.run, now) : this.#turn(ask, message.turn, now);
       }
       case 'rig':
         if (!this.#ports.testing || !leads || state.match) return false;
@@ -280,45 +285,69 @@ export class RoomCore {
       if (this.#online() && now >= this.state.idleSince! + ABANDONED_TTL) this.#endMatch(now);
       return;
     }
+    let scores: number[] | undefined; // once for everybody, because on a board they hang together
     for (const ask of match.asks) {
-      if (now >= this.#closes(ask)) match.submit(ask.id, this.#tooLate(ask));
+      if (now >= this.#closes(ask)) match.submit(ask.id, ask.kind === 'game' ? { do: 'score', score: (scores ??= this.#scores())[ask.seat]! } : timeoutAnswer(ask, this.#ports.random));
     }
     this.#advance(now);
   }
 
-  /** What counts when nobody has answered in time. In a minigame that is as far as they were seen to get, if they are still here. */
-  #tooLate(ask: Ask): Answer {
-    if (ask.kind !== 'game') return timeoutAnswer(ask, this.#ports.random);
-    const run = this.#playerAt(ask.seat)?.awaySince === null ? this.state.runs[ask.id] : undefined;
-    return { do: 'score', score: run ? metresOf(run) : 0 };
+  /** What everyone has reached in a minigame when time is up, seat by seat. Whoever is not here has nothing. */
+  #scores(): number[] {
+    const { state } = this;
+    const { asks, table } = this.#match!;
+    const known = <T>(kept: Record<number, T>): (T | undefined)[] => table.seats.map((_, seat) => kept[asks.find((a) => a.seat === seat)?.id ?? -1]);
+    const reached = isRace(table.minigame!)
+      ? known(state.runs).map((run) => (run ? metresOf(run) : 0))
+      : finalTiles(table.minigame!, table.seats.map((_, seat) => !this.#playerAt(seat)), known(state.turns).map((turns) => turns ?? []));
+    return reached.map((score, seat) => (typeof this.#playerAt(seat)?.awaySince === 'number' ? 0 : score));
+  }
+
+  /** Milliseconds since a minigame started. */
+  #elapsed(ask: Ask, now: number): number {
+    return now - this.state.deadlines[ask.id]! + NETWORK_GRACE + this.#match!.table.minigame!.playMs;
   }
 
   /**
-   * A player's browser says where their cube is. It moves the cube itself, so all we can tell is whether that is possible:
-   * nobody gets further than somebody who never crashes. Returns true when the room should be saved.
+   * A player's browser says where their cube is in a race. It moves the cube itself, so all we can tell is whether that is
+   * possible: nobody gets further than somebody who never crashes.
    */
-  #follow(ask: Ask, run: Runner, now: number): boolean {
+  #follow(ask: Ask, run: Runner, now: number): boolean | 'soon' {
     const { state } = this;
-    const { game, playMs } = this.#match!.table.minigame!;
+    const minigame = this.#match!.table.minigame!;
+    if (!isRace(minigame)) return false;
     const before = state.runs[ask.id];
-    const end = stepsIn(playMs);
-    const started = state.deadlines[ask.id]! - NETWORK_GRACE - playMs;
-    const inTime = run.tick <= Math.min(end, stepsIn(now - started) + AHEAD) && run.tick >= (before?.tick ?? 0);
-    const farEnough = run.best <= reach(game, run.tick) + 0.01 && run.best >= (before?.best ?? 0) && run.x <= run.best;
+    const end = stepsIn(minigame.playMs);
+    const inTime = run.tick <= Math.min(end, stepsIn(this.#elapsed(ask, now)) + AHEAD) && run.tick >= (before?.tick ?? 0);
+    const farEnough = run.best <= reach(minigame.game, run.tick) + 0.01 && run.best >= (before?.best ?? 0) && run.x <= run.best;
     if (!inTime || !farEnough) return false;
     state.runs[ask.id] = run;
     for (const m of state.members) {
       if (m.awaySince === null && m.seat !== ask.seat) this.#ports.send(m.id, { t: 'run', seat: ask.seat, run });
     }
-    if (run.tick < end) return Math.floor(run.tick / WRITE_DOWN) > Math.floor((before?.tick ?? 0) / WRITE_DOWN);
+    if (run.tick < end) return 'soon';
     this.#match!.submit(ask.id, { do: 'score', score: metresOf(run) });
     this.#advance(now);
     return true;
   }
 
-  /** When the server stops waiting for an answer. */
+  /** Somebody turns on a board. From when on that counts is decided here, and everyone is told, whoever did it included. */
+  #turn(ask: Ask, wish: Turn, now: number): false | 'soon' {
+    const minigame = this.#match!.table.minigame!;
+    if (isRace(minigame)) return false;
+    const turns = this.state.turns[ask.id] ?? [];
+    const turn = settleTurn(minigame, turns, wish, this.#elapsed(ask, now));
+    if (!turn) return false;
+    this.state.turns[ask.id] = [...turns, turn];
+    this.#broadcast({ t: 'turn', seat: ask.seat, turn });
+    return 'soon';
+  }
+
+  /** When the server stops waiting for an answer. On a board that is as soon as no turn could count any more. */
   #closes(ask: Ask): number {
-    return Math.min(this.state.deadlines[ask.id]!, this.state.decoys[ask.id]?.ends ?? Infinity);
+    const { minigame } = this.#match!.table;
+    const early = minigame && !isRace(minigame) ? NETWORK_GRACE - LATE_MS : 0;
+    return Math.min(this.state.deadlines[ask.id]! - early, this.state.decoys[ask.id]?.ends ?? Infinity);
   }
 
   /** True once the room has been empty long enough to delete. */
@@ -410,7 +439,8 @@ export class RoomCore {
     state.decoys = Object.fromEntries(
       match.asks.flatMap((ask) => ('decoy' in ask && ask.decoy ? [[ask.id, state.decoys[ask.id] ?? this.#pretend(match)]] : [])),
     );
-    state.runs = Object.fromEntries(match.asks.flatMap(({ id }) => (state.runs[id] ? [[id, state.runs[id]]] : [])));
+    const open = <T>(kept: Record<number, T>): Record<number, T> => Object.fromEntries(match.asks.flatMap(({ id }) => (kept[id] ? [[id, kept[id]]] : [])));
+    [state.runs, state.turns] = [open(state.runs), open(state.turns)];
     for (const m of state.members) {
       if (m.awaySince !== null) continue;
       const events = output.flatMap(({ views }) => views[m.seat ?? SEATS] ?? []);
@@ -435,7 +465,9 @@ export class RoomCore {
     for (const ask of this.#match!.asks) {
       const player = this.#playerAt(ask.seat);
       const gone = player && player.awaySince !== null && now >= player.awaySince + AWAY_GRACE;
-      if (!player || (gone && ask.kind !== 'game')) { // nobody plays a minigame for somebody else
+      // Nobody plays a minigame for somebody else, and what a bot has on a board is only known once everybody is done.
+      if (ask.kind === 'game' && (player || !isRace(this.#match!.table.minigame!))) continue;
+      if (!player || gone) {
         return { ask, answer: botAnswer(ask, viewOf(this.#match!.state, ask.seat), this.#ports.random) };
       }
       if (ask.kind === 'react' && player.autoPass) return { ask, answer: { do: 'pass' } };
@@ -483,7 +515,7 @@ export class RoomCore {
     state.match = null;
     state.deadlines = {};
     state.decoys = {};
-    state.runs = {};
+    [state.runs, state.turns] = [{}, {}];
     state.members = state.members.filter((m) => m.awaySince === null || now < m.awaySince + AWAY_GRACE);
     this.#fillSeats();
     this.#noteIdle(now);
@@ -585,6 +617,7 @@ export class RoomCore {
           endsIn: (decoy ? decoy.ends + NETWORK_GRACE : (this.state.deadlines[a.id] ?? now)) - now,
           ms: decoy?.ms ?? this.#timeFor(a),
           ...(this.state.runs[a.id] && { run: this.state.runs[a.id] }),
+          ...(this.state.turns[a.id] && { turns: this.state.turns[a.id] }),
         };
       }),
     };

@@ -1,19 +1,18 @@
 import { describe, expect, it } from 'vitest';
-import type { Minigame } from '../src/engine/index.ts';
-import { botScore, pilotFor } from '../src/engine/minigames/pilot.ts';
+import { RACE_IDS, type RaceGame, type RaceId } from '../src/engine/index.ts';
+import { botMetres, pilotFor } from '../src/engine/minigames/pilot.ts';
 import { DOWN, metresOf, reach, type Runner } from '../src/engine/minigames/runner.ts';
 import { Race, type Driver } from '../src/client/game/minigame/race.ts';
 
-const GAMES = ['chayNo', 'lachLuat'] as const;
 const PLAY = 30_000;
 const START = 5000;
-const game = (id: Minigame['game']): Minigame => ({ game: id, seed: 5, playMs: PLAY });
+const game = (id: RaceId): RaceGame => ({ game: id, seed: 5, playMs: PLAY });
 
 /** One page with a race on it. */
-function page(id: Minigame['game'], drivers: Driver[] = ['you', 'bot', 'other', 'other']) {
+function page(id: RaceId, drivers: Driver[] = ['you', 'bot', 'other', 'other']) {
   const sent: Runner[] = [];
   const race = new Race(game(id), drivers, (run) => sent.push(JSON.parse(JSON.stringify(run)) as Runner));
-  race.start(START + PLAY, []);
+  race.start(START + PLAY, [], 0);
   return { race, sent, me: race.racers[0]! };
 }
 
@@ -27,7 +26,7 @@ function play({ race, me }: ReturnType<typeof page>, from: number, to: number, {
   }
 }
 
-describe.each(GAMES)('your own cube in %s', (id) => {
+describe.each(RACE_IDS)('your own cube in %s', (id) => {
   it('gets as far on a slow screen as on a fast one, and says so twice a second', () => {
     for (const rate of [60, 144]) {
       const mine = page(id);
@@ -75,21 +74,21 @@ describe.each(GAMES)('your own cube in %s', (id) => {
     play(before, START, START + 12_000);
     const known = before.sent.at(-1)!;
     const after = new Race(game(id), ['you', 'bot', 'other', 'other'], () => {});
-    after.start(START + PLAY, [known]);
+    after.start(START + PLAY, [{ run: known }], START + 15_000);
     after.update(START + 15_000);
     expect(after.racers[0]!.run).toMatchObject({ tick: 900, best: known.best, flag: known.flag, steered: true });
-    after.start(START + PLAY + 40, [{ ...known, best: 0 }]); // the server repeats itself
+    after.start(START + PLAY + 40, [{ run: { ...known, best: 0 } }], START + 15_100); // the server repeats itself
     expect(after.racers[0]!.run.best).toBe(known.best);
     expect(after.ends).toBe(START + PLAY);
   });
 });
 
-describe.each(GAMES)('the others in %s', (id) => {
+describe.each(RACE_IDS)('the others in %s', (id) => {
   it('bots end where the server says they do', () => {
     const { race } = page(id, ['bot', 'bot', 'bot', 'bot']);
     race.update(START + 7000);
     race.update(START + PLAY + 1);
-    expect(race.metres).toEqual([0, 1, 2, 3].map((seat) => botScore(game(id), seat)));
+    expect(race.scores).toEqual([0, 1, 2, 3].map((seat) => botMetres(game(id), seat)));
   });
 
   it('are drawn close to where they really are, without jumping about', () => {
@@ -149,7 +148,7 @@ describe.each(GAMES)('the others in %s', (id) => {
     race.heard(0, { ...run, best: 200 }); // that is you
     race.heard(1, { ...run, best: 200 }); // and that is a bot
     race.update(START + 2000);
-    expect(race.metres.every((m) => m < 30)).toBe(true);
+    expect(race.scores.every((m) => m < 30)).toBe(true);
     expect(metresOf(race.racers[2]!.run)).toBe(0);
   });
 });
@@ -160,4 +159,12 @@ it('knows whether the server still means the same game', () => {
   expect(race.is(game('chayNo'), START + PLAY + 40_000)).toBe(false); // it started over
   expect(race.is(game('lachLuat'), START + PLAY)).toBe(false);
   expect(new Race(game('chayNo'), ['you'], () => {}).is(game('chayNo'), 123)).toBe(true);
+});
+
+it('believes the latest news about the end for as long as it has not begun', () => {
+  const { race } = page('chayNo');
+  race.start(START + PLAY + 700, [], START - 1000); // everybody was gone for a blink, and the countdown started over
+  expect(race.ends).toBe(START + PLAY + 700);
+  race.start(START + PLAY, [], START + 900);
+  expect(race.ends).toBe(START + PLAY + 700);
 });

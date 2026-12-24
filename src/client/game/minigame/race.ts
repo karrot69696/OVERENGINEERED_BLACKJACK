@@ -1,14 +1,13 @@
 /**
- * A minigame as this page sees it. Your own cube obeys your presses at once, whatever the connection is like. What the
- * others do is heard twice a second and guessed in between, and bots are simply steered here as well, because they do
- * the same thing on every computer.
- *
- * Nothing in here draws. The track looks at it for every frame.
+ * A race as this page sees it. Your own cube obeys your presses at once, whatever the connection is like. What the others
+ * do is heard twice a second and guessed in between, and bots are simply steered here as well, because they do the same
+ * thing on every computer.
  */
-import type { Minigame, Seat } from '../../../engine/index.ts';
+import type { RaceGame, Seat } from '../../../engine/index.ts';
 import { courseOf, type Course } from '../../../engine/minigames/course.ts';
 import { botPilot, pilotFor, type Pilot } from '../../../engine/minigames/pilot.ts';
 import { metresOf, miss, newRunner, reportOf, step, stepsIn, STEPS_PER_SECOND, type Runner } from '../../../engine/minigames/runner.ts';
+import { Contest, type Known } from './contest.ts';
 
 /** So many steps lie between two reports to the server. A crash is told at once. */
 const REPORT = 30;
@@ -31,12 +30,9 @@ export interface Racer {
   lost: boolean;
 }
 
-export class Race {
-  readonly game: Minigame;
+export class Race extends Contest<RaceGame> {
   readonly course: Course;
   readonly racers: readonly Racer[];
-  /** When time is up, on this page's own clock. null until the server has said it. */
-  ends: number | null = null;
   readonly #pilots: (Pilot | null)[];
   /** The step in which each of the others was last heard of. */
   readonly #heard: number[];
@@ -45,8 +41,8 @@ export class Race {
   #pressed = false;
   #held = false;
 
-  constructor(game: Minigame, drivers: readonly Driver[], report: (run: Runner) => void) {
-    this.game = game;
+  constructor(game: RaceGame, drivers: readonly Driver[], report: (run: Runner) => void) {
+    super(game);
     this.course = courseOf(game);
     this.#steps = stepsIn(game.playMs);
     this.#report = report;
@@ -58,21 +54,13 @@ export class Race {
     });
   }
 
-  /** The server says when it ends. `runs` is how far everyone was last seen, for a page that was only just loaded. */
-  start(ends: number, runs: readonly (Runner | undefined)[]): void {
-    const fresh = this.ends === null;
-    this.ends ??= ends;
+  protected override learn(known: readonly (Known | undefined)[], fresh: boolean): void {
     this.racers.forEach((racer, seat) => {
-      const run = runs[seat];
+      const run = known[seat]?.run;
       if (!run || !this.course.flags[run.flag]) return;
       if (racer.driver === 'other') this.heard(seat, run);
       else if (racer.driver === 'you' && fresh) racer.run = { ...run };
     });
-  }
-
-  /** Is this still the one the server is talking about? After everybody was gone it starts over, at another time. */
-  is(game: Minigame, ends: number): boolean {
-    return this.game.game === game.game && this.game.seed === game.seed && (this.ends === null || Math.abs(this.ends - ends) < 1000);
   }
 
   press(): void {
@@ -81,11 +69,6 @@ export class Race {
 
   release(): void {
     this.#held = false;
-  }
-
-  /** Milliseconds since the start, and less than 0 before it. */
-  elapsed(now: number): number {
-    return this.ends === null ? -Infinity : now - this.ends + this.game.playMs;
   }
 
   /** Steps that should be behind everyone by now, with the part of the next one that has already passed. */
@@ -110,8 +93,7 @@ export class Race {
     else racer.slip = { x: racer.slip.x + gap.x, y: racer.slip.y + gap.y };
   }
 
-  /** Brings everyone up to now. */
-  update(now: number): void {
+  override update(now: number): void {
     const due = Math.floor(this.#due(now));
     if (due < 1) {
       this.#pressed = false; // too early
@@ -163,8 +145,16 @@ export class Race {
     };
   }
 
-  /** Metres so far, seat by seat. */
-  get metres(): number[] {
+  /** Metres. */
+  override get scores(): number[] {
     return this.racers.map(({ run }) => metresOf(run));
+  }
+
+  override get lost(): boolean[] {
+    return this.racers.map((racer) => racer.lost);
+  }
+
+  override get idle(): boolean {
+    return this.racers.some(({ driver, run }) => driver === 'you' && !run.steered);
   }
 }

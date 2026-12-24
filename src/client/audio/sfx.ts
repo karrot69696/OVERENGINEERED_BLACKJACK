@@ -176,6 +176,10 @@ const SOUNDS = {
   flap: () => (hiss({ from: 700, to: 1500, for: 0.09, sharp: 0.8, gain: 0.3 }), tone({ from: 260 * wobble(), to: 430, for: 0.07, wave: 'triangle', gain: 0.14 })),
   crash: () => (hiss({ from: 1600, to: 220, for: 0.26, sharp: 0.6, gain: 0.5 }), tone({ from: 300, to: 60, for: 0.26, wave: 'sawtooth', gain: 0.12 })),
   flag: () => run([5, 9], 0.06, { gain: 0.09, for: 0.12 }),
+  /** One more plot of land. A long streak climbs. */
+  plot: (n: number) => tone({ from: note(n), for: 0.07, wave: 'triangle', gain: 0.13 }),
+  /** This one belonged to somebody. */
+  rob: (n: number) => (hiss({ from: 2400, to: 900, for: 0.07, gain: 0.3 }), tone({ from: note(3 + n), to: note(5 + n), for: 0.09, gain: 0.1 })),
   /** Off they go. */
   go: () => [5, 7, 10].forEach((s) => tone({ from: note(s), for: 0.45, gain: 0.08 })),
   /** The mask comes off. */

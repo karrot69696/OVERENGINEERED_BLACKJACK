@@ -8,7 +8,8 @@ The browser sends choices. The server sends what happened. All of them are in
 | From the browser | |
 |---|---|
 | `answer` | Answers one question by its number. Late or illegal answers are ignored. |
-| `run` | Where your cube is in a [minigame](../game/minigames.md#who-moves-what): twice a second, and at once after a crash. Anything impossible is ignored. |
+| `run` | Where your cube is in [a race](../game/minigames.md#who-moves-what): twice a second, and at once after a crash. Anything impossible is ignored. |
+| `turn` | On [the board](../game/minigames.md#who-moves-what): which way you turn, and in which beat. |
 | `autoPass` | "Don't ask me until the next turn" |
 | `start` `options` | Room leader only. `start`, and whether skills change every round, only between matches. The waiting time at any moment. |
 | `emote` `leave` | |
@@ -20,7 +21,8 @@ The browser sends choices. The server sends what happened. All of them are in
 | `room` | Who is here, who leads, the options, the last results |
 | `sync` | The whole table as you may see it, when you join, come back or ask for it |
 | `events` | What happened, then who the table is waiting for |
-| `run` | Where somebody else's cube is |
+| `run` | Where somebody else's cube is in a race |
+| `turn` | Somebody turns on the board. You hear about your own turns too, because the server decides from which beat on they count. |
 | `emote` | |
 | `bye` | Why the connection is about to close. A browser may take ten seconds to notice the closing itself. |
 
@@ -42,7 +44,10 @@ Animations must never eat into anyone's thinking time, and the server does not s
 - A false question to [somebody in disguise](../game/skills.md#the-disguise) has two clocks: the real one, 3 to 5 seconds and
   sent to that player only, and the one everybody else sees, which is that of a real question.
 - A minigame is one question to all four, with one clock for the countdown and the game together. No browser can answer it. The
-  server does, with the last `run` it believed: when that one was the end of the game, or when time is up.
+  server does. In a race that is the last `run` it believed, as soon as that one was the end of the game, or when time is up. On
+  the board it counts everybody's plots two thirds of a second after the end, when no turn can arrive in time any more.
+- Whoever joins or comes back in the middle of a minigame gets the last `run` of each player, or all of their turns, together
+  with the clocks.
 - Clocks are sent as "time left", so devices never need to agree on the time.
 - The browser plays events one by one and shows a question when everything before it has been seen. If it falls behind,
   say after a locked phone, it speeds up, and skips ahead when the question should already be open.

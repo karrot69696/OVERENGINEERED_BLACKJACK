@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { placesOf, rewardsOf, type Minigame } from '../src/engine/index.ts';
+import { placesOf, RACE_IDS, rewardsOf, type RaceGame, type RaceId } from '../src/engine/index.ts';
 import { byMetre, courseOf, PIECES, type Course, type Piece } from '../src/engine/minigames/course.ts';
-import { botScore, pilotFor } from '../src/engine/minigames/pilot.ts';
+import { botMetres, pilotFor } from '../src/engine/minigames/pilot.ts';
 import { BODY, DOWN, metresOf, miss, newRunner, reach, reportOf, SKY, step, stepsIn, STEPS_PER_SECOND, type Runner } from '../src/engine/minigames/runner.ts';
 
-const game = (id: Minigame['game'], seed = 1): Minigame => ({ game: id, seed, playMs: 30_000 });
-const GAMES = ['chayNo', 'lachLuat'] as const;
+const game = (id: RaceId, seed = 1): RaceGame => ({ game: id, seed, playMs: 30_000 });
 const END = stepsIn(30_000);
 
 /** Runs until `until` says stop, steered by whatever `press` says. */
@@ -24,7 +23,7 @@ describe('places and points', () => {
     expect(rewardsOf([50, 50, 50, 50], [3, 2, 1])).toEqual([3, 3, 3, 3]);
   });
 
-  it('are worth nothing without a single metre, whatever the place', () => {
+  it('are worth nothing without a score, whatever the place', () => {
     expect(rewardsOf([0, 40, 0, 0], [3, 2, 1])).toEqual([0, 3, 0, 0]);
     expect(rewardsOf([0, 0, 0, 0], [3, 2, 1])).toEqual([0, 0, 0, 0]);
   });
@@ -68,7 +67,7 @@ describe('the obstacles', () => {
   });
 });
 
-describe.each(GAMES)('a course of %s', (id) => {
+describe.each(RACE_IDS)('a course of %s', (id) => {
   it('can be run without a scratch, whatever the seed', () => {
     for (let seed = 1; seed <= 500; seed++) {
       const course = courseOf(game(id, seed));
@@ -90,7 +89,7 @@ describe.each(GAMES)('a course of %s', (id) => {
   });
 });
 
-describe.each(GAMES)('a cube in %s', (id) => {
+describe.each(RACE_IDS)('a cube in %s', (id) => {
   const course = courseOf(game(id));
 
   it('lies there for a moment after a crash and goes on from the last flag, but keeps its best', () => {
@@ -170,9 +169,9 @@ describe('flying', () => {
 });
 
 it('bots get the same distance every time, a believable one, and seldom the same as each other', () => {
-  for (const id of GAMES) {
-    const metres = Array.from({ length: 120 }, (_, i) => [0, 1, 2, 3].map((seat) => botScore(game(id, i + 1), seat)));
-    expect(metres[5]).toEqual([0, 1, 2, 3].map((seat) => botScore(game(id, 6), seat)));
+  for (const id of RACE_IDS) {
+    const metres = Array.from({ length: 120 }, (_, i) => [0, 1, 2, 3].map((seat) => botMetres(game(id, i + 1), seat)));
+    expect(metres[5]).toEqual([0, 1, 2, 3].map((seat) => botMetres(game(id, 6), seat)));
     const all = metres.flat().sort((a, b) => a - b);
     expect(all[0]).toBeGreaterThan(10);
     expect(all.at(-1)).toBeLessThanOrEqual(reach(id, END));

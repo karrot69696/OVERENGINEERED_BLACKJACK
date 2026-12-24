@@ -6,7 +6,9 @@
  * on screen. They wait in a queue and play one at a time, and a question only
  * appears once everything before it has been shown.
  */
-import { applyEvent, DEFAULT_RULES, findCard, type Face, type Minigame, type Seat, type Table, type TableAnswer, type TableAsk, type TableEvent } from '../../engine/index.ts';
+import { applyEvent, DEFAULT_RULES, findCard, isRace, type Face, type Minigame, type Seat, type Table, type TableAnswer, type TableAsk, type TableEvent } from '../../engine/index.ts';
+import type { Turn } from '../../engine/minigames/grid.ts';
+import type { Runner } from '../../engine/minigames/runner.ts';
 import type { ClientMessage, EmoteId, RoomView, ServerMessage, Waiting } from '../../protocol/messages.ts';
 import { durationOf, NETWORK_GRACE } from '../../protocol/pacing.ts';
 import { sfx } from '../audio/sfx.ts';
@@ -14,7 +16,9 @@ import { settings } from '../settings.ts';
 import { Store } from '../store.ts';
 import { Controls, type Panel } from './controls.ts';
 import { describe } from './log.ts';
+import type { Contest } from './minigame/contest.ts';
 import { Race } from './minigame/race.ts';
+import { Scramble } from './minigame/scramble.ts';
 import type { Stage } from './stage.ts';
 
 type Step = { event: TableEvent } | { waiting: Waiting; at: number } | { room: RoomView };
@@ -41,11 +45,11 @@ export interface Snapshot {
   /** Bẻ Lái's glimpse of the deck: the cards still to come, next one first. null is one you know nothing about. */
   foresight: readonly (Face | null)[];
   /** A minigame has taken over the screen. */
-  race: Race | null;
+  contest: Contest | null;
   log: readonly { id: number; text: string; strong: boolean }[];
 }
 
-const EMPTY: Snapshot = { room: null, table: null, panel: null, clock: null, waitingFor: [], autoPass: false, busy: false, showing: null, plain: false, foresight: [], race: null, log: [] };
+const EMPTY: Snapshot = { room: null, table: null, panel: null, clock: null, waitingFor: [], autoPass: false, busy: false, showing: null, plain: false, foresight: [], contest: null, log: [] };
 const LOG_LENGTH = 80;
 /** If the server stays silent this long after an answer, ask it where things stand. */
 const ANSWER_TIMEOUT = 3000;
@@ -53,7 +57,8 @@ const ANSWER_TIMEOUT = 3000;
 export class Game {
   readonly view = new Store<Snapshot>(EMPTY);
   readonly emotes = new Store<{ seat: Seat; id: EmoteId; key: number } | null>(null);
-  send: (message: ClientMessage) => void = () => {};
+  /** Returns false when there is no line to send it on. */
+  send: (message: ClientMessage) => boolean = () => false;
   /** Leaves skills out of the picture. The tutorial starts that way. */
   plain = false;
 
@@ -68,8 +73,10 @@ export class Game {
   #clocks: Clock[] = [];
   #ask: TableAsk | null = null;
   /** The minigame everyone is in, and the question it is the answer to. */
-  #race: Race | null = null;
-  #raceAsk: number | null = null;
+  #contest: Contest | null = null;
+  #contestAsk: number | null = null;
+  /** The last news about who is being waited for. It may still be in the queue. */
+  #latest: Waiting | null = null;
   #autoPass = false;
   #foresight: readonly (Face | null)[] = [];
   /** The cards you are being shown right now. They go away once you have seen enough. */
@@ -91,8 +98,11 @@ export class Game {
   // ----------------------------------------------------------------- input
 
   receive(message: ServerMessage): void {
-    if (message.t === 'run') return this.#race?.heard(message.seat, message.run); // many times a second, and only the canvas cares
+    // Many times a second, and only the canvas cares.
+    if (message.t === 'run') return void (this.#contest instanceof Race && this.#contest.heard(message.seat, message.run));
+    if (message.t === 'turn') return this.#turned(message.seat, message.turn);
     clearTimeout(this.#watchdog);
+    if ('waiting' in message) this.#latest = message.waiting;
     switch (message.t) {
       case 'room':
         // The bots leave as soon as the server has played the match to its end. On screen they are
@@ -154,7 +164,7 @@ export class Game {
   clear(): void {
     clearTimeout(this.#watchdog);
     this.#halt();
-    this.#room = this.#table = this.#ask = this.#peek = this.#race = this.#raceAsk = null;
+    this.#room = this.#table = this.#ask = this.#peek = this.#contest = this.#contestAsk = this.#latest = null;
     this.#clocks = [];
     this.#log = [];
     this.#controls.ask(null, null, this.name);
@@ -166,6 +176,7 @@ export class Game {
     const people = (r: RoomView): number => r.seats.filter((s) => s.kind === 'human').length;
     if (this.#room && people(room) > people(this.#room)) sfx.play('join');
     this.#room = room;
+    this.#rollCall();
   }
 
   name = (seat: Seat): string => this.#room?.seats[seat]?.name ?? '';
@@ -229,8 +240,8 @@ export class Game {
     if (!table) return;
     const foresight = this.#recall(event, table);
     applyEvent(table, event);
-    if (event.t === 'minigameStarted') this.#race = this.#newRace(event);
-    else if (event.t !== 'minigameEnded') this.#race = null; // its results have been seen
+    if (event.t === 'minigameStarted') this.#contest = this.#newContest(event);
+    else if (event.t !== 'minigameEnded') this.#contest = null; // its results have been seen
     this.#showing = event.t;
     this.#foresight = foresight.slice(0, table.deckCount);
     this.#peek = event.t === 'deckPeeked' ? event.faces : null;
@@ -252,31 +263,49 @@ export class Game {
   #settle(waiting: Waiting, at: number): void {
     this.#autoPass = waiting.autoPass;
     const ask = waiting.asks[0] ?? null;
-    this.#raceAsk = ask?.kind === 'game' ? ask.id : null;
+    this.#contestAsk = ask?.kind === 'game' ? ask.id : null;
     this.#ask = ask?.kind === 'game' ? null : ask;
-    this.#settleRace(waiting, at);
+    this.#settleContest(waiting, at);
     if (this.#ask?.kind === 'look') this.#foresight = this.#peek = this.#ask.faces; // after a reload the question is all there is
     else this.#peek = null;
     this.#clocks = waiting.clocks.map((c) => ({ seat: c.seat, ends: at + c.endsIn - NETWORK_GRACE, ms: c.ms }));
   }
 
-  #newRace(game: Minigame): Race {
-    const you = this.#room?.you;
-    const drivers = (this.#room?.seats ?? []).map((s, seat) => (seat === you ? 'you' : s.kind === 'bot' ? 'bot' : s.online ? 'other' : 'away'));
-    return new Race(game, drivers, (run) => this.#raceAsk !== null && this.send({ t: 'run', ask: this.#raceAsk, run }));
+  #newContest(game: Minigame): Contest {
+    const { seats, you } = this.#room ?? { seats: [], you: null };
+    const tell = (news: { run: Runner } | { turn: Turn }): boolean => {
+      const ask = this.#contestAsk;
+      return ask !== null && this.send('run' in news ? { t: 'run', ask, ...news } : { t: 'turn', ask, ...news });
+    };
+    if (!isRace(game)) return new Scramble(game, seats.map((s) => s.kind === 'bot'), you, (turn) => tell({ turn }));
+    const drivers = seats.map((s, seat) => (seat === you ? 'you' : s.kind === 'bot' ? 'bot' : s.online ? 'other' : 'away'));
+    return new Race(game, drivers, (run) => tell({ run }));
   }
 
-  /** The race that is on, or the one that this page came too late for. The server knows when it ends. */
-  #settleRace({ clocks }: Waiting, at: number): void {
+  /** The minigame that is on, or the one that this page came too late for. The server knows when it ends. */
+  #settleContest({ clocks }: Waiting, at: number): void {
     const game = this.#table?.minigame;
     if (!game) {
-      this.#race = null;
+      this.#contest = null;
       return;
     }
     const clock = clocks.find((c) => c.kind === 'game');
     const ends = clock && at + clock.endsIn - NETWORK_GRACE;
-    if (!this.#race || (ends !== undefined && !this.#race.is(game, ends))) this.#race = this.#newRace(game);
-    if (ends !== undefined) this.#race.start(ends, this.#race.racers.map((_, seat) => clocks.find((c) => c.seat === seat)?.run));
+    if (!this.#contest || (ends !== undefined && !this.#contest.is(game, ends))) this.#contest = this.#newContest(game);
+    if (ends !== undefined) this.#contest.start(ends, this.#table!.seats.map((_, seat) => clocks.find((c) => c.seat === seat)), performance.now());
+    this.#rollCall();
+  }
+
+  /** On a board nobody can tell from somebody's silence whether they are gone. */
+  #rollCall(): void {
+    if (this.#contest instanceof Scramble) this.#contest.lost = this.#room?.seats.map((s) => !s.online) ?? [];
+  }
+
+  /** A turn is said only once, so it also has to reach a board that this page has yet to open. */
+  #turned(seat: Seat, turn: Turn): void {
+    const clock = this.#latest?.clocks.find((c) => c.kind === 'game' && c.seat === seat);
+    if (clock) (clock.turns ??= []).push(turn);
+    if (!this.#running && this.#contest instanceof Scramble) this.#contest.heard(seat, turn);
   }
 
   // ---------------------------------------------------------------- output
@@ -311,7 +340,7 @@ export class Game {
       about: this.#controls.about,
       peek: this.#peek,
       clocks: this.#clocks,
-      race: this.#race,
+      contest: this.#contest,
     });
     this.view.set({
       room,
@@ -324,7 +353,7 @@ export class Game {
       showing: this.#showing,
       plain: this.plain,
       foresight: this.#foresight,
-      race: this.#race,
+      contest: this.#contest,
       log: this.#log,
     });
   }

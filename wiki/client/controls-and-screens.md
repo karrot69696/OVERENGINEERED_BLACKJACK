@@ -28,9 +28,11 @@ server. The buttons themselves are drawn by [Hud](../../src/client/ui/hud.tsx).
 
 ### In a minigame
 
-- In both games there is one thing to do: **press**. The whole screen is the button, for a finger or a mouse, and so are the
-  space bar and ↑. The screen says so until you have done it once.
-- In CHẠY NỢ, keep it down and the cube jumps again whenever it lands.
+- **In a race** there is one thing to do: press. The whole screen is the button, for a finger or a mouse, and so are the space
+  bar and ↑. In CHẠY NỢ, keep it down and the cube jumps again whenever it lands.
+- **On the board** you say which way: drag anywhere on the screen, or use the arrows or WASD. A short move of the finger is
+  enough, and it need not leave the glass between two turns. An arrow at your cube shows at once where it is going to go.
+- The screen says how it works until you have done it once.
 - The table's buttons are gone and its keys do nothing until the results are over, because S, R and D would play a card.
 
 ## Screens

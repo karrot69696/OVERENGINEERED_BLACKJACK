@@ -5,7 +5,7 @@
  * Everything is in metres. The cube is one metre wide, and 0 is the floor.
  */
 import { randomInt, seedRng, type RngState } from '../rng.ts';
-import type { Minigame, MinigameId } from './index.ts';
+import type { RaceGame, RaceId } from './index.ts';
 import { reach, SKY, stepsIn } from './runner.ts';
 
 /** A stack can be landed on. Everything else hurts from every side. */
@@ -29,7 +29,7 @@ export interface Gap {
 }
 
 export interface Course {
-  game: MinigameId;
+  game: RaceId;
   things: Thing[];
   /** Whoever crashes goes back to the last one they passed. The first one is the start. */
   flags: { x: number; y: number }[];
@@ -44,7 +44,7 @@ export interface Course {
 /** There is always more of it than anyone can run, so that nobody sees the end of the world. */
 const BEYOND = 30;
 
-export function courseOf({ game, seed, playMs }: Minigame): Course {
+export function courseOf({ game, seed, playMs }: RaceGame): Course {
   const rng = seedRng([seed, 0, 0, 0, 0, 0, 0, 0]);
   const goal = reach(game, stepsIn(playMs));
   const course: Course = { game, things: [], flags: [], jumps: [], gaps: [], near: [] };

@@ -6,6 +6,7 @@
  */
 import * as v from 'valibot';
 import { MINIGAME_IDS, type Ask, type Seat, type SkillId, type Table, type TableEvent, type Tally } from '../engine/index.ts';
+import { DIRS, type Turn } from '../engine/minigames/grid.ts';
 import type { Runner } from '../engine/minigames/runner.ts';
 
 export const SEATS = 4;
@@ -63,8 +64,10 @@ export const ClientMessage = v.variant('t', [
   v.strictObject({ t: v.literal('start') }),
   v.strictObject({ t: v.literal('leave') }),
   v.strictObject({ t: v.literal('emote'), id: v.picklist(EMOTES) }),
-  /** Where your cube is in the minigame that is being asked about. */
+  /** Where your cube is in the race that is being asked about. */
   v.strictObject({ t: v.literal('run'), ask: id, run: Run }),
+  /** On a board nobody says where they are, only which way they turn, and in which beat. */
+  v.strictObject({ t: v.literal('turn'), ask: id, turn: v.strictObject({ beat: count, dir: v.picklist(DIRS) }) }),
   /** Only `npm run dev` listens to this. */
   v.strictObject({ t: v.literal('rig'), rig: Rig }),
   /** The client lost its place, for instance after a long time in the background. */
@@ -136,8 +139,10 @@ export interface Clock {
   endsIn: number;
   /** Full length of the timer. */
   ms: number;
-  /** Minigames: where their cube was last heard of. */
+  /** In a race: where their cube was last heard of. */
   run?: Runner;
+  /** On a board: every turn they have made. */
+  turns?: Turn[];
 }
 
 export type ServerMessage =
@@ -146,8 +151,10 @@ export type ServerMessage =
   | { t: 'sync'; table: Table; waiting: Waiting }
   | { t: 'events'; events: TableEvent[]; waiting: Waiting }
   | { t: 'emote'; seat: Seat; id: EmoteId }
-  /** Somebody else's cube in a minigame. */
+  /** Somebody else's cube in a race. */
   | { t: 'run'; seat: Seat; run: Runner }
+  /** Somebody turns, from this beat on. Whoever did it hears this too, because the server may have had to move it. */
+  | { t: 'turn'; seat: Seat; turn: Turn }
   /** Said just before closing. The runtime can keep a closed line up for ten seconds, and browsers report nothing until it is gone. */
   | { t: 'bye'; code: number };
 

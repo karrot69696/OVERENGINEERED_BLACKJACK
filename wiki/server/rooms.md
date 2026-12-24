@@ -27,6 +27,12 @@ get in each other's way. The logic is in [RoomCore](../../src/server/room-core.t
 - Room codes are five letters without the ones that sound or look alike.
 - The result belongs to whoever sat there when the match started, even if a bot finished it.
 
+## A room that is interrupted
+
+- Everything is saved whenever it changes, so a room that is put to sleep, moved or restarted goes on where it was.
+- What happens inside a minigame changes too often for that. It is saved at the latest 5 seconds after it happened, and a timer
+  keeps the room awake until then. So after a crash of the server, up to 5 seconds of a minigame are missing.
+
 ## Decisions
 
 - **Owner:** joining is by code or link only. There is no list of open rooms.
@@ -34,5 +40,5 @@ get in each other's way. The logic is in [RoomCore](../../src/server/room-core.t
 - **Owner:** the waiting time can be changed in the settings.
 - The waiting time belongs to the room, not to each player, because everybody waits for the slowest one.
 - The room uses no timers, only one alarm for the next thing due. That is what lets it sleep, which keeps it
-  [free](hosting.md).
+  [free](hosting.md). The one exception is [saving a minigame](#a-room-that-is-interrupted).
 - Rooms run in South-East Asia, close to the players.

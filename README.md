@@ -80,9 +80,9 @@ browsers built into Zalo, Messenger and similar apps, so people there play as gu
 | Command | What it checks | Time |
 |---|---|---|
 | `npm run typecheck` | Types, including "did every new event and skill get handled everywhere?" | seconds |
-| `npm test` | Rules, skills, rooms, and hundreds of simulated matches: no leaked cards, none lost, identical after a restart | 10 s |
-| `npm run test:e2e` | The real server: sign-in, sockets, a full match, a minigame, the database | 40 s |
-| `npm run test:browser` | Real Chrome windows, some of them phones as on a wifi: four people in a match, one person against bots, one in the tutorial, two in each minigame. Needs Google Chrome. | 1 to 2 min |
+| `npm test` | Rules, skills, rooms, and hundreds of simulated matches: no leaked cards, none lost, identical after a restart | 20 s |
+| `npm run test:e2e` | The real server: sign-in, sockets, a full match, a race and a board, the database | 50 s |
+| `npm run test:browser` | Real Chrome windows, some of them phones as on a wifi: four people in a match, one person against bots, one in the tutorial, two in each minigame. Needs Google Chrome, and a computer that is not busy with anything else. | 3 to 4 min |
 
 The last two start their own server, and Vite allows only one per folder. So run them one at a time, and not next to
 `npm run dev`.

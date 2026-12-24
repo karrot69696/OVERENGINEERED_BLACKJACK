@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { botScore } from '../src/engine/minigames/pilot.ts';
+import { MINIGAME_IDS, rewardsOf, type ArenaGame, type MinigameId, type RaceGame } from '../src/engine/index.ts';
+import { finalTiles } from '../src/engine/minigames/arena.ts';
+import { LATE_MS, type Turn } from '../src/engine/minigames/grid.ts';
+import { botMetres } from '../src/engine/minigames/pilot.ts';
 import { reach, stepsIn } from '../src/engine/minigames/runner.ts';
 import { parseClientMessage } from '../src/protocol/messages.ts';
 import { NETWORK_GRACE } from '../src/protocol/pacing.ts';
@@ -12,11 +15,11 @@ let an: Client;
 let binh: Client;
 
 /** An and Bình play two bots, and An has just talked everyone into a minigame. */
-beforeEach(() => {
+function begin(deal: MinigameId): void {
   w = new World(7);
   an = w.join('an');
   binh = w.join('binh');
-  w.tell('an', { t: 'rig', rig: { deal: 'chayNo' } });
+  w.tell('an', { t: 'rig', rig: { deal } });
   w.tell('an', { t: 'start' });
   const mine = (): boolean => {
     const ask = an.waiting.asks[0];
@@ -26,7 +29,8 @@ beforeEach(() => {
   an.log = [];
   w.answer('an', skill([1, 2, 3]));
   for (const reaction of ['an', 'binh']) if (w.clients.get(reaction)!.waiting.asks[0]?.kind === 'react') w.answer(reaction, pass);
-});
+}
+beforeEach(() => begin('chayNo'));
 
 /** Lets the clock run until so many seconds after the countdown. */
 const at = (seconds: number): void => w.wait(w.race.from + seconds * 1000 - w.now);
@@ -65,12 +69,9 @@ describe('while everyone plays', () => {
     at(30);
     w.report('an', 1);
     w.report('binh', 0.9);
-    const bots = [2, 3].map((seat) => botScore(minigame!, seat));
+    const bots = [2, 3].map((seat) => botMetres(minigame as RaceGame, seat));
     const scores = [255, Math.floor(reach('chayNo', 1800) * 0.9), ...bots];
-    const gained = points().map((p, i) => p - before[i]!);
-    const order = [...scores.keys()].sort((a, b) => scores[b]! - scores[a]!);
-    expect(new Set(scores).size).toBe(4);
-    expect(order.map((seat) => gained[seat])).toEqual([3, 2, 1, 0]);
+    expect(points().map((p, i) => p - before[i]!)).toEqual(rewardsOf(scores, [3, 2, 1]));
     expect(an.waiting.asks[0]).toMatchObject({ kind: 'action', skill: { blocked: 'noUses' } }); // still An's turn
   });
 });
@@ -167,6 +168,125 @@ describe('somebody who drops out of it', () => {
   });
 });
 
+describe('on a board', () => {
+  beforeEach(() => begin('sotDat'));
+  const turns = (...list: [beat: number, dir: Turn['dir']][]): Turn[] => list.map(([beat, dir]) => ({ beat, dir }));
+
+  it('everybody is waited for until the last turn that could count, bots too', () => {
+    expect(an.waiting.clocks.map((c) => [c.seat, c.ms])).toEqual([[0, 33_000], [1, 33_000], [2, 33_000], [3, 33_000]]);
+    at(30);
+    w.wait(LATE_MS - 1);
+    expect(an.log).not.toContain('minigameEnded');
+    w.wait(1);
+    expect(an.log).toContain('minigameEnded');
+  });
+
+  it('a turn is told to everyone at once, also to whoever made it, and need not be written down right away', () => {
+    const chi = w.join('chi'); // watching
+    at(2);
+    expect(w.turn('an', 'right')).toBe('soon');
+    const heard = [{ seat: 0, turn: { beat: 12, dir: 'right' } }];
+    expect([an.turns, binh.turns, chi.turns]).toEqual([heard, heard, heard]);
+  });
+
+  it('the points follow from the turns and from nothing else', () => {
+    const { minigame } = an.table!;
+    const before = points();
+    at(1);
+    w.turn('an', 'right');
+    w.turn('binh', 'up');
+    at(2.5);
+    w.turn('an', 'up');
+    at(28); // nobody keeps anything for long with two bots around
+    w.turn('an', 'left');
+    w.turn('binh', 'down');
+    at(31);
+    const scores = finalTiles(minigame as ArenaGame, [false, false, true, true], [turns([6, 'right'], [15, 'up'], [168, 'left']), turns([6, 'up'], [168, 'down']), [], []]);
+    expect(scores.every((tiles) => tiles > 3)).toBe(true);
+    expect(points().map((p, i) => p - before[i]!)).toEqual(rewardsOf(scores, [3, 2, 1]));
+    expect(an.waiting.asks[0]).toMatchObject({ kind: 'action', skill: { blocked: 'noUses' } }); // still An's turn
+  });
+
+  it('a late turn counts from the first beat that is still open, and one from long ago not at all', () => {
+    at(10);
+    w.turn('an', 'right', 57); // half a second on its way
+    w.turn('binh', 'up', 52);
+    w.turn('binh', 'left', 53);
+    expect(an.turns.map(({ turn }) => turn)).toEqual(turns([57, 'right'], [56, 'up'], [57, 'left']));
+    expect(w.turn('an', 'up', 30)).toBe(false);
+    at(30.1);
+    expect(w.turn('an', 'up')).toBe(false);
+    expect(an.turns).toHaveLength(3);
+  });
+
+  it('whoever drops out gets nothing, but what they had can still be taken', () => {
+    const before = points();
+    at(1);
+    w.turn('binh', 'up');
+    w.turn('an', 'right');
+    w.drop('binh');
+    expect(an.room.seats[1]).toMatchObject({ kind: 'human', online: false });
+    at(28);
+    w.turn('an', 'left');
+    at(31);
+    expect(an.log).toContain('minigameEnded');
+    expect(points()[1]).toBe(before[1]);
+    expect(points()[0]! - before[0]!).toBeGreaterThan(0);
+  });
+
+  it('whoever comes back in time hears of every turn so far', () => {
+    const before = points();
+    at(1);
+    w.turn('binh', 'up');
+    w.drop('binh');
+    at(3);
+    w.turn('an', 'right');
+    at(12);
+    w.join('binh');
+    expect(binh.waiting.clocks.map((c) => c.turns)).toEqual([turns([18, 'right']), turns([6, 'up']), undefined, undefined]);
+    expect(binh.waiting.clocks[1]!.endsIn).toBe(18_000 + NETWORK_GRACE);
+    at(28);
+    w.turn('binh', 'down');
+    at(31);
+    expect(points()[1]! - before[1]!).toBeGreaterThan(0);
+  });
+
+  it('starts over, on the same board without a single turn, if there was nobody left', () => {
+    const { minigame } = an.table!;
+    at(10);
+    w.turn('an', 'right');
+    w.drop('an');
+    w.drop('binh');
+    w.wait(60_000);
+    w.join('an');
+    expect(an.table!.minigame).toEqual(minigame);
+    expect(an.waiting.clocks[0]).toEqual({ seat: 0, kind: 'game', skill: 'anhEm', endsIn: 33_000 + NETWORK_GRACE, ms: 33_000 });
+    at(1);
+    expect(w.turn('an', 'up')).toBe('soon');
+    expect(an.turns.at(-1)!.turn).toEqual({ beat: 6, dir: 'up' });
+  });
+
+  it('nobody can turn for somebody else, turn in a race, or run on a board', () => {
+    at(5);
+    w.join('chi');
+    const ask = binh.waiting.asks[0]!.id;
+    const turn = { beat: 30, dir: 'up' } as const;
+    expect(w.tell('chi', { t: 'turn', ask, turn })).toBe(false);
+    expect(w.tell('an', { t: 'turn', ask, turn })).toBe(false);
+    expect(w.report('binh')).toBe(false);
+    expect(binh.turns).toEqual([]);
+    begin('chayNo');
+    at(5);
+    expect(w.turn('an', 'up')).toBe(false);
+  });
+
+  it('a message that makes no sense is not even read', () => {
+    const message = (turn: object): string => JSON.stringify({ t: 'turn', ask: 1, turn });
+    expect(parseClientMessage(message({ beat: 3, dir: 'up' }))).toEqual({ t: 'turn', ask: 1, turn: { beat: 3, dir: 'up' } });
+    for (const bad of [{ beat: -1, dir: 'up' }, { beat: 1.5, dir: 'up' }, { beat: 3, dir: 'north' }, { beat: 3 }, { beat: 3, dir: 'up', x: 1 }]) expect(parseClientMessage(message(bad))).toBeNull();
+  });
+});
+
 describe('trying them out', () => {
   it('is only possible on the computer the game is made on, for whoever leads the room', () => {
     const real = new World(3, { testing: false });
@@ -181,22 +301,28 @@ describe('trying them out', () => {
     expect(em.room.rig).toEqual({ deal: 'lachLuat', playMs: 5000 });
   });
 
-  it.each(['chayNo', 'lachLuat', 'any', 'never'] as const)('deals it to the leader every round, or to nobody: %s', (deal) => {
-    const test = new World(12);
-    const mai = test.join('mai');
-    test.tell('mai', { t: 'rig', rig: { deal, playMs: 4000 } });
-    test.tell('mai', { t: 'start' });
+  it.each([...MINIGAME_IDS, 'any', 'never'] as const)('deals it to the leader every round, or to nobody: %s', (deal) => {
     const games = new Set<string>();
-    test.play(['mai'], () => {
-      expect(mai.table!.seats.map((s) => s.skill === 'anhEm')).toEqual([deal !== 'never', false, false, false]);
-      const ask = mai.waiting.asks[0];
-      if (deal !== 'never' && ask?.kind === 'action' && 'choices' in ask.skill) test.answer('mai', skill([1, 2, 3]));
-      const { minigame, round } = mai.table!; // nothing here if somebody cancelled it
-      if (minigame) games.add(minigame.game);
-      if (minigame) expect(minigame.playMs).toBe(4000);
-      return round > 6;
-    });
-    expect([...games].sort()).toEqual({ chayNo: ['chayNo'], lachLuat: ['lachLuat'], any: ['chayNo', 'lachLuat'], never: [] }[deal]);
+    for (let seed = 0; seed < (deal === 'any' ? 10 : 2); seed++) {
+      const test = new World(seed);
+      const mai = test.join('mai');
+      test.tell('mai', { t: 'rig', rig: { deal, playMs: 4000 } });
+      test.tell('mai', { t: 'start' });
+      // Mai comes right after the first host. That round is over already if the host was dealt a blackjack.
+      if (deal !== 'never') expect(mai.table!.host).toBe((mai.table!.round + 2) % 4);
+      test.play(['mai'], () => {
+        const dealt = test.truthful().table.seats.map((s) => s.skill);
+        expect(dealt.map((id) => id === 'anhEm')).toEqual([deal !== 'never', false, false, false]);
+        if (deal !== 'never') expect(dealt).not.toContain('batBai'); // it could cancel the game
+        const ask = mai.waiting.asks[0];
+        if (deal !== 'never' && ask?.kind === 'action' && 'choices' in ask.skill) test.answer('mai', skill([1, 2, 3]));
+        const { minigame, round } = mai.table!;
+        if (minigame) games.add(minigame.game);
+        if (minigame) expect(minigame.playMs).toBe(4000);
+        return round > 6;
+      });
+    }
+    expect([...games].sort()).toEqual(deal === 'any' ? [...MINIGAME_IDS].sort() : deal === 'never' ? [] : [deal]);
   });
 });
 

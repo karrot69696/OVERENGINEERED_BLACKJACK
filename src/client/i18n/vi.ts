@@ -1,10 +1,14 @@
 /** Every word the player reads. Numbers of the game come from its rules, so a text can never disagree with them. */
-import { DEFAULT_RULES, HALF_LIMIT, type MinigameId, type SkillBlock, type SkillId } from '../../engine/index.ts';
+import { DEFAULT_RULES, HALF_LIMIT, type MinigameId, type RaceId, type SkillBlock, type SkillId } from '../../engine/index.ts';
 import type { EmoteId } from '../../protocol/messages.ts';
 
 const { blackjack, foresight, helpedBonuses, loan, minigameMs, minigamePoints, restock } = DEFAULT_RULES;
 
 const any = (lines: readonly string[]): string => lines[Math.floor(Math.random() * lines.length)]!;
+
+const press = (touch: boolean): string => (touch ? 'Chạm' : 'Bấm chuột hoặc phím cách');
+const steer = (touch: boolean): string => (touch ? 'Vuốt' : 'Bấm phím mũi tên');
+const metres = (n: number): string => `${n} m`;
 
 /** The drawn card a question is about. `card` is null when you have not seen it. */
 export interface About {
@@ -165,15 +169,20 @@ export const vi = {
   },
 
   /** `how` starts with what you do on this device. `oops` is what you hear when you crash. */
+  /** `how` is what to do, for a finger or for a keyboard. */
   minigames: {
-    chayNo: { name: 'CHẠY NỢ', how: (press: string) => `${press} để nhảy. Vấp là về lại lá cờ gần nhất.`, go: 'CHẠY!', oops: 'VẤP!' },
-    lachLuat: { name: 'LÁCH LUẬT', how: (press: string) => `${press} để bay lên. Đụng là về lại lá cờ gần nhất.`, go: 'BAY!', oops: 'DÍNH!' },
-  } satisfies Record<MinigameId, { name: string; how: (press: string) => string; go: string; oops: string }>,
+    chayNo: { name: 'CHẠY NỢ', how: (touch: boolean) => `${press(touch)} để nhảy. Vấp là về lại lá cờ gần nhất.`, go: 'CHẠY!', score: metres },
+    lachLuat: { name: 'LÁCH LUẬT', how: (touch: boolean) => `${press(touch)} để bay lên. Đụng là về lại lá cờ gần nhất.`, go: 'BAY!', score: metres },
+    sotDat: { name: 'SỐT ĐẤT', how: (touch: boolean) => `${steer(touch)} để rẽ. Lướt qua lô nào là ăn lô đó, kể cả đất có chủ.`, go: 'XUỐNG TIỀN!', score: (n: number) => `${n} lô` },
+  } satisfies Record<MinigameId, { name: string; how: (touch: boolean) => string; go: string; score: (n: number) => string }>,
 
   minigame: {
-    tap: 'Chạm',
-    key: 'Bấm chuột hoặc phím cách',
-    metres: (n: number) => `${n} m`,
+    /** What a crash looks like from the outside. */
+    crash: { chayNo: 'VẤP!', lachLuat: 'DÍNH!' } satisfies Record<RaceId, string>,
+    /** Over your own cube, before it has moved. */
+    you: 'BẠN',
+    /** Several tiles in a row that belonged to somebody. */
+    robbing: 'SANG TÊN!',
     timeUp: 'HẾT GIỜ!',
     results: 'AI LÀ ANH CẢ?',
     /** By place, and the last one for everybody who got nothing. */

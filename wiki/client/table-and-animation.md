@@ -46,14 +46,17 @@ flowchart LR
 
 ## During a minigame
 
-- A curtain of diamonds falls over the table and lifts again over the course. After the results it does the same the other way
+- A curtain of diamonds falls over the table and lifts again over the game. After the results it does the same the other way
   round. Behind it the table is not even drawn, so a slow phone has everything it can do for the game.
-- Everyone has the colour of their place at your table: you are gold, and from your right on blue, pink and green. Your own cube
-  is in front and in full colour, the others are faint. For spectators nobody is.
+- Everyone has the colour of their place at your table: you are gold, and from your right on blue, pink and green. In a race your
+  own cube is in front and in full colour, and the others are faint. For spectators nobody is.
+- On the board nobody is faint, because everybody matters. Your own cube is the one with the arrow. Every plot carries the suit
+  of its owner too, for whoever cannot tell the colours apart, and jumps when it changes hands. Taking several in a row from
+  others is a SANG TÊN!
 - A cube follows the server's idea of time and never the drawing. A device that draws fewer pictures sees the same run.
 - The results go from the last to the first. Everyone stands on as many chips as they got points, and the winner is ANH CẢ.
 - Nothing is drawn after the games that gave the idea. The course is a casino at night: spades, chips and signs, and for flying
-  the columns of a courthouse.
+  the columns of a courthouse. The board is a plan of building plots, spread out on the green cloth of the table.
 
 ## Numbers and words come after the picture
 
@@ -79,7 +82,8 @@ landed, however slow the device. A log line appears when its event is over, and 
 | Vua Lì Đòn showing itself | [#unmask](../../src/client/game/stage.ts) |
 | A minigame: curtain, title, countdown | [Show](../../src/client/game/minigame/show.ts) |
 | The course as it is drawn, the camera, sparks | [Track](../../src/client/game/minigame/track.ts) |
-| Its pictures: spades, chips, columns, city, clouds | [art.ts](../../src/client/game/minigame/art.ts) |
+| The board as it is drawn, the arrow, streaks | [Field](../../src/client/game/minigame/field.ts) |
+| Their pictures: spades, chips, columns, city, clouds, plots | [art.ts](../../src/client/game/minigame/art.ts) |
 | The cubes: how they turn, squash, flap and fall | [Cube](../../src/client/game/minigame/cube.ts) |
 | Its clock and ranking, its results | [board.ts](../../src/client/game/minigame/board.ts), [Podium](../../src/client/game/minigame/podium.ts) |
 | Where things are placed | [layout.ts](../../src/client/game/layout.ts) |

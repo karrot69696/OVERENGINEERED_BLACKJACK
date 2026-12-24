@@ -6,7 +6,7 @@
  * server and every browser see the same run without a word about it.
  */
 import { courseOf, type Course, type Gap } from './course.ts';
-import type { Minigame } from './index.ts';
+import type { RaceGame } from './index.ts';
 import { BODY, metresOf, newRunner, step, stepsIn, STEPS_PER_SECOND, type Runner } from './runner.ts';
 
 /** Asked at every step: press now? */
@@ -55,7 +55,7 @@ export function pilotFor(course: Course, slip: Slip = () => 0): Pilot {
 }
 
 /** From 0 to 1, and always the same for the same numbers. */
-function chance(...numbers: number[]): number {
+export function chance(...numbers: number[]): number {
   let h = 0x9e3779b9;
   for (const n of numbers) {
     h = Math.imul(h ^ n, 0x85ebca6b);
@@ -65,7 +65,7 @@ function chance(...numbers: number[]): number {
   return (h >>> 0) / 2 ** 32;
 }
 
-export function botPilot({ game, seed }: Minigame, course: Course, seat: number): Pilot {
+export function botPilot({ game, seed }: RaceGame, course: Course, seat: number): Pilot {
   const roll = (...what: number[]): number => chance(seed, seat, ...what);
   /** Some have a better day than others. */
   const unsteady = game === 'lachLuat' ? 0.45 + 0.25 * roll(1) : 0.5 + 0.3 * roll(1);
@@ -77,10 +77,10 @@ export function botPilot({ game, seed }: Minigame, course: Course, seat: number)
 }
 
 /** How far a bot gets. */
-export function botScore(minigame: Minigame, seat: number): number {
-  const course = courseOf(minigame);
-  const pilot = botPilot(minigame, course, seat);
+export function botMetres(race: RaceGame, seat: number): number {
+  const course = courseOf(race);
+  const pilot = botPilot(race, course, seat);
   const r = newRunner(course);
-  for (const end = stepsIn(minigame.playMs); r.tick < end; ) step(r, course, pilot(r));
+  for (const end = stepsIn(race.playMs); r.tick < end; ) step(r, course, pilot(r));
   return metresOf(r);
 }

@@ -5,9 +5,12 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { applyEvent, botAnswer, type Seat, type Table, type TableAnswer, type TableEvent } from '../../src/engine/index.ts';
+import { applyEvent, botAnswer, type ArenaGame, type EventOf, type MinigameId, type Seat, type Table, type TableAnswer, type TableEvent } from '../../src/engine/index.ts';
+import { finalTiles } from '../../src/engine/minigames/arena.ts';
+import type { Turn } from '../../src/engine/minigames/grid.ts';
 import { reach, type Runner } from '../../src/engine/minigames/runner.ts';
 import { CLOSE, type ClientMessage, type RoomView, type ServerMessage, type Waiting } from '../../src/protocol/messages.ts';
+import { NETWORK_GRACE } from '../../src/protocol/pacing.ts';
 import { seal } from '../../src/server/session.ts';
 import { startServer } from './server.ts';
 
@@ -41,8 +44,9 @@ class Player {
   syncs = 0;
   emotes = 0;
   events: TableEvent[] = [];
-  /** Other people's cubes in a minigame. */
+  /** Other people's cubes in a race, and every turn on a board. */
   runs: { seat: Seat; run: Runner }[] = [];
+  turns: { seat: Seat; turn: Turn }[] = [];
   #lastAnswer = 0;
   #ws!: WebSocket;
   readonly name: string;
@@ -76,6 +80,7 @@ class Player {
     if (m.t === 'room') this.room = m.room;
     if (m.t === 'emote') this.emotes++;
     if (m.t === 'run') this.runs.push({ seat: m.seat, run: m.run });
+    if (m.t === 'turn') this.turns.push({ seat: m.seat, turn: m.turn });
     if (m.t === 'sync') [this.table, this.waiting, this.syncs] = [m.table, m.waiting, this.syncs + 1];
     if (m.t === 'events') {
       for (const e of m.events) applyEvent(this.table, e);
@@ -234,44 +239,8 @@ try {
   step('results reach the database: totals, history and leaderboard');
   console.log(`      bytes received by one player over the match: ${an.received}`);
 
-  // ---- a minigame, in a room of two people and two bots, with somebody watching
-  const [mai, nam, em] = await Promise.all(['Mai', 'Nam', 'Em'].map(guest)) as [Player, Player, Player];
-  const { code: arcade } = (await (await post('/api/rooms', {}, { cookie: mai.cookie })).json()) as { code: string };
-  for (const p of [mai, nam]) await p.connect(arcade);
-  mai.send({ t: 'rig', rig: { deal: 'lachLuat', playMs: 1500 } });
-  mai.send({ t: 'start' });
-  await until(() => mai.table?.round >= 1 && nam.table?.round >= 1, 'the match starts');
-  await em.connect(arcade);
-  await until(() => em.table !== undefined, 'Em sees the table');
-  const inviting = (): boolean => mai.waiting.asks[0]?.kind === 'action' && 'choices' in mai.waiting.asks[0].skill;
-  while (!mai.table.minigame) {
-    const [ask] = mai.waiting.asks;
-    if (inviting()) mai.send({ t: 'answer', ask: ask!.id, answer: { do: 'skill', choice: { kind: 'seats', seats: [1, 2, 3] } } });
-    if (inviting()) mai.waiting = { ...mai.waiting, asks: [] };
-    mai.act();
-    nam.act();
-    await wait(5);
-  }
-  await until(() => [mai, nam].every((p) => p.waiting.asks[0]?.kind === 'game'), 'both are asked to play');
-  const started2 = Date.now() + mai.waiting.clocks[0]!.endsIn - 1500 - 1500; // the grace for the network, and the game itself
-  const cube = (tick: number, best: number): Runner => ({ tick, x: best, y: 3, vy: 0, grounded: false, down: 0, hang: 0, early: 0, flag: 0, best, crashes: 0, steered: true });
-  const tell = (p: Player, run: Runner): void => p.send({ t: 'run', ask: p.waiting.asks[0]!.id, run });
-  await wait(started2 + 600 - Date.now());
-  tell(mai, cube(30, 3));
-  tell(mai, cube(36, 40)); // nobody is that fast
-  await until(() => nam.runs.length > 0 && em.runs.length > 0, 'the others see where Mai is');
-  await wait(started2 + 1500 - Date.now());
-  tell(nam, cube(90, 9));
-  tell(mai, cube(90, 7));
-  await until(() => [mai, nam, em].every((p) => p.events.some((e) => e.t === 'minigameEnded')), 'everyone hears how it went');
-  for (const p of [nam, em]) assert.deepEqual(p.runs.filter((r) => r.seat === 0).map((r) => r.run.best), [3, 7]);
-  assert.deepEqual(mai.runs.map((r) => r.seat), [1]);
-  const ended = mai.events.find((e) => e.t === 'minigameEnded')!;
-  assert.deepEqual(ended.scores.slice(0, 2), [7, 9]);
-  assert.ok(ended.scores.every((s) => s <= reach('lachLuat', 90)));
-  assert.equal(mai.table.minigame, null);
-  for (const p of [mai, nam, em]) p.disconnect();
-  step(`a minigame: ${ended.scores.join(', ')} metres are worth ${ended.rewards.join(', ')} points`);
+  // ---- the minigames, each in a room of two people and two bots, with somebody watching
+  await Promise.all([playRace(), playOnBoard()]);
 
   // ---- leaving
   second.send({ t: 'leave' });
@@ -282,6 +251,85 @@ try {
   sql(
     `DELETE FROM matches WHERE id IN (SELECT match_id FROM match_players WHERE user_id LIKE 'u_test_%'); DELETE FROM users WHERE id LIKE 'u_test_%'`,
   );
+}
+
+/** A room in which the leader has just started this minigame. `from` is when it begins, on this computer's clock. */
+async function arcade(names: [string, string, string], deal: MinigameId, playMs: number): Promise<{ people: [Player, Player, Player]; code: string; from: number }> {
+  const people = (await Promise.all(names.map(guest))) as [Player, Player, Player];
+  const [host, other, viewer] = people;
+  const { code } = (await (await post('/api/rooms', {}, { cookie: host.cookie })).json()) as { code: string };
+  for (const p of [host, other]) await p.connect(code);
+  host.send({ t: 'rig', rig: { deal, playMs } });
+  host.send({ t: 'start' });
+  await until(() => host.table?.round >= 1 && other.table?.round >= 1, 'the match starts');
+  await viewer.connect(code);
+  await until(() => viewer.table !== undefined, `${viewer.name} sees the table`);
+  const inviting = (): boolean => host.waiting.asks[0]?.kind === 'action' && 'choices' in host.waiting.asks[0].skill;
+  while (!host.table.minigame) {
+    const [ask] = host.waiting.asks;
+    if (inviting()) host.send({ t: 'answer', ask: ask!.id, answer: { do: 'skill', choice: { kind: 'seats', seats: [1, 2, 3] } } });
+    if (inviting()) host.waiting = { ...host.waiting, asks: [] };
+    host.act();
+    other.act();
+    await wait(5);
+  }
+  await until(() => [host, other].every((p) => p.waiting.asks[0]?.kind === 'game'), 'both are asked to play');
+  return { people, code, from: Date.now() + host.waiting.clocks[0]!.endsIn - NETWORK_GRACE - playMs };
+}
+
+async function ending(people: readonly Player[]): Promise<EventOf<'minigameEnded'>> {
+  await until(() => people.every((p) => p.events.some((e) => e.t === 'minigameEnded')), 'everyone hears how it went');
+  const [first, ...others] = people.map((p) => p.events.find((e) => e.t === 'minigameEnded')!);
+  for (const same of others) assert.deepEqual(same, first);
+  for (const p of people) {
+    assert.equal(p.table.minigame, null);
+    p.disconnect();
+  }
+  return first!;
+}
+
+async function playRace(): Promise<void> {
+  const { people, from } = await arcade(['Mai', 'Nam', 'Em'], 'lachLuat', 1500);
+  const [mai, nam, em] = people;
+  const cube = (tick: number, best: number): Runner => ({ tick, x: best, y: 3, vy: 0, grounded: false, down: 0, hang: 0, early: 0, flag: 0, best, crashes: 0, steered: true });
+  const tell = (p: Player, run: Runner): void => p.send({ t: 'run', ask: p.waiting.asks[0]!.id, run });
+  await wait(from + 600 - Date.now());
+  tell(mai, cube(30, 3));
+  tell(mai, cube(36, 40)); // nobody is that fast
+  await until(() => nam.runs.length > 0 && em.runs.length > 0, 'the others see where Mai is');
+  await wait(from + 1500 - Date.now());
+  tell(nam, cube(90, 9));
+  tell(mai, cube(90, 7));
+  const { scores, rewards } = await ending(people);
+  for (const p of [nam, em]) assert.deepEqual(p.runs.filter((r) => r.seat === 0).map((r) => r.run.best), [3, 7]);
+  assert.deepEqual(mai.runs.map((r) => r.seat), [1]);
+  assert.deepEqual(scores.slice(0, 2), [7, 9]);
+  assert.ok(scores.every((s) => s <= reach('lachLuat', 90)));
+  step(`a race: ${scores.join(', ')} metres are worth ${rewards.join(', ')} points`);
+}
+
+async function playOnBoard(): Promise<void> {
+  const { people, code, from } = await arcade(['Lan', 'Huy', 'Vy'], 'sotDat', 4000);
+  const [lan, huy, vy] = people;
+  const game = { ...lan.table.minigame } as ArenaGame;
+  const turn = (p: Player, beat: number, dir: Turn['dir']): void => p.send({ t: 'turn', ask: p.waiting.asks[0]!.id, turn: { beat, dir } });
+  const heard = (p: Player, count: number): Promise<void> => until(() => p.turns.length === count, `${p.name} hears of ${count} turns`);
+  turn(lan, 0, 'right'); // already during the countdown
+  await wait(from + 1000 - Date.now());
+  turn(huy, 7, 'up');
+  await Promise.all(people.map((p) => heard(p, 2)));
+  huy.disconnect();
+  await until(() => !lan.room.seats[1]!.online, 'Huy is gone');
+  turn(lan, 1, 'up'); // from a second ago, so it counts from when nobody has seen anything else yet
+  await Promise.all([lan, vy].map((p) => heard(p, 3)));
+  await huy.connect(code);
+  await until(() => huy.waiting.clocks.length === 4, 'Huy is back');
+  const told = [0, 1, 2, 3].map((seat) => lan.turns.filter((t) => t.seat === seat).map((t) => t.turn));
+  assert.deepEqual(huy.waiting.clocks.map((c) => c.turns ?? []), told);
+  assert.ok(told[0]![1]!.beat > 1 && told[0]![1]!.beat < 12, `a late turn counts from beat ${told[0]![1]!.beat} on`);
+  const { scores, rewards } = await ending(people);
+  assert.deepEqual(scores, finalTiles(game, [false, false, true, true], told));
+  step(`a board: ${scores.join(', ')} tiles, as every page works them out, are worth ${rewards.join(', ')} points`);
 }
 
 function wait(ms: number): Promise<void> {

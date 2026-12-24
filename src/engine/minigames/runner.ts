@@ -8,7 +8,7 @@
  * beat of the wings. Speed never changes: whoever does not crash cannot be overtaken.
  */
 import type { Course, Thing } from './course.ts';
-import type { MinigameId } from './index.ts';
+import type { RaceId } from './index.ts';
 
 export const STEPS_PER_SECOND = 60;
 const STEP = 1 / STEPS_PER_SECOND;
@@ -23,7 +23,7 @@ interface Body {
   /** It never falls faster than this. */
   fall: number;
 }
-export const BODY: Record<MinigameId, Body> = {
+export const BODY: Record<RaceId, Body> = {
   chayNo: { speed: 8.5, push: 15.5, gravity: 62, fall: 24 },
   lachLuat: { speed: 6.5, push: 8.4, gravity: 29, fall: 11 },
 };
@@ -159,7 +159,7 @@ const short = (n: number): number => Math.round(n * 1000) / 1000;
 export const reportOf = (r: Runner): Runner => ({ ...r, x: short(r.x), y: short(r.y), vy: short(r.vy), best: short(r.best) });
 
 /** The furthest anyone can be by now. */
-export const reach = (game: MinigameId, tick: number): number => BODY[game].speed * tick * STEP;
+export const reach = (game: RaceId, tick: number): number => BODY[game].speed * tick * STEP;
 
 /** Whole metres, the same before and after a report. Somebody who never touched anything was not playing. */
 export const metresOf = (r: Pick<Runner, 'best' | 'steered'>): number => (r.steered ? Math.floor(short(r.best)) : 0);

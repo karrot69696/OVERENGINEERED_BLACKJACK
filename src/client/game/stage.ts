@@ -21,7 +21,7 @@ import {
   arena, battleSpots, battleTitle, deckSpot, mySpots, pickScale, placeOf, poolSpots, seatSpot, showSpots, theirSpots, throneSpot, type Bounds, type Place,
 } from './layout.ts';
 import type { Person } from './minigame/cube.ts';
-import type { Race } from './minigame/race.ts';
+import type { Contest } from './minigame/contest.ts';
 import { Show } from './minigame/show.ts';
 import { SeatView } from './seatView.ts';
 import { clamp } from './spring.ts';
@@ -46,7 +46,7 @@ export interface StageView {
   peek: readonly (Face | null)[] | null;
   clocks: readonly { seat: Seat; ends: number; ms: number }[];
   /** The minigame that hides the table, until its results have been shown. */
-  race: Race | null;
+  contest: Contest | null;
 }
 
 export interface StageHooks {
@@ -55,7 +55,7 @@ export interface StageHooks {
 }
 
 const NOTHING: StageView = {
-  table: null, you: null, seats: [], plain: false, goal: 0, cards: new Set(), targets: new Set(), chosenCards: [], chosenSeats: [], about: null, peek: null, clocks: [], race: null,
+  table: null, you: null, seats: [], plain: false, goal: 0, cards: new Set(), targets: new Set(), chosenCards: [], chosenSeats: [], about: null, peek: null, clocks: [], contest: null,
 };
 const WARM: [number, number, number] = [1, 0.85, 0.35];
 const COOL: [number, number, number] = [0.35, 0.8, 1];
@@ -63,11 +63,11 @@ const COOL: [number, number, number] = [0.35, 0.8, 1];
 const DURING_BATTLE = new Set<TableEvent['t']>(['cardsRevealed', 'battleResolved', 'pointsGained']);
 const DURING_SHOW = new Set<TableEvent['t']>(['cardsRevealed', 'cardBoosted', 'pointsLent', 'thinking']);
 /** In a minigame everyone is a cube in the colour of their place at the table. */
-const TEAM: Record<Place, Pick<Person, 'colour' | 'shade'>> = {
-  me: { colour: C.gold, shade: C.amber },
-  right: { colour: C.sky, shade: C.navy },
-  top: { colour: C.pink, shade: C.wine },
-  left: { colour: C.jade, shade: C.pine },
+const TEAM: Record<Place, Omit<Person, 'name' | 'portrait'>> = {
+  me: { colour: C.gold, shade: C.amber, suit: 'D' },
+  right: { colour: C.sky, shade: C.navy, suit: 'S' },
+  top: { colour: C.pink, shade: C.wine, suit: 'H' },
+  left: { colour: C.jade, shade: C.pine, suit: 'C' },
 };
 /** Browsers draw nothing while their page is in the background. After this many milliseconds, what was missed is not worth showing. */
 const AWAY = 1000;
@@ -193,8 +193,8 @@ export class Stage {
     this.#arrange();
     if (view.peek && this.#peeked.length === 0) this.#holdUp(view.peek);
     if (!view.peek && this.#peeked.length > 0) this.#putBack();
-    if (view.race === this.#minigame.race) return;
-    if (view.race) this.#minigame.open(view.race, view.seats.map((s, seat) => ({ name: s.name, portrait: s.portrait, ...TEAM[this.#place(seat)] })), view.you);
+    if (view.contest === this.#minigame.contest) return;
+    if (view.contest) this.#minigame.open(view.contest, view.seats.map((s, seat) => ({ name: s.name, portrait: s.portrait, ...TEAM[this.#place(seat)] })), view.you);
     else this.#minigame.close();
   }
 

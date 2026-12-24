@@ -1,5 +1,6 @@
 /** A room with its clock and its browsers, without Cloudflare or a network. */
-import { applyEvent, botAnswer, Match, viewOf, type Seat, type Table, type TableAnswer } from '../src/engine/index.ts';
+import { applyEvent, botAnswer, isRace, Match, viewOf, type Seat, type Table, type TableAnswer } from '../src/engine/index.ts';
+import { beatsIn, DIRS, LATE_MS, type Dir, type Turn } from '../src/engine/minigames/grid.ts';
 import { reach, stepsIn, type Runner } from '../src/engine/minigames/runner.ts';
 import { parseClientMessage, type ClientMessage, type RoomView, type ServerMessage, type Waiting } from '../src/protocol/messages.ts';
 import { durationOf, NETWORK_GRACE } from '../src/protocol/pacing.ts';
@@ -16,13 +17,16 @@ export class Client {
   log: string[] = [];
   /** Everything that came over the line, word for word. */
   raw: string[] = [];
-  /** Other people's cubes in a minigame, as often as they were heard of. */
+  /** Other people's cubes in a race, as often as they were heard of. */
   runs: { seat: Seat; run: Runner }[] = [];
+  /** Every turn on a board. */
+  turns: { seat: Seat; turn: Turn }[] = [];
 
   take(m: ServerMessage): void {
     this.raw.push(JSON.stringify(m));
     if (m.t === 'room') this.room = m.room;
     if (m.t === 'run') this.runs.push({ seat: m.seat, run: m.run });
+    if (m.t === 'turn') this.turns.push({ seat: m.seat, turn: m.turn });
     if (m.t === 'sync') [this.table, this.waiting] = [structuredClone(m.table), m.waiting];
     if (m.t === 'events') {
       for (const e of m.events) {
@@ -91,7 +95,7 @@ export class World {
     this.#after();
   }
 
-  tell(id: string, message: ClientMessage): boolean {
+  tell(id: string, message: ClientMessage): boolean | 'soon' {
     const changed = this.core.receive(id, parseClientMessage(JSON.stringify(message))!, this.now);
     this.#after();
     return changed;
@@ -119,7 +123,7 @@ export class World {
   }
 
   /** Someone answers their first open question the way the bot would, from what their browser knows. */
-  answer(id: string, answer?: TableAnswer): boolean {
+  answer(id: string, answer?: TableAnswer): boolean | 'soon' {
     const client = this.clients.get(id)!;
     const ask = client.waiting.asks[0];
     if (!ask) return false;
@@ -133,13 +137,18 @@ export class World {
   }
 
   /** What somebody's browser reports of their cube, as if it had run `share` of the way that is possible by now. */
-  report(id: string, share = 1, change: Partial<Runner> = {}): boolean {
+  report(id: string, share = 1, change: Partial<Runner> = {}): boolean | 'soon' {
     const { asks } = this.clients.get(id)!.waiting;
-    const { minigame } = this.clients.get(id)!.table!;
-    const tick = Math.min(stepsIn(minigame!.playMs), stepsIn(this.now - this.race.from));
-    const best = Math.floor(reach(minigame!.game, tick) * share);
+    const minigame = this.clients.get(id)!.table!.minigame!;
+    const tick = Math.min(stepsIn(minigame.playMs), stepsIn(this.now - this.race.from));
+    const best = isRace(minigame) ? Math.floor(reach(minigame.game, tick) * share) : 1;
     const run: Runner = { tick, x: best, y: 0, vy: 0, grounded: true, down: 0, hang: 0, early: 0, flag: 0, best, crashes: 0, steered: true, ...change };
     return this.tell(id, { t: 'run', ask: asks[0]!.id, run });
+  }
+
+  /** Somebody turns on the board, in the next beat or in this one. */
+  turn(id: string, dir: Dir, beat = Math.ceil(beatsIn(this.now - this.race.from))): boolean | 'soon' {
+    return this.tell(id, { t: 'turn', ask: this.clients.get(id)!.waiting.asks[0]!.id, turn: { beat, dir } });
   }
 
   /** Everyone plays until the match ends or `until` says stop. */
@@ -148,9 +157,16 @@ export class World {
       if (!this.core.state.match || until()) return;
       const waiting = ids.filter((id) => this.clients.get(id)!.waiting.asks.length > 0);
       if (waiting.length === 0) throw new Error('nobody is being asked anything');
-      if (this.clients.get(waiting[0]!)!.table!.minigame) {
+      const { minigame } = this.clients.get(waiting[0]!)!.table!;
+      if (minigame && isRace(minigame)) {
         this.now = this.race.to;
         for (const id of waiting) this.report(id, this.random());
+        continue;
+      }
+      if (minigame) {
+        this.now = this.race.from + Math.floor(minigame.playMs * this.random());
+        for (const id of waiting) this.turn(id, DIRS[Math.floor(this.random() * 4)]!);
+        this.wait(this.race.to + LATE_MS - this.now);
         continue;
       }
       this.now += 1500;

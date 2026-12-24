@@ -113,7 +113,7 @@ function Room({ code, game, inspected, onExit }: { code: string; game: Game; ins
   }, [line]);
 
   useKeys(useCallback((key) => game.press(key), [game]));
-  useSteering(view.race);
+  useSteering(view.contest);
 
   const leave = (): void => {
     game.leave();
@@ -136,7 +136,7 @@ function Room({ code, game, inspected, onExit }: { code: string; game: Game; ins
     <>
       {!room ? (
         <p className="loading">{vi.misc.loading}</p>
-      ) : view.race ? null : view.table ? (
+      ) : view.contest ? null : view.table ? (
         <Hud game={game} view={view} room={room} inspected={inspected} onLeave={leave} />
       ) : results && results !== seenResults ? (
         <Results room={room} game={game} onClose={() => setSeenResults(results)} />

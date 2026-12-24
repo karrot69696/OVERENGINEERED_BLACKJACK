@@ -25,10 +25,14 @@
 
 ## In a minigame
 
-- A bot knows the way through the course, but its hand is unsteady, and now and then it misses an obstacle altogether. Some
-  have a better day than others. After a crash it tries something slightly different, so it never gets stuck.
+- **In a race** a bot knows the way through the course, but its hand is unsteady, and now and then it misses an obstacle
+  altogether. Some have a better day than others. After a crash it tries something slightly different, so it never gets stuck.
 - Half of them get beyond 162 metres in CHẠY NỢ and 106 in LÁCH LUẬT, and one in ten beyond 197 and 145. A perfect run would
   be 255 and 195.
+- **On the board** it plans four plots ahead and likes to steal. But it sees the board as it was almost a second ago, thinks
+  only now and then, hesitates at the edge, and does not always take the best way.
+- Four bots end up with 33 of the 135 plots each on average, and one in ten with more than 42. Imagined people were played
+  against three of them: a casual one gets about as many points as a bot, a good one clearly more.
 
 ## Decisions
 
@@ -37,4 +41,6 @@
 - Bots choose by the **kind** of choice (a card, players, save or go back) unless they were taught about that skill or step.
   So they can use a new skill at once, but with the judgement meant for an old one until
   [Mind](../../src/engine/bot.ts) is taught better.
+- A bot on the board never thinks in a steady rhythm. If it did, it could only turn on every second plot, and would leave the
+  ones in between to whoever notices.
 - A bot can never block a room. If its answer is not legal, the same happens as when time runs out.

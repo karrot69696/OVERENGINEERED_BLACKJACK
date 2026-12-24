@@ -54,7 +54,7 @@ export function describe(e: TableEvent, name: (seat: Seat) => string): { text: s
     case 'deckPeeked':
       return line(vi.log.deck(name(e.viewer)));
     case 'minigameEnded':
-      return line(vi.log.minigame(vi.minigames[e.game].name, e.scores.map((n, seat) => `${name(seat)} ${vi.minigame.metres(n)}`).join(', ')), true);
+      return line(vi.log.minigame(vi.minigames[e.game].name, e.scores.map((n, seat) => `${name(seat)} ${vi.minigames[e.game].score(n)}`).join(', ')), true);
     default:
       return null;
   }

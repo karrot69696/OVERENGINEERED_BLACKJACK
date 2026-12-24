@@ -62,7 +62,7 @@ export class Podium {
       column.y.to = 0;
       column.cube.root.scale.set(ZOOM);
       this.#write(people[seat]!.name, x, this.#base + 18, { maxWidth: gap });
-      this.#write(vi.minigame.metres(scores[seat]!), x, this.#base + 38, { colour: C.ash });
+      this.#write(vi.minigames[game].score(scores[seat]!), x, this.#base + 38, { colour: C.ash });
       this.root.addChild(column.cube.root);
       this.#columns.push(column);
       this.#at(FIRST + steps.indexOf(places[seat]!) * NEXT, () => this.#reveal(column, seat, rewards[seat]!, places[seat]!));

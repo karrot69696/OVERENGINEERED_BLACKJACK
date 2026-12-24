@@ -7,7 +7,9 @@
  */
 import { randomChoice, type ActionAsk, type Answer, type Ask, type Choice, type ChoiceSpec, type PickAsk, type ReactAsk } from './asks.ts';
 import { battleValue, BUST_OVER, HALF_LIMIT, handValue, type Face, type Rank } from './cards.ts';
-import { botScore } from './minigames/pilot.ts';
+import { finalTiles } from './minigames/arena.ts';
+import { isRace, type Minigame } from './minigames/index.ts';
+import { botMetres } from './minigames/pilot.ts';
 import { DEFAULT_RULES } from './rules.ts';
 import type { Seat, Table, TableCard, TableSeat } from './table.ts';
 
@@ -35,6 +37,10 @@ export function botAnswer(ask: Ask, table: Table, random: () => number): Answer 
       return { do: 'score', score: botScore(table.minigame!, ask.seat) };
   }
 }
+
+/** How well a bot does in a minigame. On a board that depends on everybody else, and here those are bots as well. */
+const botScore = (minigame: Minigame, seat: Seat): number =>
+  isRace(minigame) ? botMetres(minigame, seat) : finalTiles(minigame, [true, true, true, true], [])[seat]!;
 
 class Mind {
   readonly #me: Seat;

@@ -32,7 +32,7 @@ const inside = (folder: string): string[] =>
 // ----------------------------------------------------------------- finding
 
 const DEFINES = [
-  String.raw`^(?:export |async )*(?:function\*?|const|let|class|interface|type) NAME\b`,
+  String.raw`^(?:export |async |abstract )*(?:function\*?|const|let|class|interface|type) NAME\b`,
   String.raw`^(?:(?:static|readonly|override|async|get|set) )*\*?NAME\??(?:\s*[:=]|\(.*(?:\{|\): .+)$)`,
   String.raw`^case 'NAME':`,
   String.raw`^CREATE TABLE NAME\b`,

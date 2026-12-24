@@ -9,6 +9,8 @@ import { saveMatch } from './stats.ts';
 export const PERSON_HEADER = 'x-lastdeal-person';
 /** Messages one connection may send per second before the rest are ignored. */
 const MAX_PER_SECOND = 20;
+/** What happens inside a minigame comes too often to write all of it down. This much of it, in milliseconds, may be lost in a crash. */
+const WRITE_DOWN = 5_000;
 
 function tell(ws: WebSocket, message: ServerMessage): void {
   try {
@@ -35,6 +37,7 @@ export class Room extends DurableObject<Env> {
   #core: RoomCore | null = null;
   readonly #outbox: Outbox;
   #alarmAt: number | null = null;
+  #soon: number | null = null;
   #traffic = new WeakMap<WebSocket, { second: number; count: number }>();
 
   constructor(ctx: DurableObjectState, env: Env) {
@@ -73,7 +76,9 @@ export class Room extends DurableObject<Env> {
     const now = Date.now();
     const message = parseClientMessage(data);
     if (!message || !id || !this.#core || this.#tooFast(ws, now)) return;
-    if (this.#core.receive(id, message, now)) this.#store();
+    const changed = this.#core.receive(id, message, now);
+    if (changed === 'soon') this.#soon ??= setTimeout(() => this.#store(), WRITE_DOWN); // the room cannot fall asleep before that
+    else if (changed) this.#store();
   }
 
   override webSocketClose(ws: WebSocket): void {
@@ -128,6 +133,8 @@ export class Room extends DurableObject<Env> {
   }
 
   #store(): void {
+    clearTimeout(this.#soon);
+    this.#soon = null;
     if (!this.#core) return;
     this.ctx.storage.kv.put('room', this.#core.save());
     this.#setAlarm();

@@ -1,9 +1,12 @@
-/** What the two races are made of. Everything is drawn the first time it is needed, and then kept. */
+/** What the minigames are made of. Everything is drawn the first time it is needed, and then kept. */
 import type { Texture } from 'pixi.js';
-import type { MinigameId } from '../../../engine/index.ts';
+import type { RaceId } from '../../../engine/index.ts';
+import { COLUMNS, ROWS } from '../../../engine/minigames/grid.ts';
 import { pixels } from '../art/light.ts';
 import { C } from '../art/palette.ts';
 import { hash, Pix } from '../art/pix.ts';
+import { drawSuit } from '../art/suits.ts';
+import type { Person } from './cube.ts';
 
 /** Art pixels in a metre. A cube is one metre wide. */
 export const METRE = 34;
@@ -82,14 +85,14 @@ export const wing = (): Texture => keep('wing', () => new Pix(13, 10).bitmap(0, 
 // ------------------------------------------------------------- around it
 
 const BAND = 50;
-const SKIES: Record<MinigameId, readonly [string, ...string[]]> = {
+const SKIES: Record<RaceId, readonly [string, ...string[]]> = {
   chayNo: [C.night, '#34264f', C.plum, '#573a72', '#7a4478'],
   lachLuat: ['#1c3a5e', '#22527a', '#2f7396', '#58a0ab', '#a4c9b4'],
 };
 /** The colour high up, where the bands have ended. */
-export const heaven = (game: MinigameId): string => SKIES[game][0];
+export const heaven = (game: RaceId): string => SKIES[game][0];
 /** Bands of colour down to the horizon, each one crumbling into the next. */
-export const sky = (game: MinigameId): Texture => keep(`sky ${game}`, () => {
+export const sky = (game: RaceId): Texture => keep(`sky ${game}`, () => {
   const [, ...bands] = SKIES[game];
   const p = new Pix(8, bands.length * BAND + 8);
   bands.forEach((colour, i) => p.shape(0, i * BAND, 8, 8, colour, loose).rect(0, i * BAND + 8, 8, p.h, colour));
@@ -142,7 +145,7 @@ const clouds = (name: string, count: number, size: number): Texture => keep(name
 });
 
 /** From the back to the front. */
-export const layers = (game: MinigameId): Layer[] =>
+export const layers = (game: RaceId): Layer[] =>
   game === 'chayNo'
     ? [
         { texture: stars(), speed: 0.02, alpha: 1, up: 120 },
@@ -157,7 +160,7 @@ export const layers = (game: MinigameId): Layer[] =>
 export const moon = (): Texture => keep('moon', () => new Pix(62, 62).shape(0, 0, 62, 62, C.cream, (x, y) => Math.hypot(x - 31, y - 31) < 30 && Math.hypot(x - 17, y - 23) > 28));
 
 /** What lies under them: the green cloth of a card table, or a marble hall in which nobody wants to land. */
-export const ground = (game: MinigameId): Texture => keep(`ground ${game}`, () => {
+export const ground = (game: RaceId): Texture => keep(`ground ${game}`, () => {
   if (game === 'chayNo') {
     const p = new Pix(40, 98).rect(0, 0, 40, 98, C.pine).rect(0, 0, 40, 4, C.gold).rect(0, 4, 40, 2, C.brown).rect(0, 6, 40, 3, '#0c5c46');
     for (const [x, y] of [[4, 16], [24, 32], [4, 48], [24, 64], [4, 80]] as const) p.shape(x, y, 12, 12, '#1a9a6e', (a, b) => Math.abs(a - 6) + Math.abs(b - 6) < 6);
@@ -169,7 +172,56 @@ export const ground = (game: MinigameId): Texture => keep(`ground ${game}`, () =
   return p;
 });
 /** The colour of what is even further down. */
-export const depths = (game: MinigameId): string => (game === 'chayNo' ? C.pine : C.sand);
+export const depths = (game: RaceId): string => (game === 'chayNo' ? C.pine : C.sand);
+
+// ------------------------------------------------------- a plan of plots
+
+/** One plot. You look down on it at an angle, so it is less deep than wide. */
+export const PLOT = { w: 34, h: 30 } as const;
+/** The paper around the plan. */
+export const MARGIN = 8;
+
+const DIGITS = ['####.##.##.####', '.#.##..#..#.###', '###..#####..###', '###..####..####', '#.##.####..#..#', '####..###..####', '####..####.####', '###..#..#.#..#.', '####.#####.####', '####.####..####'];
+const number = (p: Pix, n: number, x: number, y: number, colour: string): void =>
+  [...String(n)].forEach((digit, i) => p.bitmap(x + i * 4, y, DIGITS[Number(digit)]!.match(/.../g)!, colour));
+
+/** Land that nobody has bought yet, on a blueprint. Every plot has its number. */
+export const plan = (): Texture => keep('plan', () => {
+  const [wide, high] = [COLUMNS * PLOT.w, ROWS * PLOT.h];
+  const [w, h] = [wide + MARGIN * 2, high + MARGIN * 2];
+  const p = new Pix(w + 3, h + 5).panel(3, 5, w, h, '#0000004d', [3, 2, 1]).panel(0, 0, w, h, C.ink, [3, 2, 1]).panel(1, 1, w - 2, h - 2, C.paper, [3, 2, 1]);
+  p.rect(4, 1, w - 8, 1, C.white).rect(4, h - 3, w - 8, 2, C.sand).rect(MARGIN - 1, MARGIN - 1, wide + 2, high + 2, C.ink);
+  for (let row = 0; row < ROWS; row++) {
+    for (let column = 0; column < COLUMNS; column++) {
+      const [x, y, n] = [MARGIN + column * PLOT.w, MARGIN + row * PLOT.h, row * COLUMNS + column + 1];
+      p.rect(x, y, PLOT.w, PLOT.h, (column + row) % 2 ? '#2a3874' : '#26336b');
+      for (let i = 0; i < PLOT.w; i += 4) p.rect(x + i, y, 2, 1, '#4c64b0');
+      for (let i = 0; i < PLOT.h; i += 4) p.rect(x, y + i, 1, 2, '#4c64b0');
+      number(p, n, x + 4, y + 4, '#5d76c4');
+    }
+  }
+  return p;
+});
+
+/** The same plot once it is somebody's. Their suit is on it, for whoever cannot tell the colours apart. */
+export const owned = ({ colour, shade, suit }: Person): Texture => keep(`owned ${colour}`, () => {
+  const p = new Pix(PLOT.w, PLOT.h).panel(1, 1, PLOT.w - 1, PLOT.h - 1, shade, [1]).panel(1, 1, PLOT.w - 1, PLOT.h - 4, colour, [1]).rect(2, 1, PLOT.w - 3, 1, '#ffffff99');
+  drawSuit(p, suit, 13, 9, 9, shade);
+  return p;
+});
+
+/** The cloth that the plan lies on. */
+export const felt = (): Texture => keep('felt', () => {
+  const p = new Pix(40, 32).rect(0, 0, 40, 32, C.pine);
+  for (const [x, y] of [[4, 2], [24, 18]] as const) p.shape(x, y, 12, 12, '#17916a', (a, b) => Math.abs(a - 6) + Math.abs(b - 6) < 6);
+  return p;
+});
+
+/** Points up. */
+export const arrow = (): Texture => keep('arrow', () => {
+  const p = new Pix(17, 11).shape(0, 0, 17, 11, C.ink, (x, y) => Math.abs(x - 8.5) < y && y < 11);
+  return p.shape(0, 0, 17, 9, C.cream, (x, y) => Math.abs(x - 8.5) < y - 2.2);
+});
 
 // ------------------------------------------------------------ and above
 

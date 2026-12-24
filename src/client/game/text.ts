@@ -79,6 +79,8 @@ export interface TextLook {
 
 export class PixelText extends Container {
   wave: number;
+  /** How much room it takes from left to right, also while its letters are still popping up. */
+  wide = 0;
   #text = '';
   #letters: { fill: Sprite; edge: Sprite; x: number }[] = [];
   #look: Required<TextLook>;
@@ -105,6 +107,7 @@ export class PixelText extends Container {
     let { size } = this.#look;
     while (size > 1 && width * size > this.#look.maxWidth) size--;
     this.scale.set(size);
+    this.wide = width * size;
     let x = { left: 0, center: -Math.round(width / 2), right: -width }[this.#look.align];
     this.#letters = glyphs.map((g) => {
       const make = (texture: Texture, tint: string): Sprite => {

@@ -151,12 +151,13 @@ export class Lesson {
   };
 
   /** What the browser would send to a server. */
-  send = (message: ClientMessage): void => {
-    if (message.t !== 'answer' || message.ask !== this.#open?.id || !isLegal(this.#open, message.answer)) return;
+  send = (message: ClientMessage): boolean => {
+    if (message.t !== 'answer' || message.ask !== this.#open?.id || !isLegal(this.#open, message.answer)) return false;
     this.#match.submit(message.ask, message.answer);
     this.#open = null;
     this.coach.set({ ...this.coach.value, say: null });
     this.#reply = setTimeout(() => this.#go(this.#happened())); // a server never answers on the spot either
+    return true;
   };
 
   #begin(scene: number): void {

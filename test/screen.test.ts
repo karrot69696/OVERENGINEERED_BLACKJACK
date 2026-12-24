@@ -1,6 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { botAnswer, handValue, viewOf, type Answer, type Ask, type Match, type Seat, type Table, type TableAnswer } from '../src/engine/index.ts';
+import { botAnswer, handValue, rewardsOf, viewOf, type Answer, type Ask, type Match, type Seat, type Table, type TableAnswer } from '../src/engine/index.ts';
+import { DIRS } from '../src/engine/minigames/grid.ts';
 import { pilotFor } from '../src/engine/minigames/pilot.ts';
+import { rivalTurn } from '../src/engine/minigames/rival.ts';
+import { Race } from '../src/client/game/minigame/race.ts';
+import { Scramble } from '../src/client/game/minigame/scramble.ts';
 import type { StageView } from '../src/client/game/stage.ts';
 import { LESSON } from '../src/client/i18n/lesson.ts';
 import type { RoomView, ServerMessage, Waiting } from '../src/protocol/messages.ts';
@@ -50,16 +54,17 @@ function seatedAt(seed: number) {
     newId: () => 'match',
     testing: true,
   });
-  game.send = (message) => void room.receive('an', message, Date.now());
+  game.send = (message) => (room.receive('an', message, Date.now()), true);
   room.join({ id: 'an', name: 'An', portrait: 'hero-1', guest: true }, Date.now());
+  setInterval(() => (room.nextWake() ?? Infinity) <= Date.now() && room.tick(Date.now()), 20); // its alarm
 
   /** Answers whatever is on screen the way a bot would. */
   const act = async (): Promise<void> => {
-    const { panel, race, table } = game.view.value;
+    const { panel, contest, table } = game.view.value;
     if (panel) game.send({ t: 'answer', ask: asks[0]!.id, answer: botAnswer(asks[0]!, table!, random) as TableAnswer });
-    if (random() < 0.5) race?.press();
-    race?.release();
-    race?.update(performance.now());
+    if (contest instanceof Race) (random() < 0.5 && contest.press()), contest.release();
+    if (contest instanceof Scramble) contest.turn(DIRS[Math.floor(random() * 4)]!);
+    contest?.update(performance.now());
     await vi.advanceTimersByTimeAsync(300);
   };
   return { game, room, shown, act };
@@ -82,7 +87,21 @@ it('keeps everyone at the table until the last round has played out', async () =
   expect(game.view.value).toMatchObject({ table: null, room: { playing: false } });
 });
 
-it.each(['chayNo', 'lachLuat'] as const)('plays %s against the room, and both count the same metres', async (deal) => {
+/** Somebody who is good at it. */
+function skilled(contest: Race | Scramble): () => void {
+  if (contest instanceof Race) {
+    const pilot = pilotFor(contest.course);
+    return () => pilot(contest.racers[0]!.run) && (contest.press(), contest.release());
+  }
+  let beat = 0;
+  return () => {
+    if (contest.elapsed(performance.now()) < (beat * 1000) / 6 || beat >= contest.arena.beats) return;
+    const way = rivalTurn({ ...contest.game, seed: 1 }, 0, Array.from({ length: ++beat }, (_, i) => contest.arena.at(i)));
+    if (way) contest.turn(way);
+  };
+}
+
+it.each(['chayNo', 'lachLuat', 'sotDat'] as const)('plays %s against the room, and both count the same', async (deal) => {
   const { game, room, shown, act } = seatedAt(5);
   game.send({ t: 'rig', rig: { deal, playMs: 6000 } });
   game.send({ t: 'start' });
@@ -92,23 +111,25 @@ it.each(['chayNo', 'lachLuat'] as const)('plays %s against the room, and both co
   const [round, turn] = [game.view.value.table!.round, game.view.value.table!.turn];
   game.press('S');
   game.press('Enter');
-  while (!game.view.value.race) await vi.advanceTimersByTimeAsync(10);
-  const race = game.view.value.race!;
-  const pilot = pilotFor(race.course);
-  while (game.view.value.race === race) {
+  while (!game.view.value.contest) await vi.advanceTimersByTimeAsync(10);
+  const contest = game.view.value.contest as Race | Scramble;
+  const steer = skilled(contest);
+  while (game.view.value.contest === contest) {
     expect(game.view.value.panel).toBeNull(); // S and D mean something else at the table
-    if (pilot(race.racers[0]!.run)) race.press(), race.release();
-    race.update(performance.now());
+    steer();
+    contest.update(performance.now());
     await vi.advanceTimersByTimeAsync(1000 / 60);
   }
-  expect(shown.filter(({ view }) => view.race === race).length).toBeGreaterThan(0);
+  expect(shown.filter(({ view }) => view.contest === contest).length).toBeGreaterThan(0);
   while (game.view.value.busy) await vi.advanceTimersByTimeAsync(100);
-  const line = game.view.value.log.findLast((l) => l.text.includes(' m, '))!;
-  expect([...line.text.matchAll(/(\d+) m/g)].map((m) => Number(m[1]))).toEqual(race.metres);
-  expect(race.metres[0]).toBe(deal === 'chayNo' ? 51 : 39); // as far as anyone can get in six seconds
-  expect(game.view.value.table!.seats[0]!.points - before[0]!).toBe(3);
+  const { scores } = contest;
+  const line = game.view.value.log.findLast((l) => / (m|lô), /.test(l.text))!;
+  expect([...line.text.matchAll(/(\d+) (m|lô)/g)].map((m) => Number(m[1]))).toEqual(scores);
+  if (deal === 'sotDat') expect(scores[0]).toBeGreaterThan(8);
+  else expect(scores[0]).toBe(deal === 'chayNo' ? 51 : 39); // as far as anyone can get in six seconds
+  expect(game.view.value.table!.seats[0]!.points - before[0]!).toBe(rewardsOf(scores, [3, 2, 1])[0]);
   expect(game.view.value.table).toMatchObject({ round, turn, minigame: null });
-  expect(room.state.runs).toEqual({});
+  expect(room.state).toMatchObject({ runs: {}, turns: {} });
   expect(game.view.value.panel).not.toBeNull(); // still An's turn
 });
 

@@ -17,23 +17,25 @@ Per day, counted from 07:00 in Vietnam. Past a limit the game gives errors until
 | Time rooms are awake | 13,000 GB-s | a few seconds. A sleeping room costs nothing. |
 | Writes to the database | 100,000 | about 20 |
 
-The first row was measured with simulated matches, minigames included. One of those with four people takes about 260 messages
-and 25 writes, but a match with minigames is over sooner. Limits: [rooms](https://developers.cloudflare.com/durable-objects/platform/pricing/),
+The first row was measured with simulated matches, minigames included. A race with four people takes about 260 messages and 10
+writes, the board about 200 and 7, but a match with minigames is over sooner.
+Limits: [rooms](https://developers.cloudflare.com/durable-objects/platform/pricing/),
 [database](https://developers.cloudflare.com/d1/platform/pricing/),
 [files](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/).
 
 ## What would stop it being free
 
 - A timer in the room (`setTimeout`, `setInterval`), or messages the server sends on its own to keep a line alive. Both
-  keep the room awake.
-- Saving more often than once per answer. In a [minigame](../game/minigames.md) reports come eight times a second, so only what
-  each player reports every 5 seconds is saved.
+  keep the room awake. There is one timer, which saves [a minigame](rooms.md#a-room-that-is-interrupted), and it is only set
+  while one is being played.
+- Saving more often than once per answer. In a [minigame](../game/minigames.md) news comes up to 24 times a second, so it is
+  saved every 5 seconds only.
 
 ## Decisions
 
 - **Owner:** free hosting, and a server in TypeScript.
-- **Owner:** the [minigames still to come](../project/status.md#not-built) may use a timer in the room, but only while one is being
-  played. Half a minute awake costs about 4 GB-s, so three thousand of them fit into a day.
+- **Owner:** [minigames](../game/minigames.md) may use a timer in the room, but only while one is being played. Half a minute
+  awake costs about 4 GB-s, so three thousand of them fit into a day.
 - **Cloudflare** because its free plan never sleeps, and because a room that is one object needs no locks. Render's free
   servers sleep after 15 minutes, Fly.io has no free plan for new accounts, and playing browser to browser would let one
   player read everyone's cards.

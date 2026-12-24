@@ -1,17 +1,21 @@
-/** What hangs over every minigame: the time that is left, and who is in front. */
+/** What hangs over every minigame: the time that is left, who is in front, and what to do. */
 import { Container, Sprite, Texture } from 'pixi.js';
 import type { Seat } from '../../../engine/index.ts';
 import { placesOf } from '../../../engine/minigames/index.ts';
+import { sfx } from '../../audio/sfx.ts';
+import { vi } from '../../i18n/vi.ts';
 import { C, hex } from '../art/palette.ts';
+import type { Bounds } from '../layout.ts';
 import { clamp, Spring } from '../spring.ts';
 import { PixelText } from '../text.ts';
 import { CLOCK, clockPlate, ROW, rowPlate } from './art.ts';
+import type { Contest } from './contest.ts';
 import { faceOf, type Person } from './cube.ts';
 
 /** From here on the clock is red. */
 const LATE = 5;
 
-export class TimeLeft {
+class TimeLeft {
   readonly root = new Container();
   readonly #text = new PixelText('');
   readonly #bar = new Sprite({ texture: Texture.WHITE });
@@ -41,7 +45,7 @@ interface Row {
 }
 
 /** One line for each player. They change places as the game goes on. */
-export class Ranking {
+class Ranking {
   readonly root = new Container();
   readonly #rows: Row[];
 
@@ -70,5 +74,46 @@ export class Ranking {
       root.alpha = gone[seat] ? 0.45 : 1;
       text.set(textOf(scores[seat]!), places[seat] === 1 && scores[seat]! > 0 ? C.gold : C.cream);
     });
+  }
+}
+
+export class Overhead {
+  readonly root = new Container();
+  readonly #clock = new TimeLeft();
+  readonly #ranking: Ranking;
+  readonly #how = new PixelText('', { align: 'center' });
+  #second: number | null = null;
+
+  constructor(people: readonly Person[], you: Seat | null) {
+    this.#ranking = new Ranking(people, you);
+    this.root.addChild(this.#ranking.root, this.#clock.root, this.#how);
+  }
+
+  /** `how` is where to say what to do. The clock hangs above that. */
+  place({ left }: Bounds, how: { x: number; y: number }): void {
+    this.#clock.root.position.set(Math.round(how.x), 6);
+    this.#ranking.root.position.set(left + 6, 8);
+    this.#how.position.set(Math.round(how.x), Math.round(how.y));
+  }
+
+  remind(text: string): void {
+    this.#how.set(text);
+  }
+
+  show(contest: Contest, dt: number, now: number): void {
+    const { game, playMs } = contest.game;
+    const left = playMs - contest.elapsed(now);
+    this.#clock.show(left, playMs);
+    this.#tick(left);
+    this.#ranking.show(contest.scores, vi.minigames[game].score, contest.lost, dt);
+    this.#how.visible = contest.idle && left > 0;
+    this.#how.alpha = left < playMs - 1500 ? 0.6 + Math.sin(now / 90) * 0.4 : 1; // somebody has not noticed that it is on
+  }
+
+  /** The last seconds can be heard. */
+  #tick(left: number): void {
+    const second = Math.ceil(left / 1000);
+    if (second !== this.#second && second > 0 && second <= LATE) sfx.play('warn');
+    this.#second = second;
   }
 }
