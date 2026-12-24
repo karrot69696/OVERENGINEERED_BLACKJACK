@@ -1,4 +1,5 @@
-import type { RoomView } from '../../protocol/messages.ts';
+import { MINIGAME_IDS } from '../../engine/index.ts';
+import type { Rig, RoomView } from '../../protocol/messages.ts';
 import type { Game } from '../game/game.ts';
 import { vi } from '../i18n/vi.ts';
 import { session } from '../net/api.ts';
@@ -50,6 +51,7 @@ export function Lobby({ room, game, onLeave }: { room: RoomView; game: Game; onL
               <input type="checkbox" role="switch" checked={room.shuffleSkills} disabled={!leads} onChange={(e) => game.send({ t: 'options', shuffleSkills: e.target.checked })} />
             </label>
             <AskTimeSetting inRoom={{ room, game }} note={false} />
+            {import.meta.env.DEV && leads && <RigSetting room={room} game={game} />}
           </div>
           <span className="gap" />
           {room.you === null ? (
@@ -63,6 +65,21 @@ export function Lobby({ room, game, onLeave }: { room: RoomView; game: Game; onL
         {room.watching > 0 && <p className="note">{vi.lobby.watching(room.watching)}</p>}
       </section>
     </main>
+  );
+}
+
+const DEALS: Rig['deal'][] = [null, 'any', ...MINIGAME_IDS];
+
+/** For whoever makes the game: deals you the skill for minigames in every round, so that you need not wait for it. */
+function RigSetting({ room, game }: { room: RoomView; game: Game }) {
+  const deal = room.rig?.deal ?? null;
+  const next = DEALS[(DEALS.indexOf(deal) + 1) % DEALS.length]!;
+  const name = deal === null || deal === 'never' ? vi.rig.off : deal === 'any' ? vi.rig.any : vi.minigames[deal].name;
+  return (
+    <div className="setting" title={vi.rig.note}>
+      {vi.rig.label}
+      <Btn id="rig" tone={deal ? 'gold' : 'quiet'} onClick={() => game.send({ t: 'rig', rig: { deal: next } })}>{name}</Btn>
+    </div>
   );
 }
 

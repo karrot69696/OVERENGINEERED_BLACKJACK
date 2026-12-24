@@ -5,7 +5,8 @@
  * before anything reads them. Server messages are only typed.
  */
 import * as v from 'valibot';
-import type { Ask, Seat, SkillId, Table, TableEvent, Tally } from '../engine/index.ts';
+import { MINIGAME_IDS, type Ask, type Seat, type SkillId, type Table, type TableEvent, type Tally } from '../engine/index.ts';
+import type { Runner } from '../engine/minigames/runner.ts';
 
 export const SEATS = 4;
 export const NAME_MAX = 12;
@@ -41,6 +42,16 @@ const Answer = v.variant('do', [
   v.strictObject({ do: v.literal('pass') }),
 ]);
 
+const count = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(100_000));
+const metres = v.pipe(v.number(), v.minValue(-1000), v.maxValue(10_000));
+const Run = v.strictObject({
+  tick: count, x: metres, y: metres, vy: metres, grounded: v.boolean(), down: count, hang: count, early: count, flag: count, best: metres, crashes: count, steered: v.boolean(),
+});
+
+/** For trying out the minigames: the leader gets the skill for them in every round, or nobody ever does. They can be made shorter, too. */
+const Rig = v.strictObject({ deal: v.nullable(v.picklist([...MINIGAME_IDS, 'any', 'never'])), playMs: v.optional(count) });
+export type Rig = v.InferOutput<typeof Rig>;
+
 const AskTime = v.picklist(ASK_TIMES);
 export const NewRoom = v.object({ askTime: v.optional(AskTime, 1) });
 
@@ -52,6 +63,10 @@ export const ClientMessage = v.variant('t', [
   v.strictObject({ t: v.literal('start') }),
   v.strictObject({ t: v.literal('leave') }),
   v.strictObject({ t: v.literal('emote'), id: v.picklist(EMOTES) }),
+  /** Where your cube is in the minigame that is being asked about. */
+  v.strictObject({ t: v.literal('run'), ask: id, run: Run }),
+  /** Only `npm run dev` listens to this. */
+  v.strictObject({ t: v.literal('rig'), rig: Rig }),
   /** The client lost its place, for instance after a long time in the background. */
   v.strictObject({ t: v.literal('sync') }),
 ]);
@@ -101,6 +116,8 @@ export interface RoomView {
   results: Result[] | null;
   /** Whether that match counted towards statistics. */
   ranked: boolean;
+  /** Only on the computer the game is made on. */
+  rig: Rig | null;
 }
 
 /** Who the table is waiting for. Everyone sees the clocks; only you see your questions. */
@@ -119,6 +136,8 @@ export interface Clock {
   endsIn: number;
   /** Full length of the timer. */
   ms: number;
+  /** Minigames: where their cube was last heard of. */
+  run?: Runner;
 }
 
 export type ServerMessage =
@@ -127,6 +146,8 @@ export type ServerMessage =
   | { t: 'sync'; table: Table; waiting: Waiting }
   | { t: 'events'; events: TableEvent[]; waiting: Waiting }
   | { t: 'emote'; seat: Seat; id: EmoteId }
+  /** Somebody else's cube in a minigame. */
+  | { t: 'run'; seat: Seat; run: Runner }
   /** Said just before closing. The runtime can keep a closed line up for ten seconds, and browsers report nothing until it is gone. */
   | { t: 'bye'; code: number };
 

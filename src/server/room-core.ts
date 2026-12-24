@@ -20,15 +20,18 @@ import {
   type Ask,
   type Emission,
   type MatchSave,
+  type Rules,
   type Seat,
   type Tally,
 } from '../engine/index.ts';
+import { metresOf, reach, stepsIn, type Runner } from '../engine/minigames/runner.ts';
 import {
   CLOSE,
   SEATS,
   type AskTime,
   type ClientMessage,
   type Result,
+  type Rig,
   type RoomView,
   type ServerMessage,
   type Waiting,
@@ -45,6 +48,10 @@ export const EMPTY_ROOM_TTL = 10 * 60_000;
 export const ABANDONED_TTL = 90_000;
 const MAX_PEOPLE = 16;
 const EMOTE_GAP = 1_200;
+/** Steps a cube may be ahead of our clock: a browser's runs a little differently. */
+const AHEAD = 15;
+/** Reports come twice a second. One in so many steps is written down, in case the room has to be woken from storage. */
+const WRITE_DOWN = 300;
 
 export interface Person {
   id: string;
@@ -88,6 +95,10 @@ export interface RoomState {
    * Only its owner is told. The table sees the usual time, or the difference would give them away.
    */
   decoys?: Record<number, { ends: number; ms: number }>;
+  /** The last believable report from each player in a minigame, by ask id. */
+  runs?: Record<number, Runner>;
+  /** See the message `rig`. */
+  rig?: Rig | null;
   results: Result[] | null;
   ranked: boolean;
   /** Since when nothing can happen here: nobody connected, or a match with no players connected. */
@@ -112,6 +123,8 @@ export interface RoomPorts {
   /** Fresh secret randomness for shuffling. */
   key(): number[];
   newId(): string;
+  /** True on the computer the game is made on, and nowhere else. */
+  testing: boolean;
 }
 
 const BOTS: Look[] = [
@@ -139,13 +152,13 @@ export function newRoomState(code: string, now: number, askTime: AskTime = 1): R
 }
 
 export class RoomCore {
-  readonly state: RoomState & Required<Pick<RoomState, 'decoys'>>;
+  readonly state: RoomState & Required<Pick<RoomState, 'decoys' | 'runs'>>;
   readonly #ports: RoomPorts;
   #match: Match | null;
   #lastEmote = new Map<string, number>();
 
   constructor(state: RoomState, ports: RoomPorts) {
-    this.state = { ...state, askTime: state.askTime ?? 1, decoys: state.decoys ?? {} }; // rooms saved before these existed lack them
+    this.state = { ...state, askTime: state.askTime ?? 1, decoys: state.decoys ?? {}, runs: state.runs ?? {} }; // rooms saved before these existed lack them
     this.#ports = ports;
     this.#match = state.match && Match.restore(state.match.save);
   }
@@ -176,6 +189,7 @@ export class RoomCore {
       state.busyUntil = now;
       state.deadlines = {};
       state.decoys = {};
+      state.runs = {}; // a minigame starts over
       this.#advance(now);
     }
   }
@@ -221,7 +235,8 @@ export class RoomCore {
         state.shuffleSkills = shuffleSkills;
         if (askTime !== state.askTime) {
           state.askTime = askTime;
-          state.deadlines = {}; // whoever is being asked right now gets the whole new time
+          // Whoever is being asked right now gets the whole new time. A minigame always takes as long as it takes.
+          if (!this.#match?.table.minigame) state.deadlines = {};
         }
         this.#sendRoom();
         this.#advance(now);
@@ -240,6 +255,15 @@ export class RoomCore {
           this.#broadcast({ t: 'emote', seat: member.seat, id: message.id });
         }
         return false;
+      case 'run': {
+        const ask = this.#match?.asks.find((a) => a.id === message.ask && a.seat === member.seat && a.kind === 'game');
+        return ask !== undefined && this.#follow(ask, message.run, now);
+      }
+      case 'rig':
+        if (!this.#ports.testing || !leads || state.match) return false;
+        state.rig = message.rig;
+        this.#sendRoom();
+        return true;
       case 'sync':
         this.#sendTable(member, now);
         return false;
@@ -257,9 +281,39 @@ export class RoomCore {
       return;
     }
     for (const ask of match.asks) {
-      if (now >= this.#closes(ask)) match.submit(ask.id, timeoutAnswer(ask, this.#ports.random));
+      if (now >= this.#closes(ask)) match.submit(ask.id, this.#tooLate(ask));
     }
     this.#advance(now);
+  }
+
+  /** What counts when nobody has answered in time. In a minigame that is as far as they were seen to get, if they are still here. */
+  #tooLate(ask: Ask): Answer {
+    if (ask.kind !== 'game') return timeoutAnswer(ask, this.#ports.random);
+    const run = this.#playerAt(ask.seat)?.awaySince === null ? this.state.runs[ask.id] : undefined;
+    return { do: 'score', score: run ? metresOf(run) : 0 };
+  }
+
+  /**
+   * A player's browser says where their cube is. It moves the cube itself, so all we can tell is whether that is possible:
+   * nobody gets further than somebody who never crashes. Returns true when the room should be saved.
+   */
+  #follow(ask: Ask, run: Runner, now: number): boolean {
+    const { state } = this;
+    const { game, playMs } = this.#match!.table.minigame!;
+    const before = state.runs[ask.id];
+    const end = stepsIn(playMs);
+    const started = state.deadlines[ask.id]! - NETWORK_GRACE - playMs;
+    const inTime = run.tick <= Math.min(end, stepsIn(now - started) + AHEAD) && run.tick >= (before?.tick ?? 0);
+    const farEnough = run.best <= reach(game, run.tick) + 0.01 && run.best >= (before?.best ?? 0) && run.x <= run.best;
+    if (!inTime || !farEnough) return false;
+    state.runs[ask.id] = run;
+    for (const m of state.members) {
+      if (m.awaySince === null && m.seat !== ask.seat) this.#ports.send(m.id, { t: 'run', seat: ask.seat, run });
+    }
+    if (run.tick < end) return Math.floor(run.tick / WRITE_DOWN) > Math.floor((before?.tick ?? 0) / WRITE_DOWN);
+    this.#match!.submit(ask.id, { do: 'score', score: metresOf(run) });
+    this.#advance(now);
+    return true;
   }
 
   /** When the server stops waiting for an answer. */
@@ -277,7 +331,7 @@ export class RoomCore {
     if (state.idleSince !== null) return state.idleSince + (this.#online() ? ABANDONED_TTL : EMPTY_ROOM_TTL);
     const times = this.#match
       ? this.#match.asks.map((ask) => {
-          const away = this.#playerAt(ask.seat)?.awaySince ?? Infinity;
+          const away = ask.kind === 'game' ? Infinity : (this.#playerAt(ask.seat)?.awaySince ?? Infinity);
           return Math.min(this.#closes(ask), away + AWAY_GRACE);
         })
       : state.members.flatMap((m) => (m.awaySince === null ? [] : m.awaySince + LOBBY_GRACE));
@@ -297,7 +351,7 @@ export class RoomCore {
       .sort((a, b) => a.order - b.order)
       .map(({ look }) => look);
     this.#match = new Match(
-      newMatchState({ seats: SEATS, key: this.#ports.key(), rules: { shuffleSkills: state.shuffleSkills } }),
+      newMatchState({ seats: SEATS, key: this.#ports.key(), rules: { shuffleSkills: state.shuffleSkills, ...this.#rigged() } }),
     );
     state.match = {
       id: this.#ports.newId(),
@@ -312,6 +366,15 @@ export class RoomCore {
     this.#sendRoom();
     this.#broadcast({ t: 'sync', table: emptyTable(SEATS), waiting: { asks: [], clocks: [], autoPass: false } });
     this.#advance(now);
+  }
+
+  /** What somebody who is trying out the minigames wants to be different. */
+  #rigged(): Partial<Rules> {
+    const { deal = null, playMs } = this.state.rig ?? {};
+    return {
+      ...(deal && { rigged: deal === 'never' ? deal : { seat: this.#leader()!.seat!, game: deal === 'any' ? null : deal } }),
+      ...(playMs && { minigameMs: playMs }),
+    };
   }
 
   /** Let bots and absent players answer until the table is waiting for a person. */
@@ -330,7 +393,7 @@ export class RoomCore {
     collect();
     for (let next = this.#nextInstant(now); next; next = this.#nextInstant(now)) {
       const { ask, answer } = next;
-      if (answer.do !== 'pass') {
+      if (answer.do !== 'pass' && answer.do !== 'score') {
         const event = { t: 'thinking', seat: ask.seat, ms: Math.round(500 + 700 * this.#ports.random()) } as const;
         output.push({ event, views: Array.from({ length: SEATS + 1 }, () => event) });
       }
@@ -347,6 +410,7 @@ export class RoomCore {
     state.decoys = Object.fromEntries(
       match.asks.flatMap((ask) => ('decoy' in ask && ask.decoy ? [[ask.id, state.decoys[ask.id] ?? this.#pretend(match)]] : [])),
     );
+    state.runs = Object.fromEntries(match.asks.flatMap(({ id }) => (state.runs[id] ? [[id, state.runs[id]]] : [])));
     for (const m of state.members) {
       if (m.awaySince !== null) continue;
       const events = output.flatMap(({ views }) => views[m.seat ?? SEATS] ?? []);
@@ -356,7 +420,7 @@ export class RoomCore {
   }
 
   #timeFor(ask: Ask): number {
-    return ask.ms * this.state.askTime;
+    return ask.kind === 'game' ? ask.ms : ask.ms * this.state.askTime;
   }
 
   /** How long somebody in disguise seems to think about it. Not stretched by the room's waiting time, because nobody really does. */
@@ -370,7 +434,8 @@ export class RoomCore {
   #nextInstant(now: number): { ask: Ask; answer: Answer } | null {
     for (const ask of this.#match!.asks) {
       const player = this.#playerAt(ask.seat);
-      if (!player || (player.awaySince !== null && now >= player.awaySince + AWAY_GRACE)) {
+      const gone = player && player.awaySince !== null && now >= player.awaySince + AWAY_GRACE;
+      if (!player || (gone && ask.kind !== 'game')) { // nobody plays a minigame for somebody else
         return { ask, answer: botAnswer(ask, viewOf(this.#match!.state, ask.seat), this.#ports.random) };
       }
       if (ask.kind === 'react' && player.autoPass) return { ask, answer: { do: 'pass' } };
@@ -418,6 +483,7 @@ export class RoomCore {
     state.match = null;
     state.deadlines = {};
     state.decoys = {};
+    state.runs = {};
     state.members = state.members.filter((m) => m.awaySince === null || now < m.awaySince + AWAY_GRACE);
     this.#fillSeats();
     this.#noteIdle(now);
@@ -518,6 +584,7 @@ export class RoomCore {
           skill: a.kind === 'action' ? null : a.skill,
           endsIn: (decoy ? decoy.ends + NETWORK_GRACE : (this.state.deadlines[a.id] ?? now)) - now,
           ms: decoy?.ms ?? this.#timeFor(a),
+          ...(this.state.runs[a.id] && { run: this.state.runs[a.id] }),
         };
       }),
     };
@@ -546,6 +613,7 @@ export class RoomCore {
       askTime: state.askTime,
       results: state.results,
       ranked: state.ranked,
+      rig: state.rig ?? null,
     };
   }
 }

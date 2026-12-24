@@ -44,6 +44,7 @@ flowchart TD
 | Xì dách: 21 with exactly two cards | 3 |
 | Ngũ linh: exactly five cards, 21 or less | 5 |
 | A host who is dealt a Xì dách | 9, and the round ends there |
+| The best three in a [minigame](minigames.md#true-for-all-of-them) | 3, 2 and 1 |
 
 - **Dealt** a Xì dách: the cards turn up, the points come at once, and that player has no turn and no battle this round.
 - **Made later**, on anyone's turn and by any means: paid on the spot, cards face-up, but still battled. That includes one
@@ -83,9 +84,10 @@ until someone leads alone.
 | Looking at the next three cards with Bẻ Lái | 10 s | The round goes on |
 | Putting a card into Đào Lửa's pool | 6 s | Your highest card, an ace being 11 |
 | A false question to [somebody in disguise](skills.md#the-disguise) | 3 to 5 s, by chance | Pass. The others see the time of a real one |
+| A [minigame](minigames.md) | 3 s to get ready, 30 s to play | What you have reached by then counts |
 
-The room leader can make all of them shorter or longer together: half, one and a half, two or three times these. Only the
-false questions stay as they are. On screen the setting goes by the length of a turn, from 30 to 180 seconds. See
+The room leader can make all of them shorter or longer together: half, one and a half, two or three times these. Only false
+questions and minigames stay as they are. On screen the setting goes by the length of a turn, from 30 to 180 seconds. See
 [rooms](../server/rooms.md).
 
 ## Decisions

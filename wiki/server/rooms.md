@@ -9,10 +9,11 @@ get in each other's way. The logic is in [RoomCore](../../src/server/room-core.t
 | Situation | What happens |
 |---|---|
 | You lose connection during a match | A bot takes over after 7 seconds. Come back at any time to take your seat again. |
+| You lose it during a minigame | Nobody plays for you. Be back [before time is up](../game/minigames.md#dropping-out), or you have 0. |
 | You leave on purpose | The bot takes over at once. You can still come back. |
 | You open the room in a second tab | The newest tab wins. The old one offers to take it back. |
 | You join during a match | You watch, seeing face-up cards only, and get a free seat after the match. |
-| Everyone playing is gone | The match stops. When someone returns, questions get their full time again. |
+| Everyone playing is gone | The match stops. When someone returns, questions get their full time again, and a minigame starts over. |
 | Only spectators are left | The match is called off after 90 seconds. |
 | You are away in the lobby | Your seat is free after 45 seconds. |
 | Nobody is connected | The room is deleted after 10 minutes, once its results are saved. |

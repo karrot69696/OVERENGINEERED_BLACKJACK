@@ -12,6 +12,7 @@
  */
 import { battleValue, faceKey, freshDeck, handValue, sameRanks, countRanks, BUST_OVER, type Face } from './cards.ts';
 import { isLegal, type ActionAsk, type Answer, type Ask, type Choice, type ChoiceSpec } from './asks.ts';
+import { MINIGAME_IDS, rewardsOf } from './minigames/index.ts';
 import { randomInt, seedRng, shuffle, type RngState } from './rng.ts';
 import { DEFAULT_RULES, type Rules } from './rules.ts';
 import type { Ctx, Flow, KnownCard, Trigger, Watched } from './skill.ts';
@@ -154,9 +155,11 @@ function setUpRound(state: MatchState): void {
 
 /** Everyone gets a different skill. Whoever needs a disguise gets one that nobody else holds. */
 function dealSkills({ rng, rules, table }: MatchState, host: Seat): SkillId[] {
-  const inPlay = SKILL_IDS.filter((id) => rules.shuffleSkills || !SKILLS[id].neverHost);
+  const { rigged } = rules;
+  const inPlay = SKILL_IDS.filter((id) => (rules.shuffleSkills || !SKILLS[id].neverHost) && !(rigged === 'never' && id === 'anhEm'));
   for (;;) {
     const skills = shuffle(rng, inPlay).slice(0, table.seats.length);
+    if (rigged && rigged !== 'never' && skills[rigged.seat] !== 'anhEm') continue; // shuffled again until it fits
     const taken = (id: SkillId): boolean => skills.includes(id);
     if (!SKILLS[skills[host]!].neverHost && !skills.some((id) => SKILLS[id].disguises?.every(taken))) return skills;
   }
@@ -667,6 +670,7 @@ export class Match {
     const { rules, knownBy, foreseenBy } = state;
     const seatState = table.seats[me]!;
     const emit = (event: TableEvent): void => this.#emit(event);
+    const gain = (seat: Seat, amount: number, reason: PointReason): void => this.#gain(seat, amount, reason);
     const usesLeft = (): number => (worn ?? seatState).uses;
     const holderOf = (cardId: number): Seat | null => findCard(table, cardId)?.seat ?? null;
     const returnToDeck = (cardId: number, to: DeckEnd, reason: EventOf<'cardReturned'>['reason']): void => {
@@ -793,6 +797,19 @@ export class Match {
         for (const id of this.#hand(me).map((c) => c.id)) returnToDeck(id, 'bottom', 'rematch');
         for (let i = 0; i < 2 && state.deck.length > 0; i++) this.#draw(me, 'extra');
         this.#emit({ t: 'rematch', seat: me });
+      },
+
+      minigame: function* () {
+        const rigged = rules.rigged === 'never' ? null : rules.rigged;
+        const game = rigged?.game ?? MINIGAME_IDS[randomInt(state.rng, MINIGAME_IDS.length)]!;
+        emit({ t: 'minigameStarted', game, seed: randomInt(state.rng, 2 ** 32), playMs: rules.minigameMs });
+        const ms = rules.countdownMs + rules.minigameMs;
+        const answers = yield table.seats.map((_, seat) => ({ kind: 'game' as const, seat, ms, skill: seatState.skill }));
+        const scores = answers.map((a) => (a as { score: number }).score);
+        const rewards = rewardsOf(scores, rules.minigamePoints);
+        emit({ t: 'minigameEnded', game, scores, rewards });
+        const best = [...rewards.keys()].filter((seat) => rewards[seat]! > 0).sort((a, b) => rewards[b]! - rewards[a]!);
+        for (const seat of best) gain(seat, rewards[seat]!, 'minigame');
       },
 
       askEach: function* (questions) {

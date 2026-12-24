@@ -166,6 +166,18 @@ const SOUNDS = {
     tone({ at: 0.16, from: 90, to: 330, for: 0.3, wave: 'sawtooth', gain: 0.1 });
     run([2, 4, 7], 0.09, { at: 0.36, for: 0.2, gain: 0.12 });
   },
+  /** A coin drops in, and the machine wakes up. */
+  anhEm: () => {
+    tone({ from: 988, for: 0.07, gain: 0.1 });
+    tone({ at: 0.07, from: 1319, for: 0.3, gain: 0.1 });
+    run([0, 2, 4, 5, 7, 9], 0.06, { at: 0.36, gain: 0.09, for: 0.1 });
+  },
+  jump: () => tone({ from: 320 * wobble(), to: 720, for: 0.11, gain: 0.07 }),
+  flap: () => (hiss({ from: 700, to: 1500, for: 0.09, sharp: 0.8, gain: 0.3 }), tone({ from: 260 * wobble(), to: 430, for: 0.07, wave: 'triangle', gain: 0.14 })),
+  crash: () => (hiss({ from: 1600, to: 220, for: 0.26, sharp: 0.6, gain: 0.5 }), tone({ from: 300, to: 60, for: 0.26, wave: 'sawtooth', gain: 0.12 })),
+  flag: () => run([5, 9], 0.06, { gain: 0.09, for: 0.12 }),
+  /** Off they go. */
+  go: () => [5, 7, 10].forEach((s) => tone({ from: note(s), for: 0.45, gain: 0.08 })),
   /** The mask comes off. */
   unmask: () => {
     hiss({ from: 1200, to: 6000, for: 0.2, sharp: 0.7, gain: 0.45 });

@@ -69,6 +69,8 @@ export function redact(e: TableEvent, viewer: number, { knownBy, table }: MatchS
     case 'unmasked':
     case 'rematch':
     case 'usesGained':
+    case 'minigameStarted':
+    case 'minigameEnded':
     case 'thinking':
       return e;
   }

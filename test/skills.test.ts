@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { timeoutAnswer, viewOf, type SkillId } from '../src/engine/index.ts';
+import { Match, timeoutAnswer, viewOf, type SkillId } from '../src/engine/index.ts';
 import {
   askFor, battle, cardId, events, gains, hand, hit, kinds, pass, pickCard, pickMode, pickSeat, points, rig, say, show, skill, stand,
 } from './helpers.ts';
@@ -594,5 +594,90 @@ describe('interplay', () => {
     say(m, 0, skill('rewind'));
     expect(events(m).filter((e) => e.t === 'cardDrawn')).toHaveLength(2);
     expect(m.asks.map((a) => [a.seat, a.kind])).toEqual([[0, 'action']]);
+  });
+});
+
+describe('Mãi Là Anh Em', () => {
+  const hands: [string, string, string, string] = ['TS 6S', 'TH 6H', 'TD 4D', 'TC 9C'];
+  const setup = (skills: [SkillId, SkillId, SkillId, SkillId] = ['anhEm', 'hackNao', 'traHang', 'gatGio']) => rig({ hands, next: '2S 3S', skills });
+  const score = (m: Match, seat: number, metres: number): void => say(m, seat, { do: 'score', score: metres });
+
+  it('has everyone play at once, pays the first three, and goes on with the same turn', () => {
+    const m = setup();
+    say(m, 0, hit);
+    m.takeOutput();
+    say(m, 0, skill([1, 2, 3]));
+    expect(kinds(m)).toEqual(['skillUsed', 'minigameStarted']);
+    expect(m.asks.map((a) => [a.seat, a.kind, a.ms])).toEqual([0, 1, 2, 3].map((seat) => [seat, 'game', 33_000]));
+    expect(m.table.minigame).toMatchObject({ playMs: 30_000 });
+    expect(uses(m, 0)).toBe(0);
+    const before = structuredClone(m.table);
+    score(m, 2, 97);
+    score(m, 0, 40);
+    score(m, 3, 118);
+    expect(kinds(m)).toEqual([]); // nobody hears about anybody's result before all have finished
+    score(m, 1, 97);
+    expect(m.takeOutput().map((o) => o.event)).toEqual([
+      { t: 'minigameEnded', game: before.minigame!.game, scores: [40, 97, 97, 118], rewards: [0, 2, 2, 3] },
+      { t: 'pointsGained', seat: 3, amount: 3, points: 3, reason: 'minigame' },
+      { t: 'pointsGained', seat: 1, amount: 2, points: 2, reason: 'minigame' },
+      { t: 'pointsGained', seat: 2, amount: 2, points: 2, reason: 'minigame' },
+    ]);
+    expect(m.table).toEqual({ ...before, minigame: null, seats: before.seats.map((s, i) => ({ ...s, points: [0, 2, 2, 3][i] })) });
+    expect(askFor(m, 0)).toMatchObject({ kind: 'action', hit: true, stand: true, skill: { blocked: 'noUses' } });
+    say(m, 0, hit);
+    expect(hand(m, 0)).toBe('TS 6S 2S 3S');
+  });
+
+  it('gives nothing to somebody without a score, not even for third place', () => {
+    const m = setup();
+    say(m, 0, skill([1, 2, 3]));
+    score(m, 0, 12);
+    for (const seat of [1, 2, 3]) say(m, seat, timeoutAnswer(askFor(m, seat), Math.random));
+    expect(points(m)).toEqual([3, 0, 0, 0]);
+  });
+
+  it('works for the host between two battles', () => {
+    const m = setup(['traHang', 'hackNao', 'latKeo', 'anhEm']);
+    for (const seat of [0, 1, 2]) say(m, seat, stand);
+    say(m, 3, battle(0));
+    say(m, 3, skill([0, 1, 2]));
+    [30, 20, 10, 40].forEach((metres, seat) => score(m, seat, metres));
+    expect(points(m)).toEqual([2, 1, 0, 5]);
+    expect(askFor(m, 3)).toMatchObject({ kind: 'action', battle: [1, 2] });
+  });
+
+  it('can be cancelled like any skill that costs a use, and then nobody plays', () => {
+    const m = rig({ hands, next: '2D 5S', skills: ['anhEm', 'batBai', 'traHang', 'gatGio'] });
+    say(m, 1, pickCard(cardId(m, 1, '2D')));
+    say(m, 0, skill([1, 2, 3]));
+    say(m, 1, pickCard(cardId(m, 1, '6H')));
+    expect(m.table.minigame).toBeNull();
+    expect(uses(m, 0)).toBe(0);
+    expect(askFor(m, 0).kind).toBe('action');
+  });
+
+  it('asks for everybody at the table, not some of them', () => {
+    const m = setup();
+    expect(m.submit(askFor(m, 0).id, skill([1, 2]))).toBe(false);
+    expect(m.submit(askFor(m, 0).id, skill([0, 1, 2, 3]))).toBe(false);
+  });
+
+  it('takes a score from nobody who claims less than nothing, or half a metre', () => {
+    const m = setup();
+    say(m, 0, skill([1, 2, 3]));
+    for (const metres of [-1, 0.5, NaN, Infinity]) expect(m.submit(askFor(m, 0).id, { do: 'score', score: metres })).toBe(false);
+    expect(m.submit(askFor(m, 0).id, pass)).toBe(false);
+  });
+
+  it('is the same game after the room was woken from storage in the middle of it', () => {
+    const m = setup();
+    say(m, 0, skill([1, 2, 3]));
+    score(m, 1, 50);
+    const back = Match.restore(JSON.parse(JSON.stringify(m.save())));
+    expect(back.table).toEqual(m.table);
+    expect(back.asks).toEqual(m.asks);
+    for (const seat of [0, 2, 3]) score(back, seat, 0);
+    expect(points(back)).toEqual([0, 3, 0, 0]);
   });
 });

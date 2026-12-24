@@ -13,6 +13,7 @@ import {
   type Seat,
   type SkillId,
   type Suit,
+  type TableAnswer,
   type TableEvent,
 } from '../src/engine/index.ts';
 
@@ -84,16 +85,16 @@ export function say(m: Match, seat: Seat, answer: Answer): void {
   if (!m.submit(ask.id, answer)) throw new Error(`illegal: ${JSON.stringify(answer)} for ${JSON.stringify(ask)}`);
 }
 
-export const hit: Answer = { do: 'hit' };
-export const stand: Answer = { do: 'stand' };
-export const pass: Answer = { do: 'pass' };
-export const battle = (seat: Seat): Answer => ({ do: 'battle', seat });
-export const pickCard = (card: number): Answer => ({ do: 'pick', choice: { kind: 'card', card } });
-export const pickSeat = (...seats: Seat[]): Answer => ({ do: 'pick', choice: { kind: 'seats', seats } });
-export const pickMode = (mode: Mode): Answer => ({ do: 'pick', choice: { kind: 'mode', mode } });
+export const hit: TableAnswer = { do: 'hit' };
+export const stand: TableAnswer = { do: 'stand' };
+export const pass: TableAnswer = { do: 'pass' };
+export const battle = (seat: Seat): TableAnswer => ({ do: 'battle', seat });
+export const pickCard = (card: number): TableAnswer => ({ do: 'pick', choice: { kind: 'card', card } });
+export const pickSeat = (...seats: Seat[]): TableAnswer => ({ do: 'pick', choice: { kind: 'seats', seats } });
+export const pickMode = (mode: Mode): TableAnswer => ({ do: 'pick', choice: { kind: 'mode', mode } });
 
 /** Your own skill, on your own turn: a card id, a list of seats, or a mode. */
-export function skill(target: number | Seat[] | Mode): Answer {
+export function skill(target: number | Seat[] | Mode): TableAnswer {
   if (Array.isArray(target)) return { do: 'skill', choice: { kind: 'seats', seats: target } };
   if (typeof target === 'string') return { do: 'skill', choice: { kind: 'mode', mode: target } };
   return { do: 'skill', choice: { kind: 'card', card: target } };

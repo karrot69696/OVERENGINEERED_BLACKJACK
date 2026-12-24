@@ -11,7 +11,7 @@ import { settings } from './settings.ts';
 import { useStore, type Store } from './store.ts';
 import { ProfileDialog } from './ui/dialogs.tsx';
 import { Hud } from './ui/hud.tsx';
-import { useKeys } from './ui/keys.ts';
+import { useKeys, useSteering } from './ui/keys.ts';
 import { LessonScreen } from './ui/lesson.tsx';
 import { Lobby, Results } from './ui/lobby.tsx';
 import { Menu } from './ui/menu.tsx';
@@ -113,6 +113,7 @@ function Room({ code, game, inspected, onExit }: { code: string; game: Game; ins
   }, [line]);
 
   useKeys(useCallback((key) => game.press(key), [game]));
+  useSteering(view.race);
 
   const leave = (): void => {
     game.leave();
@@ -135,7 +136,7 @@ function Room({ code, game, inspected, onExit }: { code: string; game: Game; ins
     <>
       {!room ? (
         <p className="loading">{vi.misc.loading}</p>
-      ) : view.table ? (
+      ) : view.race ? null : view.table ? (
         <Hud game={game} view={view} room={room} inspected={inspected} onLeave={leave} />
       ) : results && results !== seenResults ? (
         <Results room={room} game={game} onClose={() => setSeenResults(results)} />

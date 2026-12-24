@@ -26,6 +26,13 @@ server. The buttons themselves are drawn by [Hud](../../src/client/ui/hud.tsx).
 | Enter | Confirm, or go on |
 | Esc | Cancel, or let a reaction go |
 
+### In a minigame
+
+- In both games there is one thing to do: **press**. The whole screen is the button, for a finger or a mouse, and so are the
+  space bar and ↑. The screen says so until you have done it once.
+- In CHẠY NỢ, keep it down and the cube jumps again whenever it lands.
+- The table's buttons are gone and its keys do nothing until the results are over, because S, R and D would play a card.
+
 ## Screens
 
 | Screen | Where |
@@ -34,6 +41,7 @@ server. The buttons themselves are drawn by [Hud](../../src/client/ui/hud.tsx).
 | [Tutorial](tutorial.md) | [LessonScreen](../../src/client/ui/lesson.tsx) |
 | Name and portrait, rules, settings, leaderboard | [dialogs.tsx](../../src/client/ui/dialogs.tsx) |
 | Room before the match | [Lobby](../../src/client/ui/lobby.tsx) |
+| [Minigames](../game/minigames.md), drawn like the table and without any buttons | [Show](../../src/client/game/minigame/show.ts) |
 | The table, with buttons, log, phrases and timer | [Hud](../../src/client/ui/hud.tsx) |
 | Result after the match | [Results](../../src/client/ui/lobby.tsx) |
 

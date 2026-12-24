@@ -49,12 +49,15 @@ To ask **yes or no**, offer a single option. It is already selected, so the play
 | It needs | Add | `npm run typecheck` then asks for |
 |---|---|---|
 | Something new to happen or to be shown | An event in [TableEvent](../../src/engine/table.ts) | What it does to the table, who may see it, how long it takes, what it looks like |
-| A new power, such as giving points | A method in [Ctx](../../src/engine/skill.ts) that sends an event | The effect itself |
+| A new power, such as starting a minigame | A method in [Ctx](../../src/engine/skill.ts) that sends an event | The effect itself |
 | Another kind of thing to choose | A kind in [ChoiceSpec](../../src/engine/asks.ts) | What is legal, a random choice, how bots choose, the message format, the buttons |
 | Another question halfway | A step in [PickAsk](../../src/engine/asks.ts) | The text on its button |
 
 - [askEach](../../src/engine/skill.ts) asks several players at the same time and goes on when all have answered.
-- No skill gives points yet. A new power for it also needs its own [PointReason](../../src/engine/table.ts).
+- A skill that gives points needs its own [PointReason](../../src/engine/table.ts). `minigame` is one.
+- Something that everybody does at once, for some time and without choosing from a list, is a question that no browser may
+  answer: [GameAsk](../../src/engine/asks.ts). The engine only learns the result. What went on in between belongs to the
+  room, and [is not saved](flow-and-events.md#saving-a-match) with the match.
 - [peekDeck](../../src/engine/skill.ts) shows its owner the next cards and waits until they have seen enough. That is a
   question too, with "go on" as its only answer, so bots and time running out need nothing special.
 - A reaction can be skipped. A question halfway cannot. When time runs out its `fallback` is taken, or else chance decides.

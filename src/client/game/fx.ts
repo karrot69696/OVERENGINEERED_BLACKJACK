@@ -73,6 +73,11 @@ export class Fx {
     }
   }
 
+  /** One more bit of the trail behind something quick. It stays where it is and goes out. */
+  trail(at: Point, colour: string): void {
+    this.#spark(at, colour, { vx: 0, vy: 0, gravity: 0, life: 0.4, size: 5 });
+  }
+
   confetti(w: number): void {
     const colours = [C.gold, C.red, C.jade, C.sky, C.pink, C.violet];
     for (let i = 0; i < 160; i++) {

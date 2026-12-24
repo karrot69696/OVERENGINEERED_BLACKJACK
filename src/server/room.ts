@@ -117,6 +117,7 @@ export class Room extends DurableObject<Env> {
       random: Math.random,
       key: () => [...crypto.getRandomValues(new Uint32Array(8))],
       newId: () => crypto.randomUUID(),
+      testing: import.meta.env.DEV,
     };
     return new RoomCore(state, ports);
   }

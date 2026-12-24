@@ -31,6 +31,7 @@ flowchart LR
 |---|---|
 | How a round goes, what scores, who wins, how long you get to answer | [rules.md](game/rules.md) |
 | What each skill does, its limits, and what happens when skills meet | [skills.md](game/skills.md) |
+| The minigames of Mãi Là Anh Em: how to play, who wins, dropping out, cheating, trying them out | [minigames.md](game/minigames.md) |
 | What bots do and what they can see | [bots.md](game/bots.md) |
 
 ## engine/ — how the rules run

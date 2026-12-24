@@ -12,6 +12,7 @@
 | Đào Lửa `daoLua` | | 3 | Your turn | Everyone invited puts a card in the middle, and you choose first |
 | Bắt Bài `batBai` | | 3 | Someone else pays for a skill | Cancels it, for one of your cards |
 | Vua Lì Đòn `liDon` | | 1 | You lose to the host, by itself | A new hand, a new turn and a second battle |
+| Mãi Là Anh Em `anhEm` | | 1 | Your turn | Everyone plays a minigame, and the best three get points |
 
 ## True for all of them
 
@@ -126,6 +127,16 @@
 - It comes off when the skill is used, or right after the round.
 - What a browser is told about it: [hidden cards](../engine/hidden-cards.md#a-hidden-skill).
 
+## Mãi Là Anh Em
+
+- The round stops, and all four play a [minigame](minigames.md) that chance picks. You cannot leave anybody out. After it your
+  turn goes on with the same cards, and as the host you still have the same battles ahead.
+- First, second and third get 3, 2 and 1 points. [The rest about winning, ties and dropping out](minigames.md#true-for-all-of-them)
+  is the same for every game.
+- Bắt Bài can cancel it before it starts. Then nobody plays, and the use is gone.
+- Where everyone keeps their skill, somebody has it for the whole match or nobody does. If somebody has, there can be a
+  minigame in every round.
+
 ## When skills meet
 
 One hit, with everything in play:
@@ -143,16 +154,17 @@ Whenever one of them pays a use, Bắt Bài is asked before anything happens. Th
 - **Owner:** Hack Não shows both cards to the whole table, then they turn back.
 - **Owner:** reactions are asked one by one in seat order, with a switch to skip them until the next turn.
 - **Owner:** Bẻ Lái's owner gets time to look at the three cards, and a button to go on sooner.
-- **Owner:** the names of all ten, and the jokey lines of the first five.
+- **Owner:** the names of all eleven, and the jokey lines of the first five.
 - **Owner:** everything written above about Gạt Giò, Cho Vay Nặng Lãi, Đào Lửa, Bắt Bài and Vua Lì Đòn, except what is listed
   below as a detail.
-- **Owner:** no Vua Lì Đòn where everyone keeps their skill.
+- **Owner:** no Vua Lì Đòn where everyone keeps their skill. Mãi Là Anh Em may be there.
+- **Owner:** what Mãi Là Anh Em does. The decisions about its games are with the [minigames](minigames.md#decisions).
 - **Owner:** a false Quay Xe can save, and the save does nothing.
 - **Owner:** skills are dealt again when no false one would be left, which is when the other three hold exactly Lật Kèo, Bẻ
   Lái and Quay Xe.
 - Bẻ Lái also works on your own draw.
 - Lật Kèo's free look works without uses.
 - Quay Xe saves ranks only. It does not ask when nothing would change.
-- Details of the newer five that nobody has asked for yet: a cancelled loan does not count as the last one, players who are
-  already out can be asked for a card, the card taken from a pool stays face-up, and after a second battle the host is free
-  to choose who is next.
+- Details that nobody has asked for yet: a cancelled loan does not count as the last one, players who are already out can be
+  asked for a card, the card taken from a pool stays face-up, and after a second battle the host is free to choose who is
+  next.

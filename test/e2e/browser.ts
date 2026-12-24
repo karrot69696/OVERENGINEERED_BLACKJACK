@@ -1,8 +1,9 @@
 /**
- * The whole game through real browsers, three stories at the same time. Four
+ * The whole game through real browsers, a few stories at the same time. Four
  * people, one of them on a phone, join a room in three different ways and click
- * their way through a match. Somebody plays three bots. Somebody takes the tutorial
- * on a phone. The phones visit the way they do on a wifi, without https.
+ * their way through a match. Somebody plays three bots. Two people play a minigame.
+ * Somebody takes the tutorial on a phone. The phones visit the way they do on a
+ * wifi, without https.
  *
  * Needs Google Chrome. Run with `npm run test:browser`. Set SHOTS=folder to
  * keep a picture of each kind of moment.
@@ -10,17 +11,27 @@
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { chromium, type Page } from 'playwright-core';
-import type { Table, TableEvent } from '../../src/engine/index.ts';
-import type { RoomView } from '../../src/protocol/messages.ts';
+import type { Race } from '../../src/client/game/minigame/race.ts';
+import type { MinigameId, Table, TableEvent } from '../../src/engine/index.ts';
+import type { ClientMessage, RoomView } from '../../src/protocol/messages.ts';
 import { startServer } from './server.ts';
 
 /** The part of the page's development hook that this test looks at. */
 declare const lastdeal: {
   game: {
     view: {
-      value: { table: Table | null; room: RoomView | null; showing: TableEvent['t'] | null; panel: { buttons: { id: string; blocked?: string }[] } | null };
+      value: {
+        table: Table | null;
+        room: RoomView | null;
+        showing: TableEvent['t'] | null;
+        busy: boolean;
+        panel: { buttons: { id: string; blocked?: string }[] } | null;
+        race: Race | null;
+        log: { text: string }[];
+      };
       subscribe(listener: () => void): void;
     };
+    send(message: ClientMessage): void;
   };
   stage: {
     wants(): { cards: number[]; seats: number[] };
@@ -90,6 +101,9 @@ class Player {
     page.on('pageerror', (e) => this.problems.push(e.stack ?? e.message));
   }
 
+  /** Every open page draws all the time, and an ordinary computer can only keep up with a few of them. */
+  close = (): Promise<void> => this.page.context().close();
+
   press = (id: string): Promise<void> => this.page.locator(`[data-id="${id}"]`).click();
 
   async introduce(): Promise<void> {
@@ -119,6 +133,57 @@ class Player {
     });
     await meanwhile();
     await this.page.evaluate(() => (window as unknown as { comeBack(): void }).comeBack());
+  }
+
+  /** Minigames take as long as they take, so a match that is not about them does without. Only the leader can say so. */
+  withoutMinigames = (): Promise<void> => this.page.evaluate(() => lastdeal.game.send({ t: 'rig', rig: { deal: 'never' } }));
+
+  racing = (): Promise<boolean> => this.page.evaluate(() => lastdeal.game.view.value.race !== null);
+
+  /** Waits until so many milliseconds after the start of the race. That is the same moment for everyone, and this page has hurried far ahead of it. */
+  async raceAt(ms: number): Promise<void> {
+    await this.page.waitForFunction((t) => (lastdeal.game.view.value.race?.elapsed(performance.now()) ?? -Infinity) >= t, ms, { timeout: 60_000, polling: 'raf' });
+  }
+
+  metres = (): Promise<number> =>
+    this.page.evaluate(() => {
+      const { race, room } = lastdeal.game.view.value;
+      return race!.metres[room!.you!]!;
+    });
+
+  /** From here on somebody who knows the way steers with this player's keys or finger. */
+  async steer(): Promise<void> {
+    await this.page.evaluate(async ([from, touch]) => {
+      const { pilotFor } = (await import(from)) as typeof import('../../src/engine/minigames/pilot.ts');
+      const { view } = lastdeal.game;
+      const race = view.value.race!;
+      const { run } = race.racers.find((r) => r.driver === 'you')!;
+      const pilot = pilotFor(race.course);
+      const send = (down: boolean): boolean =>
+        window.dispatchEvent(touch ? new PointerEvent(down ? 'pointerdown' : 'pointerup', { pointerId: 9 }) : new KeyboardEvent(down ? 'keydown' : 'keyup', { code: 'ArrowUp', cancelable: true }));
+      requestAnimationFrame(function look() {
+        if (race.elapsed(performance.now()) >= 0 && pilot(run)) send(true), send(false);
+        if (view.value.race === race) requestAnimationFrame(look);
+      });
+      // The results are up for a blink only, because this page plays everything so fast.
+      view.subscribe(() => {
+        if (view.value.showing === 'minigameEnded') Object.assign(window, { ended: view.value.race!.metres });
+      });
+    }, ['/src/engine/minigames/pilot.ts', this.touch] as const);
+  }
+
+  /** How far everyone got on this screen, what the server says about it, and the points after that. */
+  async endOfRace(): Promise<{ seen: number[]; told: number[]; points: number[] }> {
+    await this.page.waitForFunction(() => 'ended' in window && !lastdeal.game.view.value.busy, null, { timeout: 25_000 });
+    return this.page.evaluate(() => {
+      const { log, table } = lastdeal.game.view.value;
+      const line = log.map((l) => l.text).findLast((text) => text.includes(' m, '))!;
+      return {
+        seen: (window as unknown as { ended: number[] }).ended,
+        told: [...line.matchAll(/(\d+) m/g)].map((m) => Number(m[1])),
+        points: table!.seats.map((s) => s.points),
+      };
+    });
   }
 
   /** One step of play, the way a person would do it. Returns false once the results are up. */
@@ -201,6 +266,7 @@ async function fourPeople(): Promise<void> {
   assert.equal(await binh.page.locator('[data-id="time-more"]').count(), 0, 'only the leader may change the waiting time');
   say('An gives everyone more time to answer');
 
+  await an.withoutMinigames();
   await an.press('start');
   const roundTwo = async (): Promise<boolean> => ((await an.table())?.round ?? 0) >= 2;
   await Promise.all(everyone.map((p) => p.play(roundTwo)));
@@ -266,6 +332,7 @@ async function onePersonAndBots(): Promise<void> {
   await mai.press('create');
   await mai.introduce();
   assert.equal(await mai.page.locator('[data-id="ask-time"]').textContent(), '90 giây', 'a new room starts with your own waiting time');
+  await mai.withoutMinigames();
   await mai.press('start');
   await mai.page.evaluate(() => {
     const seen = { rounds: 0, ghosts: [] as string[] };
@@ -283,7 +350,70 @@ async function onePersonAndBots(): Promise<void> {
   const seen = await mai.page.evaluate(() => (window as unknown as { seen: { rounds: number; ghosts: string[] } }).seen);
   assert.deepEqual(seen.ghosts, []);
   assert.deepEqual(mai.problems, [], 'Mai’s console');
+  await mai.close();
   say(`${seen.rounds} rounds against three bots, who stay at the table until the end`);
+}
+
+/** Lan at a keyboard and Huy on a phone, who has some trouble in the middle of it: the page has to be loaded again, or only the line drops. */
+async function minigame(game: MinigameId, trouble: 'page' | 'line'): Promise<void> {
+  const PLAY = 12_000;
+  const lan = await new Player('Lan').open('/');
+  await lan.press('create');
+  await lan.introduce();
+  const code = (await lan.page.locator('[data-id="room-code"]').textContent())!;
+  const huy = await new Player('Huy', true).open(`/r/${code}`);
+  await huy.introduce();
+  await lan.page.locator('.chairs b', { hasText: 'Huy' }).waitFor();
+  const both = [lan, huy];
+
+  await lan.press('rig');
+  await lan.page.locator('[data-id="rig"]', { hasText: 'NGẪU NHIÊN' }).waitFor();
+  assert.equal(await huy.page.locator('[data-id="rig"]').count(), 0, 'only the leader may stack the deck');
+  await lan.page.evaluate(([deal, playMs]) => lastdeal.game.send({ t: 'rig', rig: { deal, playMs } }), [game, PLAY] as const);
+  await lan.press('start');
+  // A bot may cancel it, and then there is another one in the next round.
+  const end = Date.now() + 60_000;
+  const skill = lan.page.locator('[data-id="skill"]:not([aria-disabled="true"])');
+  while (!(await lan.racing())) {
+    assert(Date.now() < end, 'Lan never gets to start a minigame');
+    if (await skill.count()) await skill.click({ timeout: 700 }).then(() => lan.press('confirm')).catch(() => {});
+    else await Promise.all(both.map((p) => p.step()));
+  }
+
+  await lan.raceAt(-2500);
+  assert.equal(await lan.page.locator('.hud').count(), 0, 'the table’s buttons are in the way');
+  await Promise.all(both.map((p) => p.raceAt(100)));
+  await lan.page.keyboard.press('Space');
+  await huy.page.touchscreen.tap(400, 200);
+  await Promise.all(both.map((p) => p.steer()));
+  await huy.raceAt(PLAY / 4);
+  const before = await huy.metres();
+  assert(before > 5, `Huy’s taps do nothing: ${before} m`);
+  if (trouble === 'page') {
+    await huy.page.reload();
+    await huy.page.waitForFunction(() => 'lastdeal' in window && lastdeal.game.view.value.race);
+    await huy.steer();
+  } else {
+    await huy.page.evaluate(() => {
+      Object.assign(window, { cube: lastdeal.game.view.value.race });
+      for (const line of phone.lines.splice(0)) line.close();
+    });
+    await lan.page.waitForFunction(() => lastdeal.game.view.value.room!.seats.some((s) => !s.online));
+    await lan.page.waitForFunction(() => lastdeal.game.view.value.room!.seats.every((s) => s.online));
+    assert(await huy.page.evaluate(() => (window as unknown as { cube: Race }).cube === lastdeal.game.view.value.race), 'Huy has to start over because of the line');
+  }
+  await huy.page.waitForTimeout(200);
+  const after = await huy.metres();
+  assert(after >= before - (trouble === 'page' ? 6 : 0), `Huy had ${before} m, and ${after} m after the trouble with the ${trouble}`);
+  await Promise.all([lan.picture(`race-${game}`), huy.picture(`race-${game}-phone`)]);
+
+  const ends = await Promise.all(both.map((p) => p.endOfRace()));
+  assert.deepEqual(ends[0], ends[1], 'Lan and Huy do not see the same');
+  assert.deepEqual(ends[0]!.seen, ends[0]!.told, 'what they saw is not what the server counted');
+  await lan.page.locator('.hud').waitFor();
+  for (const p of both) assert.deepEqual(p.problems, [], `${p.name}’s console`);
+  await Promise.all(both.map((p) => p.close()));
+  say(`${game}: ${ends[0]!.told.join(', ')} m on both screens, with keys, taps and trouble with the ${trouble} in between`);
 }
 
 /** On a phone, where there is the least room for the coach. */
@@ -338,11 +468,12 @@ async function tutorial(): Promise<void> {
   await em.page.locator('[data-id="create"]').waitFor();
   assert.equal(new URL(em.page.url()).pathname, '/');
   assert.deepEqual(em.problems, [], 'Em’s console');
+  await em.close();
   say('the tutorial, by tapping, from the menu and back to it, with a look at another tab in between');
 }
 
 try {
-  await Promise.all([fourPeople(), onePersonAndBots(), tutorial()]);
+  await Promise.all([fourPeople(), tutorial().then(() => minigame('chayNo', 'page')), onePersonAndBots().then(() => minigame('lachLuat', 'line'))]);
   say('nothing in anyone’s console');
 } catch (e) {
   console.error(log().slice(-1500));

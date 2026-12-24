@@ -1,7 +1,8 @@
 /** A room with its clock and its browsers, without Cloudflare or a network. */
-import { applyEvent, botAnswer, Match, viewOf, type Answer, type Table } from '../src/engine/index.ts';
+import { applyEvent, botAnswer, Match, viewOf, type Seat, type Table, type TableAnswer } from '../src/engine/index.ts';
+import { reach, stepsIn, type Runner } from '../src/engine/minigames/runner.ts';
 import { parseClientMessage, type ClientMessage, type RoomView, type ServerMessage, type Waiting } from '../src/protocol/messages.ts';
-import { durationOf } from '../src/protocol/pacing.ts';
+import { durationOf, NETWORK_GRACE } from '../src/protocol/pacing.ts';
 import { newRoomState, RoomCore, type MatchReport, type RoomPorts, type RoomState } from '../src/server/room-core.ts';
 import { dice } from './simulate.ts';
 
@@ -15,10 +16,13 @@ export class Client {
   log: string[] = [];
   /** Everything that came over the line, word for word. */
   raw: string[] = [];
+  /** Other people's cubes in a minigame, as often as they were heard of. */
+  runs: { seat: Seat; run: Runner }[] = [];
 
   take(m: ServerMessage): void {
     this.raw.push(JSON.stringify(m));
     if (m.t === 'room') this.room = m.room;
+    if (m.t === 'run') this.runs.push({ seat: m.seat, run: m.run });
     if (m.t === 'sync') [this.table, this.waiting] = [structuredClone(m.table), m.waiting];
     if (m.t === 'events') {
       for (const e of m.events) {
@@ -40,7 +44,7 @@ export class World {
   sleepy: boolean;
   #ports: RoomPorts;
 
-  constructor(seed: number, sleepy = true) {
+  constructor(seed: number, { sleepy = true, testing = true } = {}) {
     this.random = dice(seed);
     this.sleepy = sleepy;
     this.#ports = {
@@ -50,6 +54,7 @@ export class World {
       random: this.random,
       key: () => Array.from({ length: 8 }, () => Math.floor(this.random() * 2 ** 32)),
       newId: () => 'match',
+      testing,
     };
     this.core = new RoomCore(newRoomState('ABCDE', this.now), this.#ports);
   }
@@ -114,11 +119,27 @@ export class World {
   }
 
   /** Someone answers their first open question the way the bot would, from what their browser knows. */
-  answer(id: string, answer?: Answer): boolean {
+  answer(id: string, answer?: TableAnswer): boolean {
     const client = this.clients.get(id)!;
     const ask = client.waiting.asks[0];
     if (!ask) return false;
-    return this.tell(id, { t: 'answer', ask: ask.id, answer: answer ?? botAnswer(ask, client.table!, this.random) });
+    return this.tell(id, { t: 'answer', ask: ask.id, answer: answer ?? (botAnswer(ask, client.table!, this.random) as TableAnswer) });
+  }
+
+  /** When the minigame that is going on starts and ends. */
+  get race(): { from: number; to: number } {
+    const to = Math.min(...Object.values(this.core.state.deadlines)) - NETWORK_GRACE;
+    return { from: to - this.core.state.match!.save.base.rules.minigameMs, to };
+  }
+
+  /** What somebody's browser reports of their cube, as if it had run `share` of the way that is possible by now. */
+  report(id: string, share = 1, change: Partial<Runner> = {}): boolean {
+    const { asks } = this.clients.get(id)!.waiting;
+    const { minigame } = this.clients.get(id)!.table!;
+    const tick = Math.min(stepsIn(minigame!.playMs), stepsIn(this.now - this.race.from));
+    const best = Math.floor(reach(minigame!.game, tick) * share);
+    const run: Runner = { tick, x: best, y: 0, vy: 0, grounded: true, down: 0, hang: 0, early: 0, flag: 0, best, crashes: 0, steered: true, ...change };
+    return this.tell(id, { t: 'run', ask: asks[0]!.id, run });
   }
 
   /** Everyone plays until the match ends or `until` says stop. */
@@ -127,6 +148,11 @@ export class World {
       if (!this.core.state.match || until()) return;
       const waiting = ids.filter((id) => this.clients.get(id)!.waiting.asks.length > 0);
       if (waiting.length === 0) throw new Error('nobody is being asked anything');
+      if (this.clients.get(waiting[0]!)!.table!.minigame) {
+        this.now = this.race.to;
+        for (const id of waiting) this.report(id, this.random());
+        continue;
+      }
       this.now += 1500;
       if (!this.answer(waiting[Math.floor(this.random() * waiting.length)]!)) throw new Error('answer refused');
     }

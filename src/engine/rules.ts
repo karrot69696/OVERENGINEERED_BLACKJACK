@@ -4,7 +4,8 @@
  * A match keeps the rules it started with, so a change here only reaches new
  * matches. The skill texts and the rules screen quote these numbers too.
  */
-import type { SkillId } from './table.ts';
+import type { MinigameId } from './minigames/index.ts';
+import type { Seat, SkillId } from './table.ts';
 
 export interface Rules {
   // ---- points
@@ -29,9 +30,11 @@ export interface Rules {
   foresight: number;
   /** Nút that Cho Vay Nặng Lãi moves from one card to another. */
   loan: number;
+  /** For the first, the second and the third in a minigame. Whoever is tied gets what the better place is worth. */
+  minigamePoints: readonly number[];
 
   // ---- how long people get to answer
-  // The room leader can stretch or shorten all of these together, except the last.
+  // The room leader can stretch or shorten all of these together, except the last three.
   actionMs: number;
   pickMs: number;
   reactMs: number;
@@ -42,6 +45,12 @@ export interface Rules {
   poolMs: number;
   /** A disguise's prompts close by themselves after a random time between these two. */
   decoyMs: readonly [number, number];
+  /** Before a minigame, and the minigame itself. */
+  countdownMs: number;
+  minigameMs: number;
+
+  /** For trying things out: who is dealt Mãi Là Anh Em every round, and which game it starts. The published game never sets this. */
+  rigged: { seat: Seat; game: MinigameId | null } | 'never' | null;
 }
 
 export const DEFAULT_RULES: Rules = {
@@ -54,10 +63,11 @@ export const DEFAULT_RULES: Rules = {
   helpedBonuses: 1,
 
   shuffleSkills: true,
-  uses: { traHang: 3, hackNao: 2, latKeo: 3, quayXe: 3, beLai: 3, gatGio: 3, choVay: 3, daoLua: 3, batBai: 3, liDon: 1 },
+  uses: { traHang: 3, hackNao: 2, latKeo: 3, quayXe: 3, beLai: 3, gatGio: 3, choVay: 3, daoLua: 3, batBai: 3, liDon: 1, anhEm: 1 },
   restock: { player: 1, host: 3 },
   foresight: 3,
   loan: 3,
+  minigamePoints: [3, 2, 1],
 
   actionMs: 60_000,
   pickMs: 40_000,
@@ -66,4 +76,8 @@ export const DEFAULT_RULES: Rules = {
   dropMs: 16_000,
   poolMs: 6_000,
   decoyMs: [3_000, 5_000],
+  countdownMs: 3_000,
+  minigameMs: 30_000,
+
+  rigged: null,
 };

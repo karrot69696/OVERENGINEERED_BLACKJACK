@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { botAnswer, handValue, viewOf, type Answer, type Ask, type Match, type Seat, type Table } from '../src/engine/index.ts';
+import { botAnswer, handValue, viewOf, type Answer, type Ask, type Match, type Seat, type Table, type TableAnswer } from '../src/engine/index.ts';
+import { pilotFor } from '../src/engine/minigames/pilot.ts';
 import type { StageView } from '../src/client/game/stage.ts';
 import { LESSON } from '../src/client/i18n/lesson.ts';
 import type { RoomView, ServerMessage, Waiting } from '../src/protocol/messages.ts';
@@ -47,13 +48,18 @@ function seatedAt(seed: number) {
     random,
     key: () => Array.from({ length: 8 }, () => Math.floor(random() * 2 ** 32)),
     newId: () => 'match',
+    testing: true,
   });
   game.send = (message) => void room.receive('an', message, Date.now());
   room.join({ id: 'an', name: 'An', portrait: 'hero-1', guest: true }, Date.now());
 
   /** Answers whatever is on screen the way a bot would. */
   const act = async (): Promise<void> => {
-    if (game.view.value.panel) game.send({ t: 'answer', ask: asks[0]!.id, answer: botAnswer(asks[0]!, game.view.value.table!, random) });
+    const { panel, race, table } = game.view.value;
+    if (panel) game.send({ t: 'answer', ask: asks[0]!.id, answer: botAnswer(asks[0]!, table!, random) as TableAnswer });
+    if (random() < 0.5) race?.press();
+    race?.release();
+    race?.update(performance.now());
     await vi.advanceTimersByTimeAsync(300);
   };
   return { game, room, shown, act };
@@ -74,6 +80,36 @@ it('keeps everyone at the table until the last round has played out', async () =
   expect([...rounds]).toEqual([]);
   expect(game.view.value.log.map((l) => l.text).filter((text) => /^ | {2}|^(rút|dùng|dằn)/.test(text))).toEqual([]);
   expect(game.view.value).toMatchObject({ table: null, room: { playing: false } });
+});
+
+it.each(['chayNo', 'lachLuat'] as const)('plays %s against the room, and both count the same metres', async (deal) => {
+  const { game, room, shown, act } = seatedAt(5);
+  game.send({ t: 'rig', rig: { deal, playMs: 6000 } });
+  game.send({ t: 'start' });
+  const skill = () => game.view.value.panel?.buttons.find((b) => b.id === 'skill' && b.blocked === undefined);
+  while (!skill()) await act();
+  const before = game.view.value.table!.seats.map((s) => s.points);
+  const [round, turn] = [game.view.value.table!.round, game.view.value.table!.turn];
+  game.press('S');
+  game.press('Enter');
+  while (!game.view.value.race) await vi.advanceTimersByTimeAsync(10);
+  const race = game.view.value.race!;
+  const pilot = pilotFor(race.course);
+  while (game.view.value.race === race) {
+    expect(game.view.value.panel).toBeNull(); // S and D mean something else at the table
+    if (pilot(race.racers[0]!.run)) race.press(), race.release();
+    race.update(performance.now());
+    await vi.advanceTimersByTimeAsync(1000 / 60);
+  }
+  expect(shown.filter(({ view }) => view.race === race).length).toBeGreaterThan(0);
+  while (game.view.value.busy) await vi.advanceTimersByTimeAsync(100);
+  const line = game.view.value.log.findLast((l) => l.text.includes(' m, '))!;
+  expect([...line.text.matchAll(/(\d+) m/g)].map((m) => Number(m[1]))).toEqual(race.metres);
+  expect(race.metres[0]).toBe(deal === 'chayNo' ? 51 : 39); // as far as anyone can get in six seconds
+  expect(game.view.value.table!.seats[0]!.points - before[0]!).toBe(3);
+  expect(game.view.value.table).toMatchObject({ round, turn, minigame: null });
+  expect(room.state.runs).toEqual({});
+  expect(game.view.value.panel).not.toBeNull(); // still An's turn
 });
 
 describe('what the page remembers for you', () => {

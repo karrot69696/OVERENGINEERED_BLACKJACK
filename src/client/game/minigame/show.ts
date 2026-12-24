@@ -1,0 +1,233 @@
+/**
+ * A minigame takes over the whole screen: a curtain falls over the table, the race is on when it lifts, then come the
+ * results, and behind a second curtain the table is back.
+ */
+import { Container, Sprite, Texture } from 'pixi.js';
+import { DEFAULT_RULES, type EventOf, type Seat } from '../../../engine/index.ts';
+import { sfx } from '../../audio/sfx.ts';
+import { vi } from '../../i18n/vi.ts';
+import { C, hex } from '../art/palette.ts';
+import type { Fx } from '../fx.ts';
+import type { Bounds } from '../layout.ts';
+import { clamp } from '../spring.ts';
+import { PixelText } from '../text.ts';
+import type { Person } from './cube.ts';
+import { Podium } from './podium.ts';
+import type { Race } from './race.ts';
+import { Track } from './track.ts';
+
+/** Seconds for the curtain to fall, and to lift. */
+const SWEEP = 0.35;
+/** From the end of the race to its results. */
+const BREATH = 1;
+/** When everyone has read them. `pacing.ts` leaves time for one more curtain after this. */
+const READ = 4.85;
+
+/** A wall of diamonds that grow until nothing can be seen between them. */
+class Curtain {
+  readonly root = new Container({ visible: false });
+  #tiles: { sprite: Sprite; late: number }[] = [];
+  #age = 0;
+  #falls = true;
+
+  resize({ w, h }: Bounds): void {
+    for (const { sprite } of this.#tiles) sprite.destroy();
+    this.#tiles = [];
+    const cell = 40;
+    for (let x = 0; x < w + cell; x += cell) {
+      for (let y = 0; y < h + cell; y += cell) {
+        const sprite = this.root.addChild(new Sprite({ texture: Texture.WHITE, tint: hex(C.ink), anchor: 0.5, angle: 45, x, y }));
+        this.#tiles.push({ sprite, late: x / (w + cell) });
+      }
+    }
+    this.#pose();
+  }
+
+  start(falls: boolean): void {
+    [this.#falls, this.#age, this.root.visible] = [falls, 0, true];
+    this.#pose();
+  }
+
+  update(dt: number): void {
+    if (!this.root.visible) return;
+    this.#age += dt;
+    if (this.#age >= SWEEP && !this.#falls) this.root.visible = false;
+    this.#pose();
+  }
+
+  #pose(): void {
+    for (const { sprite, late } of this.#tiles) {
+      const t = clamp(this.#age / SWEEP * 1.8 - late * 0.8, 0, 1);
+      sprite.setSize(Math.max(0.01, (this.#falls ? t : 1 - t) * 60));
+    }
+  }
+}
+
+export class Show {
+  readonly root = new Container();
+  /** Nothing of the table can be seen. */
+  covers = false;
+  race: Race | null = null;
+  readonly #fx: Fx;
+  readonly #curtain = new Curtain();
+  #bounds: Bounds = { w: 640, h: 360, left: 0, right: 0 };
+  #pixel = 1;
+  #people: readonly Person[] = [];
+  #track: Track | null = null;
+  #podium: Podium | null = null;
+  /** Its name and how to play it, until the countdown starts. */
+  #title: { root: Container; texts: PixelText[] } | null = null;
+  #introducing = false;
+  #beats: { at: number; run: () => void }[] = [];
+  #age = 0;
+  #count = 0;
+  /** When time was up. */
+  #over: number | null = null;
+
+  constructor(fx: Fx) {
+    this.#fx = fx;
+    this.root.addChild(this.#curtain.root);
+    this.root.eventMode = 'none';
+  }
+
+  resize(bounds: Bounds, pixel: number): void {
+    [this.#bounds, this.#pixel] = [bounds, pixel];
+    this.#curtain.resize(bounds);
+    this.#track?.resize(bounds, pixel);
+  }
+
+  open(race: Race, people: readonly Person[], you: Seat | null): void {
+    this.close();
+    this.race = race;
+    this.#people = people;
+    this.#track = new Track(race, people, you, this.#fx);
+    this.#track.resize(this.#bounds, this.#pixel);
+    this.#track.remind(this.#how);
+    this.root.addChildAt(this.#track.root, 0);
+    this.covers = true;
+  }
+
+  get #how(): string {
+    const { tap, key } = vi.minigame;
+    return vi.minigames[this.race!.game.game].how(matchMedia('(pointer: coarse)').matches ? tap : key);
+  }
+
+  #after(seconds: number, run: () => void): void {
+    this.#beats.push({ at: this.#age + seconds, run });
+  }
+
+  /** The table goes away, and everyone hears what is going to be played. */
+  announce(): void {
+    if (!this.#track) return;
+    this.#introducing = true;
+    this.covers = this.#track.root.visible = false;
+    this.#track.remind('');
+    this.#curtain.start(true);
+    sfx.play('whoosh');
+    this.#after(SWEEP, () => {
+      this.covers = this.#track!.root.visible = true;
+      this.#curtain.start(false);
+    });
+    this.#after(SWEEP + 0.15, () => this.#introduce());
+  }
+
+  #introduce(): void {
+    const { w, h } = this.#bounds;
+    const root = new Container({ x: w / 2, y: Math.round(h * 0.4) });
+    const band = root.addChild(new Sprite({ texture: Texture.WHITE, tint: hex(C.ink), anchor: 0.5, alpha: 0.86 }));
+    band.setSize(w + 40, 104);
+    const name = root.addChild(new PixelText(vi.minigames[this.race!.game.game].name, { size: 4, colour: C.gold, wave: 1.5, pop: true, maxWidth: w - 60 }));
+    const how = root.addChild(new PixelText(this.#how, { maxWidth: w - 40 }));
+    name.y = -14;
+    how.y = 32;
+    this.#title = { root, texts: [name, how] };
+    this.root.addChildAt(root, 1);
+    sfx.play('boost');
+  }
+
+  /** Everything is in place, however late this page may be. */
+  #ready(): void {
+    if (!this.#introducing) return;
+    this.#introducing = false;
+    this.#beats = [];
+    this.#title?.root.destroy({ children: true });
+    this.#title = null;
+    this.covers = this.#track!.root.visible = true;
+    this.#track!.remind(this.#how);
+    this.#curtain.root.visible = false;
+  }
+
+  /** Time is up. `e` says who got what. */
+  finish(e: EventOf<'minigameEnded'>): void {
+    if (!this.#track) return;
+    this.#ready();
+    this.#track.stop();
+    this.#timeUp();
+    this.#after(Math.max(0, this.#over! + BREATH - this.#age), () => {
+      this.#podium = new Podium(this.#people, e, this.#bounds, this.#fx);
+      this.root.addChildAt(this.#podium.root, 1);
+    });
+    this.#after(READ, () => (this.#curtain.start(true), sfx.play('whoosh')));
+    this.#after(READ + SWEEP, () => {
+      this.#clear();
+      this.#curtain.start(false);
+    });
+  }
+
+  /** The table can be seen again. */
+  #clear(): void {
+    this.covers = this.#introducing = false;
+    this.#count = 0;
+    this.#over = null;
+    this.#beats = [];
+    this.#title?.root.destroy({ children: true });
+    this.#track?.destroy();
+    this.#podium?.destroy();
+    this.#title = this.#track = this.#podium = null;
+  }
+
+  close(): void {
+    if (!this.race) return;
+    this.#clear();
+    this.race = null;
+    this.#curtain.root.visible = false;
+    this.#fx.clear(); // nothing that was said about the race belongs over the table
+  }
+
+  /** `real` is how long this frame took, and `dt` the same at the speed at which the table is catching up. */
+  update(real: number, dt: number, now: number): void {
+    if (!this.race) return;
+    this.#age += dt;
+    const due = this.#beats.filter((b) => b.at <= this.#age);
+    this.#beats = this.#beats.filter((b) => b.at > this.#age);
+    for (const { run } of due) run();
+    if (this.race.elapsed(now) > -DEFAULT_RULES.countdownMs) this.#ready();
+    this.#curtain.update(dt);
+    for (const text of this.#title?.texts ?? []) text.update(dt);
+    this.#track?.update(real, now);
+    if (this.#track && !this.#podium) this.#call(now);
+    this.#podium?.update(dt);
+  }
+
+  /** Three, two, one, go. And stop. */
+  #call(now: number): void {
+    const { game } = this.race!;
+    const elapsed = this.race!.elapsed(now);
+    const at = { x: this.#bounds.w / 2, y: Math.round(this.#bounds.h * 0.38) };
+    const count = Math.ceil(-elapsed / 1000);
+    if (count !== this.#count && count >= 0 && count <= DEFAULT_RULES.countdownMs / 1000) {
+      if (count > 0) this.#fx.say(at, String(count), { size: 7, colour: C.gold }, 0.75, 0), sfx.play('count', 5 - count);
+      else if (this.#count === 1) this.#fx.say(at, vi.minigames[game.game].go, { size: 5, colour: C.jade, wave: 2 }, 0.8, 0), sfx.play('go');
+    }
+    this.#count = count;
+    if (elapsed >= game.playMs) this.#timeUp();
+  }
+
+  #timeUp(): void {
+    if (this.#over !== null) return;
+    this.#over = this.#age;
+    this.#fx.say({ x: this.#bounds.w / 2, y: Math.round(this.#bounds.h * 0.4) }, vi.minigame.timeUp, { size: 5, colour: C.red, wave: 1.5, maxWidth: this.#bounds.w - 40 }, BREATH, 0);
+    this.#fx.rumble(0.3);
+    sfx.play('thud');
+  }
+}

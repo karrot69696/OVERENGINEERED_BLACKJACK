@@ -36,7 +36,7 @@ it('a bot can answer every kind of question, and does not pass on all of them', 
   }
 });
 
-it('bots get something out of all ten skills', () => {
+it('bots get something out of every skill', () => {
   const used = new Map<SkillId, number>(SKILL_IDS.map((id) => [id, 0]));
   for (let seed = 1; seed <= 40; seed++) {
     for (const { output } of playMatch(seed)) {

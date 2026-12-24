@@ -5,7 +5,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { applyEvent, botAnswer, type Table } from '../../src/engine/index.ts';
+import { applyEvent, botAnswer, type Seat, type Table, type TableAnswer, type TableEvent } from '../../src/engine/index.ts';
+import { reach, type Runner } from '../../src/engine/minigames/runner.ts';
 import { CLOSE, type ClientMessage, type RoomView, type ServerMessage, type Waiting } from '../../src/protocol/messages.ts';
 import { seal } from '../../src/server/session.ts';
 import { startServer } from './server.ts';
@@ -39,6 +40,9 @@ class Player {
   received = 0;
   syncs = 0;
   emotes = 0;
+  events: TableEvent[] = [];
+  /** Other people's cubes in a minigame. */
+  runs: { seat: Seat; run: Runner }[] = [];
   #lastAnswer = 0;
   #ws!: WebSocket;
   readonly name: string;
@@ -71,9 +75,11 @@ class Player {
     if (m.t === 'bye') this.closed = m.code;
     if (m.t === 'room') this.room = m.room;
     if (m.t === 'emote') this.emotes++;
+    if (m.t === 'run') this.runs.push({ seat: m.seat, run: m.run });
     if (m.t === 'sync') [this.table, this.waiting, this.syncs] = [m.table, m.waiting, this.syncs + 1];
     if (m.t === 'events') {
       for (const e of m.events) applyEvent(this.table, e);
+      this.events.push(...m.events);
       this.waiting = m.waiting;
     }
   }
@@ -88,7 +94,7 @@ class Player {
     if (!ask || Date.now() - this.#lastAnswer < 60) return false;
     this.#lastAnswer = Date.now();
     this.waiting = { ...this.waiting, asks: [] };
-    this.send({ t: 'answer', ask: ask.id, answer: botAnswer(ask, this.table, Math.random) });
+    this.send({ t: 'answer', ask: ask.id, answer: botAnswer(ask, this.table, Math.random) as TableAnswer });
     return true;
   }
 
@@ -165,6 +171,7 @@ try {
   assert.deepEqual(players.map((p) => p.room.askTime), [1, 1, 1, 1]);
   step('the waiting time is set by whoever opened the room, and nobody else');
 
+  an.send({ t: 'rig', rig: { deal: 'never' } }); // minigames take as long as they take, so they have a room of their own, below
   binh.send({ t: 'start' });
   dung.send('not json');
   dung.send('x'.repeat(5000));
@@ -226,6 +233,45 @@ try {
   assert.ok(board.rows.some((r) => r.name === 'An'));
   step('results reach the database: totals, history and leaderboard');
   console.log(`      bytes received by one player over the match: ${an.received}`);
+
+  // ---- a minigame, in a room of two people and two bots, with somebody watching
+  const [mai, nam, em] = await Promise.all(['Mai', 'Nam', 'Em'].map(guest)) as [Player, Player, Player];
+  const { code: arcade } = (await (await post('/api/rooms', {}, { cookie: mai.cookie })).json()) as { code: string };
+  for (const p of [mai, nam]) await p.connect(arcade);
+  mai.send({ t: 'rig', rig: { deal: 'lachLuat', playMs: 1500 } });
+  mai.send({ t: 'start' });
+  await until(() => mai.table?.round >= 1 && nam.table?.round >= 1, 'the match starts');
+  await em.connect(arcade);
+  await until(() => em.table !== undefined, 'Em sees the table');
+  const inviting = (): boolean => mai.waiting.asks[0]?.kind === 'action' && 'choices' in mai.waiting.asks[0].skill;
+  while (!mai.table.minigame) {
+    const [ask] = mai.waiting.asks;
+    if (inviting()) mai.send({ t: 'answer', ask: ask!.id, answer: { do: 'skill', choice: { kind: 'seats', seats: [1, 2, 3] } } });
+    if (inviting()) mai.waiting = { ...mai.waiting, asks: [] };
+    mai.act();
+    nam.act();
+    await wait(5);
+  }
+  await until(() => [mai, nam].every((p) => p.waiting.asks[0]?.kind === 'game'), 'both are asked to play');
+  const started2 = Date.now() + mai.waiting.clocks[0]!.endsIn - 1500 - 1500; // the grace for the network, and the game itself
+  const cube = (tick: number, best: number): Runner => ({ tick, x: best, y: 3, vy: 0, grounded: false, down: 0, hang: 0, early: 0, flag: 0, best, crashes: 0, steered: true });
+  const tell = (p: Player, run: Runner): void => p.send({ t: 'run', ask: p.waiting.asks[0]!.id, run });
+  await wait(started2 + 600 - Date.now());
+  tell(mai, cube(30, 3));
+  tell(mai, cube(36, 40)); // nobody is that fast
+  await until(() => nam.runs.length > 0 && em.runs.length > 0, 'the others see where Mai is');
+  await wait(started2 + 1500 - Date.now());
+  tell(nam, cube(90, 9));
+  tell(mai, cube(90, 7));
+  await until(() => [mai, nam, em].every((p) => p.events.some((e) => e.t === 'minigameEnded')), 'everyone hears how it went');
+  for (const p of [nam, em]) assert.deepEqual(p.runs.filter((r) => r.seat === 0).map((r) => r.run.best), [3, 7]);
+  assert.deepEqual(mai.runs.map((r) => r.seat), [1]);
+  const ended = mai.events.find((e) => e.t === 'minigameEnded')!;
+  assert.deepEqual(ended.scores.slice(0, 2), [7, 9]);
+  assert.ok(ended.scores.every((s) => s <= reach('lachLuat', 90)));
+  assert.equal(mai.table.minigame, null);
+  for (const p of [mai, nam, em]) p.disconnect();
+  step(`a minigame: ${ended.scores.join(', ')} metres are worth ${ended.rewards.join(', ')} points`);
 
   // ---- leaving
   second.send({ t: 'leave' });

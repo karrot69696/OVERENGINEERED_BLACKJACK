@@ -80,16 +80,33 @@ export interface LookAsk {
   decoy?: true;
 }
 
-export type Ask = ActionAsk | ReactAsk | PickAsk | LookAsk;
-export type AskDraft = Omit<ActionAsk, 'id'> | Omit<ReactAsk, 'id'> | Omit<PickAsk, 'id'> | Omit<LookAsk, 'id'>;
+/** Questions that somebody answers by choosing something at the table. */
+export type TableAsk = ActionAsk | ReactAsk | PickAsk | LookAsk;
 
-export type Answer =
+/**
+ * Everyone plays a minigame at the same time. What they do in it never gets here, only the score, and that comes from the
+ * room, which watches them play. No browser may send this answer.
+ */
+export interface GameAsk {
+  id: number;
+  kind: 'game';
+  seat: Seat;
+  /** The countdown and the game together. Nothing stretches this. */
+  ms: number;
+  skill: SkillId;
+}
+
+export type Ask = TableAsk | GameAsk;
+export type AskDraft = Omit<ActionAsk, 'id'> | Omit<ReactAsk, 'id'> | Omit<PickAsk, 'id'> | Omit<LookAsk, 'id'> | Omit<GameAsk, 'id'>;
+
+export type TableAnswer =
   | { do: 'hit' }
   | { do: 'stand' }
   | { do: 'battle'; seat: Seat }
   | { do: 'skill'; choice: Choice }
   | { do: 'pick'; choice: Choice }
   | { do: 'pass' };
+export type Answer = TableAnswer | { do: 'score'; score: number };
 
 export function choiceFits(spec: ChoiceSpec, choice: Choice): boolean {
   switch (spec.kind) {
@@ -124,13 +141,15 @@ export function isLegal(ask: Ask, answer: Answer): boolean {
     }
   }
   if (ask.kind === 'look') return answer.do === 'pass';
+  if (ask.kind === 'game') return answer.do === 'score' && Number.isSafeInteger(answer.score) && answer.score >= 0;
   if (answer.do === 'pass') return ask.kind === 'react';
   return answer.do === 'pick' && choiceFits(ask.choices, answer.choice);
 }
 
-/** What happens when the clock runs out: stand, battle the next player in line, pass, or pick what the rules say. */
+/** What happens when the clock runs out: stand, battle the next player in line, pass, score nothing, or pick what the rules say. */
 export function timeoutAnswer(ask: Ask, random: () => number): Answer {
   if (ask.kind === 'react' || ask.kind === 'look') return { do: 'pass' };
+  if (ask.kind === 'game') return { do: 'score', score: 0 };
   if (ask.kind === 'action') {
     return ask.stand ? { do: 'stand' } : { do: 'battle', seat: ask.battle[0]! };
   }

@@ -51,6 +51,8 @@ So a card that is drawn, swapped and deflected in one go is **one** change to ea
 
 - A room can be put to sleep at any moment. It keeps the start of the round and every answer since, and plays those back
   when it wakes. Chance comes from the saved state too, so the result is identical.
+- What happens inside a [minigame](../game/minigames.md) is not an answer, only the score at its end is. So changing a course
+  or how a cube moves never needs a new version. It changes what bots score, but their scores are kept as answers.
 - [ENGINE_VERSION](../../src/engine/match.ts) must go up when a change would make old answers play out differently.
   Rounds in progress are then dealt again, and points are kept. Forget it, and matches running while you publish break.
 - A match keeps the points and times it started with, so new values count from the next match. A rule that did not exist

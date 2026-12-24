@@ -4,7 +4,7 @@
  * of the thumb never costs a card.
  */
 import {
-  enough, onHand, type Answer, type Ask, type Choice, type ChoiceSpec, type Mode as TimeMode, type PickAsk, type Seat, type SkillId, type Table,
+  enough, onHand, type Choice, type ChoiceSpec, type Mode as TimeMode, type PickAsk, type Seat, type SkillId, type Table, type TableAnswer, type TableAsk,
 } from '../../engine/index.ts';
 import { vi } from '../i18n/vi.ts';
 import { RANK_TEXT } from './art/cards.ts';
@@ -33,22 +33,22 @@ export interface Panel {
 type Mode = 'open' | 'skill' | 'battle';
 
 export class Controls {
-  #ask: Ask | null = null;
+  #ask: TableAsk | null = null;
   #table: Table | null = null;
   #names: (seat: Seat) => string = () => '';
   #mode: Mode = 'open';
   cards: number[] = [];
   seats: Seat[] = [];
   readonly #changed: () => void;
-  readonly #answer: (ask: Ask, answer: Answer) => void;
+  readonly #answer: (ask: TableAsk, answer: TableAnswer) => void;
 
-  constructor(changed: () => void, answer: (ask: Ask, answer: Answer) => void) {
+  constructor(changed: () => void, answer: (ask: TableAsk, answer: TableAnswer) => void) {
     this.#changed = changed;
     this.#answer = answer;
   }
 
   /** A new question, or none. Keeps a half-made choice if the question is the same one. */
-  ask(ask: Ask | null, table: Table | null, names: (seat: Seat) => string): void {
+  ask(ask: TableAsk | null, table: Table | null, names: (seat: Seat) => string): void {
     this.#table = table;
     this.#names = names;
     if (ask?.id === this.#ask?.id) return;
@@ -141,7 +141,7 @@ export class Controls {
     else this.#send({ do: 'skill', choice });
   }
 
-  #send(answer: Answer): void {
+  #send(answer: TableAnswer): void {
     const ask = this.#ask!;
     this.ask(null, this.#table, this.#names);
     this.#answer(ask, answer);
@@ -168,7 +168,7 @@ export class Controls {
     return { hint: this.#hint(ask, skill), buttons, canMute: ask.kind === 'react' };
   }
 
-  #turn(ask: Extract<Ask, { kind: 'action' }>): Panel {
+  #turn(ask: Extract<TableAsk, { kind: 'action' }>): Panel {
     const { skill, uses } = onHand(this.#table!.seats[ask.seat]!);
     const blocked = 'blocked' in ask.skill ? vi.blocked[ask.skill.blocked] : undefined;
     const buttons: Button[] = [
@@ -207,7 +207,7 @@ export class Controls {
     ];
   }
 
-  #hint(ask: Ask, skill: SkillId): string {
+  #hint(ask: TableAsk, skill: SkillId): string {
     if (this.#mode === 'battle') return vi.hints.pickFoe;
     if (this.#fake) return ask.kind === 'action' ? vi.disguise.save : vi.disguise.react(vi.skills[skill].name);
     if (ask.kind === 'pick') return this.#step(ask);

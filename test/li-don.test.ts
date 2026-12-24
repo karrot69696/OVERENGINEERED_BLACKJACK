@@ -397,7 +397,7 @@ describe('in a room', () => {
   it('whole matches: a browser only ever hears of it from the one who holds it, or once it is out', () => {
     let hidden = 0;
     for (let seed = 1; seed <= 6; seed++) {
-      const w = new World(seed, false);
+      const w = new World(seed, { sleepy: false });
       const clients = ids.map((id) => w.join(id));
       w.tell('an', { t: 'start' });
       const read = (): void => {

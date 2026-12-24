@@ -7,6 +7,7 @@
  */
 import { randomChoice, type ActionAsk, type Answer, type Ask, type Choice, type ChoiceSpec, type PickAsk, type ReactAsk } from './asks.ts';
 import { battleValue, BUST_OVER, HALF_LIMIT, handValue, type Face, type Rank } from './cards.ts';
+import { botScore } from './minigames/pilot.ts';
 import { DEFAULT_RULES } from './rules.ts';
 import type { Seat, Table, TableCard, TableSeat } from './table.ts';
 
@@ -30,6 +31,8 @@ export function botAnswer(ask: Ask, table: Table, random: () => number): Answer 
       return mind.pick(ask);
     case 'look':
       return { do: 'pass' };
+    case 'game':
+      return { do: 'score', score: botScore(table.minigame!, ask.seat) };
   }
 }
 
@@ -157,6 +160,7 @@ class Mind {
     }
     if (this.#seat.skill === 'choVay') return this.#lend(choices);
     if (this.#seat.skill === 'daoLua') return this.#dig(choices);
+    if (this.#seat.skill === 'anhEm') return { kind: 'seats', seats: choices.seats }; // points to win, and nothing to lose
     // Hack Não: worth it against an enemy still to be battled.
     const targets = choices.seats.filter((s) => this.#isEnemy(s));
     if (targets.length === 0 || this.#random() < 0.35) return null;

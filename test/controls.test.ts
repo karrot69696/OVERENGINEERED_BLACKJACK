@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  isLegal, randomChoice, viewOf, type Answer, type Ask, type Choice, type ChoiceSpec, type Match, type Seat, type SkillId, type Table,
+  isLegal, randomChoice, viewOf, type Choice, type ChoiceSpec, type Match, type Seat, type SkillId, type Table, type TableAnswer, type TableAsk,
 } from '../src/engine/index.ts';
 import { Controls, type Panel } from '../src/client/game/controls.ts';
 import { describe as logLine } from '../src/client/game/log.ts';
@@ -12,8 +12,8 @@ const nameOf = (seat: Seat): string => ['An', 'Bình', 'Chi', 'Dung'][seat]!;
 const BROKEN = /undefined|null|NaN|\[object|^\s*$/;
 
 /** One player's buttons, and what they sent. */
-function buttons(ask: Ask, table: Table) {
-  const sent: Answer[] = [];
+function buttons(ask: TableAsk, table: Table) {
+  const sent: TableAnswer[] = [];
   const controls = new Controls(() => {}, (_, answer) => sent.push(answer));
   controls.ask(ask, table, nameOf);
   const panel = (): Panel => controls.panel!;
@@ -21,7 +21,7 @@ function buttons(ask: Ask, table: Table) {
   const open = (): string[] => panel().buttons.filter((b) => b.blocked === undefined).map((b) => b.id);
   return { controls, sent, panel, press, open };
 }
-const at = (m: Match, seat: Seat) => buttons(askFor(m, seat), viewOf(m.state, seat));
+const at = (m: Match, seat: Seat) => buttons(askFor(m, seat) as TableAsk, viewOf(m.state, seat));
 
 /** Taps a choice together on the table and confirms it, the way fingers do. */
 function make({ controls, press }: ReturnType<typeof buttons>, choice: Choice): void {
@@ -44,6 +44,7 @@ it('in whole matches, every question has words and every choice can be made by t
         if (line) expect(line.text).not.toMatch(BROKEN);
       }
       for (const ask of match.asks) {
+        if (ask.kind === 'game') continue; // played with other controls, see race.test.ts
         const table = viewOf(match.state, ask.seat);
         const words = ({ panel }: ReturnType<typeof buttons>): void => {
           expect(panel().hint).not.toMatch(BROKEN);
@@ -63,11 +64,11 @@ it('in whole matches, every question has words and every choice can be made by t
           met.add(ask.kind === 'pick' ? ask.step : `react ${ask.skill}`);
         }
         const choice = spec && randomChoice(spec, random);
-        const answer: Answer | null = choice && { do: ask.kind === 'action' ? 'skill' : 'pick', choice };
+        const answer: TableAnswer | null = choice && { do: ask.kind === 'action' ? 'skill' : 'pick', choice };
         if (!answer || !isLegal(ask, answer)) continue; // somebody in disguise has nothing to choose
         make(mine, choice!);
         expect(mine.sent).toHaveLength(1);
-        const [sent] = mine.sent as [Extract<Answer, { choice: Choice }>];
+        const [sent] = mine.sent as [Extract<TableAnswer, { choice: Choice }>];
         if (sent.choice.kind === 'seats') sent.choice.seats.sort();
         if (choice!.kind === 'seats') choice!.seats.sort();
         expect(sent).toEqual(answer);
@@ -77,7 +78,7 @@ it('in whole matches, every question has words and every choice can be made by t
   expect([...met].sort()).toEqual([
     'boost', 'borrow', 'drop', 'lend', 'pool',
     'react batBai', 'react beLai', 'react latKeo', 'react quayXe', 'reveal', 'take',
-    'turn choVay', 'turn daoLua', 'turn gatGio', 'turn hackNao', 'turn liDon', 'turn quayXe', 'turn traHang',
+    'turn anhEm', 'turn choVay', 'turn daoLua', 'turn gatGio', 'turn hackNao', 'turn liDon', 'turn quayXe', 'turn traHang',
   ]);
 });
 

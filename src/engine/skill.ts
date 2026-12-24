@@ -79,6 +79,8 @@ export interface Ctx {
   rewind(): void;
   /** A new hand for the owner, who gets another turn and another battle in which half of it counts. */
   rematch(): void;
+  /** Everyone plays, the owner too, and the best of them get points. The round goes on where it stopped. */
+  minigame(): Flow;
 
   /** Ask several players at once. Play resumes when all of them have answered. */
   askEach(questions: Question[]): Flow<Choice[]>;

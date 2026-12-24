@@ -1,5 +1,6 @@
 import type { Skill } from '../skill.ts';
 import type { Disguise, SkillId, TableSeat } from '../table.ts';
+import { anhEm } from './anh-em.ts';
 import { batBai } from './bat-bai.ts';
 import { beLai } from './be-lai.ts';
 import { choVay } from './cho-vay.ts';
@@ -11,7 +12,7 @@ import { liDon } from './li-don.ts';
 import { quayXe } from './quay-xe.ts';
 import { traHang } from './tra-hang.ts';
 
-export const SKILLS: Record<SkillId, Skill> = { traHang, hackNao, latKeo, quayXe, beLai, gatGio, choVay, daoLua, batBai, liDon };
+export const SKILLS: Record<SkillId, Skill> = { traHang, hackNao, latKeo, quayXe, beLai, gatGio, choVay, daoLua, batBai, liDon, anhEm };
 
 /**
  * The skill somebody can use in their turn. In disguise that is the false one, if it has anything

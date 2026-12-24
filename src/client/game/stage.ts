@@ -20,6 +20,9 @@ import { Fx, type Point } from './fx.ts';
 import {
   arena, battleSpots, battleTitle, deckSpot, mySpots, pickScale, placeOf, poolSpots, seatSpot, showSpots, theirSpots, throneSpot, type Bounds, type Place,
 } from './layout.ts';
+import type { Person } from './minigame/cube.ts';
+import type { Race } from './minigame/race.ts';
+import { Show } from './minigame/show.ts';
 import { SeatView } from './seatView.ts';
 import { clamp } from './spring.ts';
 import { PixelText, popIn, type TextLook } from './text.ts';
@@ -42,6 +45,8 @@ export interface StageView {
   /** The top of the deck, while you are being shown it. Blank for somebody who only pretends to look. */
   peek: readonly (Face | null)[] | null;
   clocks: readonly { seat: Seat; ends: number; ms: number }[];
+  /** The minigame that hides the table, until its results have been shown. */
+  race: Race | null;
 }
 
 export interface StageHooks {
@@ -50,13 +55,20 @@ export interface StageHooks {
 }
 
 const NOTHING: StageView = {
-  table: null, you: null, seats: [], plain: false, goal: 0, cards: new Set(), targets: new Set(), chosenCards: [], chosenSeats: [], about: null, peek: null, clocks: [],
+  table: null, you: null, seats: [], plain: false, goal: 0, cards: new Set(), targets: new Set(), chosenCards: [], chosenSeats: [], about: null, peek: null, clocks: [], race: null,
 };
 const WARM: [number, number, number] = [1, 0.85, 0.35];
 const COOL: [number, number, number] = [0.35, 0.8, 1];
 /** Events that belong to a battle, or to cards held up for everyone, without ending it. */
 const DURING_BATTLE = new Set<TableEvent['t']>(['cardsRevealed', 'battleResolved', 'pointsGained']);
 const DURING_SHOW = new Set<TableEvent['t']>(['cardsRevealed', 'cardBoosted', 'pointsLent', 'thinking']);
+/** In a minigame everyone is a cube in the colour of their place at the table. */
+const TEAM: Record<Place, Pick<Person, 'colour' | 'shade'>> = {
+  me: { colour: C.gold, shade: C.amber },
+  right: { colour: C.sky, shade: C.navy },
+  top: { colour: C.pink, shade: C.wine },
+  left: { colour: C.jade, shade: C.pine },
+};
 /** Browsers draw nothing while their page is in the background. After this many milliseconds, what was missed is not worth showing. */
 const AWAY = 1000;
 
@@ -89,6 +101,8 @@ export class Stage {
   readonly #app: Application;
   readonly #hooks: StageHooks;
   readonly #world = new Container();
+  /** Everything but minigames and effects. */
+  readonly #tableTop = new Container();
   readonly #background = new Background();
   readonly #seatLayer = new Container();
   readonly #cardLayer = new Container({ sortableChildren: true });
@@ -124,13 +138,15 @@ export class Stage {
   /** From the moment they get up until they are back in their seat. */
   #entrance: Entrance | null = null;
   #peeked: CardView[] = [];
+  readonly #minigame = new Show(this.fx);
 
   private constructor(app: Application, hooks: StageHooks) {
     this.#app = app;
     this.#hooks = hooks;
-    this.#world.addChild(
-      this.#background.sprite, this.#seatLayer, this.#cardLayer, this.#totalLayer, this.#turnTag.root, this.#veil, this.#focusLayer, this.#signs, this.fx.root,
+    this.#tableTop.addChild(
+      this.#background.sprite, this.#seatLayer, this.#cardLayer, this.#totalLayer, this.#turnTag.root, this.#veil, this.#focusLayer, this.#signs,
     );
+    this.#world.addChild(this.#tableTop, this.#minigame.root, this.fx.root);
     this.#signs.eventMode = 'none';
     app.stage.addChild(this.#world);
     app.ticker.add(({ deltaMS, elapsedMS }) => {
@@ -163,6 +179,7 @@ export class Stage {
     this.#background.resize(this.bounds.w, this.bounds.h);
     this.#veil.setSize(this.bounds.w + 40, this.bounds.h + 40);
     this.#veil.position.set(-20, -20);
+    this.#minigame.resize(this.bounds, 1 / this.scale);
     this.#placeDeck();
     this.#arrange();
     this.#arrangeOrnaments();
@@ -176,6 +193,9 @@ export class Stage {
     this.#arrange();
     if (view.peek && this.#peeked.length === 0) this.#holdUp(view.peek);
     if (!view.peek && this.#peeked.length > 0) this.#putBack();
+    if (view.race === this.#minigame.race) return;
+    if (view.race) this.#minigame.open(view.race, view.seats.map((s, seat) => ({ name: s.name, portrait: s.portrait, ...TEAM[this.#place(seat)] })), view.you);
+    else this.#minigame.close();
   }
 
   /** Has every card of this hand arrived? */
@@ -623,6 +643,12 @@ export class Stage {
       case 'deckPeeked':
         // Its owner is holding the cards already, see `peek`.
         if (!e.faces) this.fx.say({ x: deckSpot(b).x - 50, y: 60 }, `${nameOf(e.viewer)} ${vi.table.peeking}`, { colour: C.sky, align: 'right' }, 1.6, 6);
+        break;
+      case 'minigameStarted':
+        this.#minigame.announce();
+        break;
+      case 'minigameEnded':
+        this.#minigame.finish(e);
         break;
       case 'thinking':
         this.#thinking = { seat: e.seat, from: this.#time, until: this.#time + e.ms / 1000 };
@@ -1153,9 +1179,11 @@ export class Stage {
       view.update(quick, this.#time);
     });
     this.#turnTag.update(real);
+    this.#minigame.update(real, dt, now);
     this.fx.update(dt);
     this.#veil.alpha += (this.#veilGoal - this.#veil.alpha) * Math.min(1, real * 9);
-    this.#background.update(real, this.#app.renderer);
+    this.#tableTop.visible = !this.#minigame.covers;
+    if (this.#tableTop.visible) this.#background.update(real, this.#app.renderer);
 
     const { x, y, angle } = this.fx.shake;
     this.#world.scale.set(this.scale);

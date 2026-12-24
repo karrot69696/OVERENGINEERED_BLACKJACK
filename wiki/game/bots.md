@@ -1,6 +1,7 @@
 # Bots
 
-- They fill empty seats when a match starts, and take over for people who [drop out](../server/rooms.md).
+- They fill empty seats when a match starts, and take over for people who [drop out](../server/rooms.md), except in the middle
+  of [a minigame](minigames.md#dropping-out).
 - A bot is given the table exactly as a person in that seat would see it, so it cannot cheat. Cards it has not seen count
   as 7, and a hidden hand that stood counts as at least 17. A skill in disguise fools it like everyone else.
 - They answer at once. The short pause on screen is only shown, see [time](../protocol/messages-and-time.md).
@@ -17,9 +18,17 @@
 - **Gạt Giò** throws away what is in the way, like Trả Hàng. **Cho Vay** saves a hand that is just over 21, or pushes an
   enemy over. **Đào Lửa** is for any hand below 18 or over 21, with as many guests as possible. **Bắt Bài** is used when the
   card it costs was in the way, or now and then to stop an enemy.
+- **Mãi Là Anh Em** is used at the first chance: there are points to win and nothing to lose.
 - **After a Vua Lì Đòn** they draw until the half of their hand beats the host's cards, which lie open by then.
 - **In disguise** they let every false question go at once, as bots do with real ones. With a false Quay Xe they save hands
   like a bot with a real one.
+
+## In a minigame
+
+- A bot knows the way through the course, but its hand is unsteady, and now and then it misses an obstacle altogether. Some
+  have a better day than others. After a crash it tries something slightly different, so it never gets stuck.
+- Half of them get beyond 162 metres in CHẠY NỢ and 106 in LÁCH LUẬT, and one in ten beyond 197 and 145. A perfect run would
+  be 255 and 195.
 
 ## Decisions
 

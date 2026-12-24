@@ -1,8 +1,8 @@
 /** Every word the player reads. Numbers of the game come from its rules, so a text can never disagree with them. */
-import { DEFAULT_RULES, HALF_LIMIT, type SkillBlock, type SkillId } from '../../engine/index.ts';
+import { DEFAULT_RULES, HALF_LIMIT, type MinigameId, type SkillBlock, type SkillId } from '../../engine/index.ts';
 import type { EmoteId } from '../../protocol/messages.ts';
 
-const { blackjack, foresight, helpedBonuses, loan, restock } = DEFAULT_RULES;
+const { blackjack, foresight, helpedBonuses, loan, minigameMs, minigamePoints, restock } = DEFAULT_RULES;
 
 const any = (lines: readonly string[]): string => lines[Math.floor(Math.random() * lines.length)]!;
 
@@ -111,6 +111,14 @@ export const vi = {
       ask: () => 'Kỹ năng này tự kích hoạt',
       confirm: 'ĐÁNH TIẾP!',
     },
+    anhEm: {
+      name: 'Mãi Là Anh Em',
+      use: `Lượt của bạn, tốn 1 lần dùng: cả bàn gác bài, cùng chơi 1 trò trong ${minigameMs / 1000} giây. Nhất +${minigamePoints[0]}, nhì +${minigamePoints[1]}, ba +${minigamePoints[2]} điểm, bằng nhau thì ăn như nhau. Xong trò, ván bài đi tiếp từ chỗ cũ.`,
+      passive: null,
+      shout: 'DẸP BÀI ĐI, ANH EM VÔ!',
+      ask: () => 'Rủ cả bàn chơi 1 trò không?',
+      confirm: 'RỦ LUÔN!',
+    },
   } satisfies Record<SkillId, SkillText>,
 
   blocked: {
@@ -155,6 +163,25 @@ export const vi = {
     lose: 'THUA',
     tie: 'HÒA',
   },
+
+  /** `how` starts with what you do on this device. `oops` is what you hear when you crash. */
+  minigames: {
+    chayNo: { name: 'CHẠY NỢ', how: (press: string) => `${press} để nhảy. Vấp là về lại lá cờ gần nhất.`, go: 'CHẠY!', oops: 'VẤP!' },
+    lachLuat: { name: 'LÁCH LUẬT', how: (press: string) => `${press} để bay lên. Đụng là về lại lá cờ gần nhất.`, go: 'BAY!', oops: 'DÍNH!' },
+  } satisfies Record<MinigameId, { name: string; how: (press: string) => string; go: string; oops: string }>,
+
+  minigame: {
+    tap: 'Chạm',
+    key: 'Bấm chuột hoặc phím cách',
+    metres: (n: number) => `${n} m`,
+    timeUp: 'HẾT GIỜ!',
+    results: 'AI LÀ ANH CẢ?',
+    /** By place, and the last one for everybody who got nothing. */
+    ranks: ['ANH CẢ', 'ANH HAI', 'ANH BA', 'EM ÚT'],
+  },
+
+  /** Only on the computer the game is made on. */
+  rig: { label: 'Thử trò chơi:', off: 'tắt', any: 'ngẫu nhiên', note: 'Chỉ có trên máy đang làm game: chủ phòng luôn được chia Mãi Là Anh Em.' },
 
   buttons: {
     hit: 'RÚT',
@@ -257,6 +284,7 @@ export const vi = {
     battle: (a: string, av: number, b: string, bv: number) => `${a} ${av} : ${bv} ${b}`,
     half: (total: number) => `, tính nửa của ${total}`,
     deck: (who: string) => `${who} ngó trước ${foresight} lá`,
+    minigame: (game: string, list: string) => `${game}: ${list}`,
   },
 
   emotes: {

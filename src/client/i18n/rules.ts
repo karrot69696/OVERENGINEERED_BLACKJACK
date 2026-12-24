@@ -1,7 +1,7 @@
 /** The rules screen. Kept apart from the rest because it is long. */
 import { BUST_OVER, DEFAULT_RULES } from '../../engine/index.ts';
 
-const { winPoints, battle, tie, blackjack, hostBlackjack, fiveCards, helpedBonuses } = DEFAULT_RULES;
+const { winPoints, battle, tie, blackjack, hostBlackjack, fiveCards, helpedBonuses, minigamePoints } = DEFAULT_RULES;
 
 export const RULES: { title: string; lines: string[] }[] = [
   {
@@ -26,6 +26,7 @@ export const RULES: { title: string; lines: string[] }[] = [
       `Xì dách (2 lá ${BUST_OVER} nút): +${blackjack}. Ngũ linh (5 lá không quắc): +${fiveCards}. Được chia hay tự rút ra thì tay bài mới nào cũng được thưởng. Vẫn mấy lá đó mà đổi số nút thì không được thưởng lại.`,
       `Có kỹ năng nhúng tay vào thì mỗi ván chỉ được thưởng ${helpedBonuses} lần xì dách và ${helpedBonuses} lần ngũ linh. Kỹ năng vừa đổi bài của bạn mà bạn rút tiếp trong lượt đó thì vẫn tính là nhờ kỹ năng.`,
       `Được chia xì dách ngay đầu ván: lật bài ăn điểm, khỏi xét. Nhà cái được chia xì dách: +${hostBlackjack} và hết ván luôn.`,
+      `Trò chơi của Mãi Là Anh Em: nhất +${minigamePoints[0]}, nhì +${minigamePoints[1]}, ba +${minigamePoints[2]}, bằng nhau thì ăn như nhau. Rớt mạng mà không kịp vô lại thì trắng tay.`,
     ],
   },
   {

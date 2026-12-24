@@ -17,6 +17,7 @@ export function dice(seed: number): () => number {
 export function randomAnswer(ask: Ask, random: () => number): Answer {
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(random() * xs.length)]!;
   if (ask.kind === 'look') return { do: 'pass' };
+  if (ask.kind === 'game') return { do: 'score', score: Math.floor(random() * 4) * 40 }; // often tied, and sometimes 0
   if (ask.kind !== 'action') {
     const picked: Answer = { do: 'pick', choice: randomChoice(ask.choices, random) };
     // Somebody in disguise is asked without having anything to choose.

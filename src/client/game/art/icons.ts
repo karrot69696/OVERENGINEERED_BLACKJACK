@@ -19,6 +19,7 @@ export const SKILL_COLOUR: Record<SkillId, string> = {
   daoLua: C.gold,
   batBai: '#43d6d0',
   liDon: '#c3cfe0',
+  anhEm: '#f25ce6',
 };
 
 const ART = {
@@ -72,6 +73,11 @@ const ART = {
     '................', '.......kk.......', '..k...kcck...k..', '.kck..kcxk..kck.', '.kcck.kkxk.kcxk.', '.kccxkckxxkccxk.', '.kcccckcxxccxxk.', '.kckkkkkkkkkkxk.',
     '.kcksisssisskxk.', '.kcksssisssskxk.', '.kckkkkkkkkkkxk.', '.kccccckxxxxxxk.', '.kkkkkkkkkkkkkk.', '.kmmmmmmmmmmmmk.', '.kkkkkkkkkkkkkk.', '................',
   ],
+  // A game controller.
+  anhEm: [
+    '................', '................', '................', '....kk....kk....', '..kkcckkkkcckk..', '.kcccccccccccck.', '.kcckccccccrcck.', 'kcckkkckkcucgcck',
+    'kccckccccccyccck', 'kcccccccccccccck', 'kccccskkkkscccck', 'kcccsk....ksccck', 'kccsk......kscck', '.kkk........kkk.', '................', '................',
+  ],
   crown: [
     '................', '................', '.......kk.......', '..k...kyyk...k..', '.kyk..kyyk..kyk.', '.kyyk.kyyk.kyyk.', '.kyyykyyyykyyyk.', '.kyyyyyyyyyyyyk.',
     '.kyyyyyrryyyyyk.', '.kyryyyrryyyryk.', '.kyyyyyyyyyyyyk.', '.kaaaaaaaaaaaak.', '.kkkkkkkkkkkkkk.', '................', '................', '................',
@@ -107,6 +113,7 @@ export const SKILL_TILE: Record<SkillId, string> = {
   daoLua: '#5a3a0c',
   batBai: '#0f4c58',
   liDon: '#39435c',
+  anhEm: '#55185c',
 };
 
 const cache = new Map<IconId, Pix>();

@@ -116,6 +116,7 @@ export class PixelText extends Container {
       x += g.advance;
       return letter;
     });
+    if (glyphs.length === 0) return;
     // All outlines sit below all fills, so neighbours never cut into each other.
     this.addChild(...this.#letters.map((l) => l.edge), ...this.#letters.map((l) => l.fill));
     this.#pose();

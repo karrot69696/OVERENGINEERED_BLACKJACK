@@ -7,11 +7,12 @@
  * played the events is in the right state without being sent a second copy.
  */
 import type { Face, Rank } from './cards.ts';
+import type { Minigame, MinigameId } from './minigames/index.ts';
 
 export type Seat = number;
 
 /** Every skill that can be dealt. */
-export const SKILL_IDS = ['traHang', 'hackNao', 'latKeo', 'quayXe', 'beLai', 'gatGio', 'choVay', 'daoLua', 'batBai', 'liDon'] as const;
+export const SKILL_IDS = ['traHang', 'hackNao', 'latKeo', 'quayXe', 'beLai', 'gatGio', 'choVay', 'daoLua', 'batBai', 'liDon', 'anhEm'] as const;
 export type SkillId = (typeof SKILL_IDS)[number];
 
 export interface TableCard {
@@ -67,6 +68,8 @@ export interface Table {
   seats: TableSeat[];
   /** Đào Lửa's cards in the middle of the table, and who gets to pick one. */
   pool: { by: Seat; cards: TableCard[] } | null;
+  /** Mãi Là Anh Em: what everybody is playing instead of cards right now. */
+  minigame: Minigame | null;
   winner: Seat | null;
 }
 
@@ -76,7 +79,7 @@ export type DeckEnd = 'top' | 'bottom';
 export type RevealReason = 'blackjack' | 'fiveCards' | 'battle' | 'skill';
 /** The hands that pay on the spot. */
 export type BonusHand = 'blackjack' | 'fiveCards';
-export type PointReason = 'battle' | 'tie' | BonusHand | 'hostBlackjack';
+export type PointReason = 'battle' | 'tie' | BonusHand | 'hostBlackjack' | 'minigame';
 
 interface CardRef {
   seat: Seat;
@@ -142,6 +145,10 @@ export type TableEvent =
   /** Beaten by the host, and back for another battle in which only half of the hand counts. */
   | { t: 'rematch'; seat: Seat }
   | { t: 'usesGained'; seat: Seat; amount: number; uses: number }
+  /** The round stops here, and everyone plays. */
+  | ({ t: 'minigameStarted' } & Minigame)
+  /** Seat by seat: how far they got, and the points they are about to be given for it. */
+  | { t: 'minigameEnded'; game: MinigameId; scores: number[]; rewards: number[] }
   | { t: 'snapshotTaken'; seat: Seat; ranks: Rank[] | null }
   | { t: 'cardPeeked'; viewer: Seat; seat: Seat; cardId: number; face: Face | null }
   /** A null among the faces is a card that somebody in disguise only pretends to see. */
@@ -160,6 +167,7 @@ export function emptyTable(seatCount: number): Table {
     turn: null,
     deckCount: 52,
     pool: null,
+    minigame: null,
     winner: null,
     seats: Array.from({ length: seatCount }, () => ({
       skill: 'traHang' as SkillId,
@@ -211,6 +219,7 @@ export function applyEvent(table: Table, e: TableEvent): void {
       table.turn = null;
       table.deckCount = 52;
       table.pool = null;
+      table.minigame = null;
       table.seats.forEach((s, i) => {
         s.skill = e.skills[i]!;
         s.uses = e.uses[i]!;
@@ -324,6 +333,12 @@ export function applyEvent(table: Table, e: TableEvent): void {
       if (found && e.face) found.card.face = e.face;
       break;
     }
+    case 'minigameStarted':
+      table.minigame = { game: e.game, seed: e.seed, playMs: e.playMs };
+      break;
+    case 'minigameEnded':
+      table.minigame = null;
+      break;
     case 'handsDealt':
     case 'battleStarted':
     case 'bonusRefused':

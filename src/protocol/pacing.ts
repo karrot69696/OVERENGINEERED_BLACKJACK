@@ -29,7 +29,7 @@ export function durationOf(e: TableEvent): number {
     case 'battleResolved':
       return 2900;
     case 'pointsGained':
-      return 750;
+      return e.reason === 'minigame' ? 550 : 750; // several in a row, and the results have told everyone already
     case 'bonusRefused':
       return 0; // a pause would tell the others that something is up
     case 'roundEnded':
@@ -68,6 +68,10 @@ export function durationOf(e: TableEvent): number {
       return 450;
     case 'snapshotTaken':
       return 500;
+    case 'minigameStarted':
+      return 2600; // which game it is, and what to do. The countdown comes after this, on everyone's own clock
+    case 'minigameEnded':
+      return 5600;
     case 'cardPeeked':
       return 500; // unseen by the others, who only notice the pause. So a false one takes as long
     case 'deckPeeked':
