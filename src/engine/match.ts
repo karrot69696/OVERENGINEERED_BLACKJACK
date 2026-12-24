@@ -21,6 +21,7 @@ import {
   emptyTable,
   findCard,
   SKILL_IDS,
+  type BonusHand,
   type DeckEnd,
   type Disguise,
   type DrawReason,
@@ -36,7 +37,7 @@ import {
 import { redact } from './view.ts';
 
 /** Bump when a change would make old answers replay differently. */
-export const ENGINE_VERSION = 3;
+export const ENGINE_VERSION = 4;
 
 /** Per-player counts for the end screen and saved statistics. */
 export interface Tally {
@@ -63,8 +64,12 @@ export interface MatchState {
   foreseenBy: Record<string, number[]>;
   /** Last settled value of every `onChange` trigger. */
   watched: Record<string, Watched>;
-  /** Bonus hands already paid this round, by the actual cards in them. */
+  /** Bonus hands each player has already had this round, by the actual cards in them. */
   paidHands: string[][];
+  /** Whose cards a skill has changed since their last turn began. A good hand is not down to luck alone then. */
+  helped: boolean[];
+  /** Bonuses each player has been paid this round for hands that a skill had a part in. */
+  helpedTo: BonusHand[][];
   tally: Tally[];
 }
 
@@ -104,6 +109,8 @@ export function newMatchState(options: { seats?: number; key: readonly number[];
     foreseenBy: {},
     watched: {},
     paidHands: [],
+    helped: [],
+    helpedTo: [],
     tally: Array.from({ length: seats }, () => ({
       blackjacks: 0,
       fiveCards: 0,
@@ -129,7 +136,7 @@ function setUpRound(state: MatchState): void {
   state.knownBy = {};
   state.foreseenBy = {};
   state.watched = {};
-  state.paidHands = table.seats.map(() => []);
+  forgetBonuses(state);
   applyEvent(table, {
     t: 'roundStarted',
     round: table.round + 1,
@@ -155,9 +162,17 @@ function dealSkills({ rng, rules, table }: MatchState, host: Seat): SkillId[] {
   }
 }
 
+function forgetBonuses(state: MatchState): void {
+  const { seats } = state.table;
+  state.paidHands = seats.map(() => []);
+  state.helped = seats.map(() => false);
+  state.helpedTo = seats.map(() => []);
+}
+
 /** Same round, host and points with fresh cards: players have already seen some of the old ones. */
 function redeal(state: MatchState): MatchState {
   state.deck = shuffle(state.rng, freshDeck());
+  forgetBonuses(state);
   return state;
 }
 
@@ -449,10 +464,13 @@ export class Match {
     return changed;
   }
 
-  /** Blackjack or five cards made during play. Every hand of new cards pays, the same cards never twice. */
+  /**
+   * Blackjack or five cards made during play. The same cards never pay twice. Whatever a player was dealt or
+   * hit pays every time, but once a skill had a part in it, each of the two only pays so often in a round.
+   */
   #payBonusHands(): boolean {
-    const { rules, table } = this.state;
-    let paid = false;
+    const { rules, table, helped, helpedTo } = this.state;
+    let news = false;
     for (const seat of this.#seatsFrom(table.turn ?? 0)) {
       const hand = this.#hand(seat);
       const value = this.#value(seat);
@@ -463,11 +481,19 @@ export class Match {
             ? 'fiveCards'
             : null;
       if (!kind || !this.#markPaid(seat)) continue;
+      news = true;
+      if (helped[seat]) {
+        const had = helpedTo[seat]!;
+        if (had.filter((k) => k === kind).length >= rules.helpedBonuses) {
+          this.#emit({ t: 'bonusRefused', seat, hand: kind });
+          continue;
+        }
+        had.push(kind);
+      }
       this.#reveal(hand.map((c) => c.id), kind);
       this.#gain(seat, rules[kind], kind);
-      paid = true;
     }
-    return paid;
+    return news;
   }
 
   #markPaid(seat: Seat): boolean {
@@ -558,8 +584,13 @@ export class Match {
 
   /** The only way anything changes: apply, note who may know, queue for triggers. */
   #emit(event: TableEvent): void {
+    const before = this.#hands();
     applyEvent(this.table, event);
     count(this.state.tally, event);
+    if (event.t === 'turnStarted') this.state.helped[event.seat] = false;
+    // Cards come and go by themselves only by being dealt or hit. Anything else that changes a hand is a skill.
+    const luck = event.t === 'cardDrawn' && (event.reason === 'deal' || event.reason === 'hit');
+    if (!luck) this.#hands().forEach((hand, seat) => hand !== before[seat] && (this.state.helped[seat] = true));
     const viewers = this.table.seats.length + 1;
     this.#output.push({
       event,
@@ -607,6 +638,11 @@ export class Match {
   #learn(cardId: number, seat: Seat): void {
     const known = this.state.knownBy[cardId]!;
     if (!known.includes(seat)) known.push(seat);
+  }
+
+  /** Every hand as one text, to see which ones an event has changed. */
+  #hands(): string[] {
+    return this.table.seats.map(({ hand }) => hand.map((c) => `${c.id}+${c.bonus}`).join());
   }
 
   #hand(seat: Seat): KnownCard[] {

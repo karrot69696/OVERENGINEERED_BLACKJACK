@@ -153,6 +153,60 @@ export function checkInvariants(wild: number): void {
     expect(hidden).toBeGreaterThan(SEEDS.length); // or this would prove nothing
   });
 
+  it('pays a good hand that a skill had a part in once a round, and tells only its owner about the next', () => {
+    let refused = 0;
+    for (const seed of SEEDS) {
+      const helped = new Set<Seat>();
+      const paid = new Set<string>();
+      for (const { output } of playMatch(seed, { wild })) {
+        for (const { event: e, views } of output) {
+          switch (e.t) {
+            case 'roundStarted':
+              helped.clear();
+              paid.clear();
+              break;
+            case 'turnStarted':
+              helped.delete(e.seat);
+              break;
+            case 'cardDrawn':
+              if (e.reason !== 'deal' && e.reason !== 'hit') helped.add(e.seat);
+              break;
+            case 'cardReturned':
+            case 'cardBoosted':
+            case 'poolTaken':
+              helped.add(e.seat);
+              break;
+            case 'cardMoved':
+              helped.add(e.from).add(e.to);
+              break;
+            case 'cardsSwapped':
+              helped.add(e.a.seat).add(e.b.seat);
+              break;
+            case 'pointsLent':
+              helped.add(e.from.seat).add(e.to.seat);
+              break;
+            case 'cardsPooled':
+            case 'poolDealt':
+              for (const { seat } of e.cards) helped.add(seat);
+              break;
+            case 'pointsGained': {
+              const key = `${e.seat} ${e.reason}`;
+              if (!['blackjack', 'fiveCards'].includes(e.reason) || !helped.has(e.seat)) break;
+              check(!paid.has(key), 'paid for the same trick twice');
+              paid.add(key);
+              break;
+            }
+            case 'bonusRefused':
+              refused++;
+              check(helped.has(e.seat) && paid.has(`${e.seat} ${e.hand}`), 'refused a hand that should pay');
+              views.forEach((v, viewer) => check((v === null) === (viewer !== e.seat), 'told the wrong people about a refused hand'));
+          }
+        }
+      }
+    }
+    if (wild > 0) expect(refused).toBeGreaterThan(0); // or this would prove nothing
+  });
+
   it('never loses or duplicates a card, and never goes below zero uses', () => {
     for (const seed of SEEDS) {
       for (const { match } of playMatch(seed, { wild })) {

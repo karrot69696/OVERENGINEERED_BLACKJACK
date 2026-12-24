@@ -74,7 +74,9 @@ export interface Table {
 export type DrawReason = 'deal' | 'extra' | 'hit' | 'rewind';
 export type DeckEnd = 'top' | 'bottom';
 export type RevealReason = 'blackjack' | 'fiveCards' | 'battle' | 'skill';
-export type PointReason = 'battle' | 'tie' | 'blackjack' | 'fiveCards' | 'hostBlackjack';
+/** The hands that pay on the spot. */
+export type BonusHand = 'blackjack' | 'fiveCards';
+export type PointReason = 'battle' | 'tie' | BonusHand | 'hostBlackjack';
 
 interface CardRef {
   seat: Seat;
@@ -112,6 +114,8 @@ export type TableEvent =
       winner: Seat | null;
     }
   | { t: 'pointsGained'; seat: Seat; amount: number; points: number; reason: PointReason }
+  /** A good hand made with a skill, by somebody who has had their share of those this round. Only they are told. */
+  | { t: 'bonusRefused'; seat: Seat; hand: BonusHand }
   | { t: 'roundEnded'; reason: 'battles' | 'hostBlackjack'; overtime: boolean }
   | { t: 'matchEnded'; winner: Seat }
   // Cards
@@ -322,6 +326,7 @@ export function applyEvent(table: Table, e: TableEvent): void {
     }
     case 'handsDealt':
     case 'battleStarted':
+    case 'bonusRefused':
     case 'deckPeeked':
     case 'skillCancelled':
     case 'thinking':

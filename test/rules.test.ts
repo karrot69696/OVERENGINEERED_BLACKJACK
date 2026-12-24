@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { handValue, type Face } from '../src/engine/index.ts';
-import { askFor, battle, cardId, cards, events, gains, hand, hit, points, rig, say, skill, stand } from './helpers.ts';
+import { askFor, battle, cardId, cards, events, gains, hand, hit, pickCard, points, rig, say, skill, stand } from './helpers.ts';
 
 const value = (text: string, bonus = 0): number =>
   handValue(cards(text).map((face: Face, i) => ({ face, bonus: i === 0 ? bonus : 0 })));
@@ -137,6 +137,55 @@ describe('bonus hands', () => {
     say(m, 1, stand);
     say(m, 2, stand);
     expect(askFor(m, 3)).toMatchObject({ battle: [0, 1, 2] });
+  });
+
+  it('with the help of a skill, each of the two pays once a round, and only its owner hears about the next one', () => {
+    const m = rig({ hands: ['AS 5S', 'TH 6H', 'TD KD', 'TC 9C'], next: 'KS QS 2H 3H 4H 5H 6D' });
+    const swap = (card: string): void => (say(m, 0, skill(cardId(m, 0, card))), say(m, 0, hit));
+    swap('5S');
+    expect(points(m)[0]).toBe(3);
+    m.takeOutput();
+    swap('KS');
+    expect(hand(m, 0)).toBe('AS QS');
+    expect(points(m)[0]).toBe(3);
+    expect(m.table.seats[0]!.hand[1]!.faceUp).toBe(false);
+    const [refused, ...more] = m.takeOutput().filter((o) => o.event.t === 'bonusRefused');
+    expect(more).toEqual([]);
+    expect(refused!.event).toMatchObject({ seat: 0, hand: 'blackjack' });
+    expect(refused!.views.map((v) => v !== null)).toEqual([true, false, false, false, false]);
+
+    swap('QS');
+    for (let i = 0; i < 3; i++) say(m, 0, hit);
+    expect(hand(m, 0)).toBe('AS 2H 3H 4H 5H');
+    expect(points(m)[0]).toBe(8); // the first of the other kind
+    swap('5H');
+    expect(hand(m, 0)).toBe('AS 2H 3H 4H 6D');
+    expect(points(m)[0]).toBe(8);
+  });
+
+  it('what a player was dealt or hits pays every time, and uses up nothing', () => {
+    const m = rig({ hands: ['2S 3S', 'TH 6H', 'TD KD', 'TC 9C'], next: '2H 3H 4H 5H 6D' });
+    for (let i = 0; i < 3; i++) say(m, 0, hit);
+    expect(points(m)[0]).toBe(5);
+    for (const [card, total] of [['4H', 10], ['5H', 10]] as const) {
+      say(m, 0, skill(cardId(m, 0, card)));
+      say(m, 0, hit);
+      expect(m.table.seats[0]!.hand).toHaveLength(5);
+      expect(points(m)[0]).toBe(total);
+    }
+  });
+
+  it('a card lost before your turn does not spoil what you hit in it', () => {
+    const m = rig({ hands: ['TS 6S', 'JS 5S', 'TD KD', 'TC 9C'], next: 'AS AH', skills: ['traHang', 'batBai', 'hackNao', 'traHang'] });
+    say(m, 1, pickCard(cardId(m, 1, '5S'))); // two out of three: made by a skill
+    expect(points(m)[1]).toBe(3);
+    say(m, 0, skill(cardId(m, 0, '6S')));
+    say(m, 1, pickCard(cardId(m, 1, 'AS'))); // the price of Bắt Bài
+    say(m, 0, stand);
+    expect(hand(m, 1)).toBe('JS');
+    say(m, 1, hit);
+    expect(hand(m, 1)).toBe('JS AH');
+    expect(points(m)[1]).toBe(6);
   });
 });
 

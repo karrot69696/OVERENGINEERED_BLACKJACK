@@ -485,6 +485,11 @@ export class Stage {
       case 'pointsGained':
         this.#gain(e, handAt(e.seat), seatAt(e.seat));
         break;
+      case 'bonusRefused':
+        // No sound: whoever sits next to you must not find out.
+        this.fx.say(middle, vi.shouts.refused[e.hand], { size: 2, colour: C.ash, maxWidth: b.w - 190 }, 2.6, 6);
+        this.fx.say({ x: middle.x, y: middle.y + 22 }, vi.shouts.refusedWhy, {}, 2.6, 6);
+        break;
       case 'roundEnded':
         this.#arrange();
         banner(e.overtime ? vi.shouts.overtime : vi.shouts.roundOver, C.cream, 1.3);

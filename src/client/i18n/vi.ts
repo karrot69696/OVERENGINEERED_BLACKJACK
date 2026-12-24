@@ -2,7 +2,7 @@
 import { DEFAULT_RULES, HALF_LIMIT, type SkillBlock, type SkillId } from '../../engine/index.ts';
 import type { EmoteId } from '../../protocol/messages.ts';
 
-const { blackjack, foresight, loan, restock } = DEFAULT_RULES;
+const { blackjack, foresight, helpedBonuses, loan, restock } = DEFAULT_RULES;
 
 const any = (lines: readonly string[]): string => lines[Math.floor(Math.random() * lines.length)]!;
 
@@ -33,7 +33,7 @@ export const vi = {
   skills: {
     traHang: {
       name: 'Trả Hàng',
-      use: 'Lượt của bạn, tốn 1 lần dùng: trả 1 lá trên tay về đáy bộ bài.',
+      use: `Lượt của bạn, tốn 1 lần dùng: trả 1 lá trên tay về đáy bộ bài. Xì dách hay ngũ linh có được nhờ kỹ năng thì mỗi loại chỉ ăn điểm ${helpedBonuses} lần mỗi ván.`,
       passive: `Đầu lượt được +${restock.player} lần dùng. Làm nhà cái thì +${restock.host}.`,
       shout: 'HÀNG LỖI, TRẢ LẠI!',
       ask: () => 'Chọn 1 lá để trả về đáy bộ bài',
@@ -204,6 +204,9 @@ export const vi = {
         'NĂM LÁ MÀ VẪN CÒN THỞ', 'THAM MÀ KHÔNG THÂM', 'GOM BÀI NHƯ GOM DEAL', 'GAN TO HƠN BÀI', 'TOÁN HỌC CHỊU THUA',
         'RỦ CẢ HỌ HÀNG LÊN BÀN', 'BỘ BÀI HẾT Ý TƯỞNG RỒI',
       ]),
+    /** A good hand that earns nothing: "ăn" is to win, "ăn chay" is to eat vegetarian. */
+    refused: { blackjack: 'XÌ DÁCH NÀY ĂN CHAY THÔI!', fiveCards: 'NGŨ LINH NÀY ĂN CHAY THÔI!' },
+    refusedWhy: `Nhờ kỹ năng thì mỗi ván chỉ ăn điểm ${helpedBonuses} lần`,
     bust: () => any(['QUẮC! T_T', 'QUẮC! THAM THÌ THÂM', 'QUẮC! RÚT CHI NỮA TRỜI', 'QUẮC! TIỄN KHÁCH']),
     newHost: (name: string) =>
       any([
@@ -238,6 +241,7 @@ export const vi = {
     blackjack: (who: string) => `${who} có xì dách!`,
     fiveCards: (who: string) => `${who} có ngũ linh!`,
     points: (who: string, n: number) => `${who} +${n} điểm`,
+    refused: { blackjack: 'Xì dách ăn chay: +0 điểm', fiveCards: 'Ngũ linh ăn chay: +0 điểm' },
     saved: (who: string) => `${who} lưu tay bài`,
     returned: (who: string) => `${who} trả 1 lá về đáy`,
     placed: (who: string) => `${who} úp 1 lá lên đầu bộ bài`,

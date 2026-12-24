@@ -15,6 +15,8 @@ export interface Rules {
   blackjack: number;
   hostBlackjack: number;
   fiveCards: number;
+  /** How often a blackjack, and how often five cards, pay a player in one round when a skill had a part in it. */
+  helpedBonuses: number;
 
   // ---- skills
   /** New skills every round. Otherwise everyone keeps the one they were dealt. */
@@ -49,6 +51,7 @@ export const DEFAULT_RULES: Rules = {
   blackjack: 3,
   hostBlackjack: 9,
   fiveCards: 5,
+  helpedBonuses: 1,
 
   shuffleSkills: true,
   uses: { traHang: 3, hackNao: 2, latKeo: 3, quayXe: 3, beLai: 3, gatGio: 3, choVay: 3, daoLua: 3, batBai: 3, liDon: 1 },

@@ -49,7 +49,15 @@ flowchart TD
 - **Made later**, on anyone's turn and by any means: paid on the spot, cards face-up, but still battled. That includes one
   made by choosing two of [Bắt Bài](skills.md#bắt-bài)'s three cards. A host gets 3 for it like everyone else, and the round
   goes on.
-- Every new set of cards pays again. The same cards never pay the same player twice in a round, however their points change.
+- Every new set of cards can pay again. The same cards never pay the same player twice in a round, however their points
+  change.
+- **With the help of a skill**, Xì dách pays a player once a round, and so does Ngũ linh. What you were dealt or hit yourself
+  pays every time and uses up nothing.
+  - Cards you hit count as helped if a skill, your own or somebody else's, has changed your hand since your turn began. So
+    Trả Hàng and then a hit is help. Losing a card on somebody else's turn and hitting an ace in yours is not.
+  - Two cards chosen out of [Bắt Bài](skills.md#bắt-bài)'s three, and the new hand of a [Vua Lì Đòn](skills.md#vua-lì-đòn),
+    are help as well.
+  - When such a hand does not pay any more, only its owner is told. The cards stay face-down.
 
 ## Going over 21 (quắc)
 
@@ -84,7 +92,10 @@ false questions stay as they are. On screen the setting goes by the length of a 
 
 - **Owner:** the host picks one player at a time, and each battle is shown and settled before the next.
 - **Owner:** a host dealt a Xì dách gets 9 and the round ends.
-- **Owner:** every new Xì dách or Ngũ linh pays, not only the first.
+- **Owner:** every new Xì dách or Ngũ linh that was dealt or hit pays, not only the first. With the help of a skill each of the
+  two pays once per player, because a host with Trả Hàng could collect a whole match of bonuses in one round: 41 % of the time,
+  when playing for nothing else. Now that is 3 %.
+- The limit counts per round, like the uses of a skill, and separately for Xì dách and Ngũ linh.
 - **Owner:** 60 seconds for a turn and 16 per reaction, twice as long as in the first version, with a setting to change it.
 - **Owner:** the times of the five newer skills, and what happens when they run out. The waiting time also stretches Đào
   Lửa's 6 seconds, to anything from 3 to 18, but never the 3 to 5 seconds of a false question.

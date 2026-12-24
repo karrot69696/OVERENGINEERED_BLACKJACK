@@ -21,12 +21,14 @@
 - The reason for a reaction is checked again before it happens. If an earlier reaction removed it, the question is
   skipped and costs nothing.
 - Whatever costs a use can be cancelled by [Bắt Bài](#bắt-bài) between paying and the effect. Whatever is free cannot.
+- A Xì dách or Ngũ linh that a skill had a part in pays [once each per round](rules.md#points).
 - A card that changes hands lands face-down, but whoever had seen it still knows it.
 
 ## Trả Hàng
 
 - One free extra use when your turn starts, three as the host. A player who is dealt a Xì dách has no turn, so gets none.
 - The table sees that a card went back, not what it was.
+- Hitting again right after it counts as [the help of a skill](rules.md#points), so it cannot collect one bonus after another.
 
 ## Hack Não
 
@@ -81,8 +83,8 @@
   more. If you have none, the button is blocked.
 - Never the same player twice in a row within a round. A loan that was cancelled does not count.
 - Losing points can take you back below 21, and theirs can take them over it.
-- It can turn a hand into its first Xì dách or Ngũ linh, which pays. It can never make [the same cards](rules.md#points)
-  pay again.
+- It can turn a hand into a Xì dách or Ngũ linh, which pays [like any other made with a skill](rules.md#points). It can never
+  make the same cards pay again.
 
 ## Đào Lửa
 

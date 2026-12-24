@@ -49,6 +49,8 @@ export function describe(e: TableEvent, name: (seat: Seat) => string): { text: s
       return line(vi.log.battle(name(e.host), e.hostValue, name(e.foe), e.foeValue) + (e.halfOf === null ? '' : vi.log.half(e.halfOf)), true);
     case 'pointsGained':
       return line(vi.log.points(name(e.seat), e.amount));
+    case 'bonusRefused':
+      return line(vi.log.refused[e.hand]);
     case 'deckPeeked':
       return line(vi.log.deck(name(e.viewer)));
     default:

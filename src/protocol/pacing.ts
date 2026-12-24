@@ -30,6 +30,8 @@ export function durationOf(e: TableEvent): number {
       return 2900;
     case 'pointsGained':
       return 750;
+    case 'bonusRefused':
+      return 0; // a pause would tell the others that something is up
     case 'roundEnded':
       return 1500;
     case 'matchEnded':
