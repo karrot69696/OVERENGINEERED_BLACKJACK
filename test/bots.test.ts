@@ -38,7 +38,7 @@ it('a bot can answer every kind of question, and does not pass on all of them', 
 
 it('bots get something out of every skill', () => {
   const used = new Map<SkillId, number>(SKILL_IDS.map((id) => [id, 0]));
-  for (let seed = 1; seed <= 40; seed++) {
+  for (let seed = 1; seed <= 60; seed++) {
     for (const { output } of playMatch(seed)) {
       for (const { event: e } of output) if (e.t === 'skillUsed' && e.mode !== 'snapshot') used.set(e.skill, used.get(e.skill)! + 1);
     }
@@ -50,7 +50,7 @@ const skills: [SkillId, SkillId, SkillId, SkillId] = ['traHang', 'hackNao', 'tra
 /** What a bot in this seat would say now, if chance always fell in the middle. */
 const think = (m: Match, seat: number): Answer => botAnswer(askFor(m, seat), viewOf(m.state, seat), () => 0.5);
 
-it('a bot takes from Đào Lửa what makes its best hand, and gives up what it needs least', () => {
+it('a bot takes from Lừa Đảo what makes its best hand, and gives up what it needs least', () => {
   const m = rig({ hands: ['6S 5S', '9H 6H', 'TD 4D', 'TC 9C'], skills: ['daoLua', ...skills.slice(1)] as typeof skills });
   say(m, 0, skill([1, 2, 3]));
   expect(think(m, 0)).toEqual(pickCard(cardId(m, 0, '5S'))); // 6 and about 7 is more than 5 and about 7

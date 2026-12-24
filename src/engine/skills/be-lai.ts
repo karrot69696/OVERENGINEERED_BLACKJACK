@@ -6,7 +6,7 @@ const targets = (g: Ctx, cardId: number): Seat[] => {
   return holder === null ? [] : g.seats().filter((s) => s !== g.me && s !== holder);
 };
 
-/** Bẻ Lái (Destiny Deflect): when anyone draws, even you, send that card to someone else. */
+/** Chí Mạng: when anyone draws, even you, send that card to someone else. */
 export const beLai: Skill = {
   id: 'beLai',
   triggers: [

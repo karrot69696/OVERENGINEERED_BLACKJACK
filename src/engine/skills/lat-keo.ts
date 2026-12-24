@@ -1,9 +1,9 @@
 import { cardIds, cardIn, onEvent, type Ctx, type Skill } from '../skill.ts';
 
-/** Bẻ Lái may already have sent the card elsewhere, even to us. */
+/** Chí Mạng may already have sent the card elsewhere, even to us. */
 const heldByOther = (g: Ctx, cardId: number): boolean => ![null, g.me].includes(g.holderOf(cardId));
 
-/** Lật Kèo (Fatal Deal): when someone else draws, swap one of your cards for theirs. */
+/** Đoạt Mệnh: when someone else draws, swap one of your cards for theirs. */
 export const latKeo: Skill = {
   id: 'latKeo',
   triggers: [

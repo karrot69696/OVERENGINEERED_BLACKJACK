@@ -44,7 +44,7 @@ export interface Snapshot {
   showing: TableEvent['t'] | null;
   /** Skills are left out, see `Game.plain`. */
   plain: boolean;
-  /** Bẻ Lái's glimpse of the deck: the cards still to come, next one first. null is one you know nothing about. */
+  /** Chí Mạng's glimpse of the deck: the cards still to come, next one first. null is one you know nothing about. */
   foresight: readonly (Face | null)[];
   /** A minigame has taken over the screen. */
   contest: Contest | null;

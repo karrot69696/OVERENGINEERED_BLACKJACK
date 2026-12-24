@@ -33,6 +33,8 @@ export function botAnswer(ask: Ask, table: Table, random: () => number): Answer 
       return mind.pick(ask);
     case 'look':
       return { do: 'pass' };
+    case 'draft': // it has seen no cards yet that would make one better than the other
+      return { do: 'draft', skill: ask.options[Math.floor(random() * ask.options.length)]! };
     case 'game':
       return { do: 'score', score: botScore(table.minigame!, ask.seat) };
   }
@@ -167,7 +169,7 @@ class Mind {
     if (this.#seat.skill === 'choVay') return this.#lend(choices);
     if (this.#seat.skill === 'daoLua') return this.#dig(choices);
     if (this.#seat.skill === 'anhEm') return { kind: 'seats', seats: choices.seats }; // points to win, and nothing to lose
-    // Hack Não: worth it against an enemy still to be battled.
+    // Giao Kèo: worth it against an enemy still to be battled.
     const targets = choices.seats.filter((s) => this.#isEnemy(s));
     if (targets.length === 0 || this.#random() < 0.35) return null;
     return this.#aim(this.#strongest(targets), choices);
@@ -181,7 +183,7 @@ class Mind {
     return { kind: 'seats', seats: chosen };
   }
 
-  /** Cho Vay: the points we lose can save us, and the points they get can finish them. */
+  /** Nợ Máu: the points we lose can save us, and the points they get can finish them. */
   #lend(choices: SeatSpec): Choice | null {
     const enemies = choices.seats.filter((s) => this.#isEnemy(s));
     const target = this.#strongest(enemies.length > 0 ? enemies : choices.seats);
@@ -191,7 +193,7 @@ class Mind {
     return saved || finished ? this.#aim(target, choices) : null;
   }
 
-  /** Đào Lửa: we choose first out of everyone's cards, so only a good hand has nothing to gain. */
+  /** Lừa Đảo: we choose first out of everyone's cards, so only a good hand has nothing to gain. */
   #dig({ seats, count }: SeatSpec): Choice | null {
     if ((this.#value >= 18 && this.#value <= BUST_OVER) || this.#random() < 0.2) return null;
     const left = [...seats];
@@ -199,11 +201,11 @@ class Mind {
     return { kind: 'seats', seats: chosen };
   }
 
-  /** Bắt Bài: worth a card if that card was in the way, or if it stops somebody we have to beat. */
+  /** Tố Giác: worth a card if that card was in the way, or if it stops somebody we have to beat. */
   #counter(cards: readonly number[], user: Seat): Choice | null {
     const best = cards.reduce((a, b) => (score(this.#without(b)) > score(this.#without(a)) ? b : a));
     const change = score(this.#without(best)) - score(this.#value);
-    // Vua Lì Đòn has been battled already, and only the host has anything to fear from another one.
+    // Quyết Đấu has been battled already, and only the host has anything to fear from another one.
     const threat = this.#isEnemy(user) || (this.#me === this.#table.host && this.#table.seats[user]!.skill === 'liDon');
     return change > 0 || (threat && change >= -LOAN && this.#random() < 0.6) ? card(best) : null;
   }

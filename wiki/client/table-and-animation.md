@@ -31,15 +31,16 @@ flowchart LR
 | A twisted gold frame with a crown and rubies | The host |
 | The number on a player card | Their points. The closer to 15, the harder it glows and beats and the more sparks it throws. From 15 on it is red. |
 | +3 or −3 in the lower left corner of a card | Points a skill added or took. That corner is never covered by the next card. A card that gained shimmers as well. |
-| 27 → 13, or TÍNH NỬA over hidden cards | Only half of this hand counts, see [Vua Lì Đòn](../game/skills.md#vua-lì-đòn) |
+| 27 → 13, or TÍNH NỬA over hidden cards | Only half of this hand counts, see [Quyết Đấu](../game/skills.md#quyết-đấu) |
 
 - **A new round** begins with its host. Their portrait comes to the middle, grows, is crowned, gets a joke, and goes back to
-  its seat in the gold frame. Only then does everyone see their skills, so nobody misses either.
-- **Bẻ Lái's three cards** are held up in the middle for their owner, over a darkened table, until they press BỎ QUA. After
+  its seat in the gold frame. Then everyone picks, and all four
+  turn into the girl of their skill in the same flash, with its name beside them.
+- **Chí Mạng's three cards** are held up in the middle for their owner, over a darkened table, until they press BỎ QUA. After
   that the ranks stay as small numbers next to the deck, with a question mark for a card that went on top since.
-- **Đào Lửa's cards** lie face-down in the middle of the table. Whoever chooses sees them large, open and with names. The one
+- **Lừa Đảo's cards** lie face-down in the middle of the table. Whoever chooses sees them large, open and with names. The one
   they take is held up for everyone, and the rest is mixed as a pile before it is dealt back.
-- **Vua Lì Đòn** shows itself the way a host is crowned: the portrait steps forward with the false skill, somebody smells a
+- **Quyết Đấu** shows itself the way a host is crowned: the portrait steps forward with the false skill, somebody smells a
   rat, and it turns into the real one. Buttons, totals and panels stay out of the way until it is over.
 - **Where a card comes from** can be seen: a hit from the bottom slides out from under the deck, and a card put on top lands on
   it instead of burning up.
@@ -78,14 +79,14 @@ landed, however slow the device. A log line appears when its event is over, and 
 | Shouts, sparks, beams, confetti, screen shake | [play](../../src/client/game/stage.ts), [Fx](../../src/client/game/fx.ts) |
 | The stripe with the hero when a skill is used | [#cutIn](../../src/client/game/stage.ts) |
 | A battle | [#battleSigns](../../src/client/game/stage.ts), [#fight](../../src/client/game/stage.ts) |
-| The player cards: gold frame, beads, stamps, name, crest, time bar | [SeatView](../../src/client/game/seatView.ts) |
+| The player cards: gold frame, beads, stamps, name, uses, time bar | [SeatView](../../src/client/game/seatView.ts) |
 | The points and their glow | [ScoreChip](../../src/client/game/scoreChip.ts) |
 | ĐANG CÓ LƯỢT | [TurnTag](../../src/client/game/turnTag.ts) |
 | The host's entrance | [#enthrone](../../src/client/game/stage.ts) |
-| Bẻ Lái's three cards | [#holdUp](../../src/client/game/stage.ts) |
-| Đào Lửa's pool | [#chooseFromPool](../../src/client/game/stage.ts), [#shuffle](../../src/client/game/stage.ts), [poolSpots](../../src/client/game/layout.ts) |
+| Chí Mạng's three cards | [#holdUp](../../src/client/game/stage.ts) |
+| Lừa Đảo's pool | [#chooseFromPool](../../src/client/game/stage.ts), [#shuffle](../../src/client/game/stage.ts), [poolSpots](../../src/client/game/layout.ts) |
 | Points moving from card to card | [#lend](../../src/client/game/stage.ts) |
-| Vua Lì Đòn showing itself | [#unmask](../../src/client/game/stage.ts) |
+| Quyết Đấu showing itself | [#unmask](../../src/client/game/stage.ts) |
 | A minigame: curtain, title, countdown | [Show](../../src/client/game/minigame/show.ts) |
 | The course as it is drawn, the camera, sparks | [Track](../../src/client/game/minigame/track.ts) |
 | The board as it is drawn, the arrow, streaks | [Field](../../src/client/game/minigame/field.ts) |
@@ -99,8 +100,9 @@ landed, however slow the device. A log line appears when its event is over, and 
 
 - **Owner:** the background takes its swirl from Balatro. The table is laid out like Sanguosha, with player cards that
   show skill, points and name.
+- Every other diamond of the background is dark, as in the pictures of the girls.
 - **Owner:** 8-bit pixel art, bouncy, and cards that move as if they were 3D.
 - **Owner:** everyone's time bar is visible, the points glow harder the higher they get, the host comes to the middle of the
   table and has a gilded frame, and a floating tag points at whoever's turn it is.
-- **Owner:** altered cards keep their number while face-down, Vua Lì Đòn shows itself with a big banner, and a halved hand
+- **Owner:** altered cards keep their number while face-down, Quyết Đấu shows itself with a big banner, and a halved hand
   always shows both numbers.

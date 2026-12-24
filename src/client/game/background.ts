@@ -2,7 +2,8 @@
  * The swirl behind the table. Slow bands of ink stirred around the middle, in
  * three flat colours mixed by a dither pattern instead of smooth blending.
  * It is painted at half the art resolution and scaled up, which keeps it both
- * chunky and cheap.
+ * chunky and cheap. Every other diamond of a harlequin pattern lies in the dark, as
+ * behind the girls in their pictures.
  */
 import { Mesh, MeshGeometry, RenderTexture, Shader, Sprite, UniformGroup, type Renderer } from 'pixi.js';
 import { C } from './art/palette.ts';
@@ -55,16 +56,20 @@ void main() {
   float level = clamp(v, 0.0, 1.0) * 5.0;
   float band = floor(level + (bayer(ivec2(gl_FragCoord.xy)) - 0.5) * 0.85 + 0.5) / 5.0;
   vec3 c = band < 0.5 ? mix(uDark, uMid, band * 2.0) : mix(uMid, uLight, band * 2.0 - 1.0);
+
+  vec2 g = (gl_FragCoord.xy - 0.5 * uResolution) / vec2(36.0, 54.0);
+  float unlit = mod(floor(g.x + g.y) + floor(g.x - g.y), 2.0);
+  c = mix(c, uDark * 0.45, unlit * 0.78);
   finalColor = vec4(c, 1.0);
 }`;
 
 export type Mood = 'calm' | 'players' | 'host' | 'battle' | 'win';
 
 const MOODS: Record<Mood, [string, string, string]> = {
-  calm: ['#1b1433', '#3a2a6b', '#5a3f94'],
-  players: ['#0d2433', '#14505a', '#1f7f72'],
-  host: ['#2a0f24', '#6e1a38', '#a8323f'],
-  battle: ['#33140f', '#8f3a1c', '#dd7a26'],
+  calm: ['#160f24', '#2f1d4d', '#4b2c6e'],
+  players: ['#0b1b29', '#123c4c', '#1b6068'],
+  host: ['#220a1a', '#5c122c', '#8f2136'],
+  battle: ['#280b0d', '#7a1c1c', '#c4482a'],
   win: ['#3a2408', '#a86a14', C.gold],
 };
 const CELL = 2;

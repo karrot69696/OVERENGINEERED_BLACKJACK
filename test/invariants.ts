@@ -127,18 +127,20 @@ export function checkInvariants(wild: number): void {
       const silent = (viewer: number, what: unknown): void => {
         if (liar && viewer !== liar.seat) check(!JSON.stringify(what).includes('liDon'), 'leaked a skill in disguise');
       };
+      let host = -1;
       for (const { match, output } of playMatch(seed, { wild })) {
         for (const { event: e, views } of output) {
-          if (e.t === 'roundStarted') {
+          if (e.t === 'roundStarted') host = e.host;
+          if (e.t === 'skillsDealt') {
             const seat = e.skills.indexOf('liDon');
             liar = seat < 0 ? null : { seat, as: e.disguises[seat]!.skill };
             if (liar) {
               hidden++;
               const { as } = liar;
-              check(seat !== e.host, 'the host cannot be Vua Lì Đòn');
+              check(seat !== host, 'the host cannot be Quyết Đấu');
               check(!e.skills.includes(as as never), 'the disguise belongs to somebody else');
               views.forEach((v, viewer) => {
-                if (v?.t !== 'roundStarted' || viewer === seat) return;
+                if (v?.t !== 'skillsDealt' || viewer === seat) return;
                 check(v.skills[seat] === as && v.uses[seat] === match.state.rules.uses[as as 'quayXe'], 'the disguise does not look real');
                 check(v.disguises.every((d) => d === null), 'the disguise shows');
               });

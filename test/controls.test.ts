@@ -59,6 +59,9 @@ it('in whole matches, every question has words and every choice can be made by t
           mine.press('skill');
           words(mine);
           met.add(`turn ${table.seats[ask.seat]!.skill}`);
+        } else if (ask.kind === 'draft') {
+          for (const id of [`pick-${ask.options[1]}`, 'confirm']) mine.press(id);
+          expect(mine.sent).toEqual([{ do: 'draft', skill: ask.options[1] }]);
         } else if (ask.kind !== 'look') {
           spec = ask.choices;
           met.add(ask.kind === 'pick' ? ask.step : `react ${ask.skill}`);
@@ -85,7 +88,7 @@ it('in whole matches, every question has words and every choice can be made by t
 const rest: [SkillId, SkillId, SkillId] = ['hackNao', 'traHang', 'gatGio'];
 const hands: [string, string, string, string] = ['TS 8S', '5H 6H', 'TD 4D', 'TC 9C'];
 
-describe('Đào Lửa', () => {
+describe('Lừa Đảo', () => {
   it('takes one player or more, up to the uses that are left', () => {
     const mine = at(rig({ hands, skills: ['daoLua', ...rest] }), 0);
     mine.press('skill');
@@ -121,7 +124,7 @@ describe('somebody in disguise', () => {
     expect(mine.sent).toEqual([pass]);
   });
 
-  it('as Quay Xe can press save, but the rewind next to it is dead', () => {
+  it('as Vùng Ký Ức can press save, but the rewind next to it is dead', () => {
     const m = dressed('quayXe');
     const mine = at(m, 0);
     expect(mine.panel().buttons[0]).toMatchObject({ id: 'skill', skill: 'quayXe', uses: 3 });
@@ -134,7 +137,7 @@ describe('somebody in disguise', () => {
     expect(mine.sent).toEqual([skill('snapshot')]);
   });
 
-  it('as Bẻ Lái is told that there is nothing to see', () => {
+  it('as Chí Mạng is told that there is nothing to see', () => {
     const mine = at(dressed('beLai'), 0);
     expect(mine.panel().hint).toBe(vi.disguise.look);
     expect(mine.open()).toEqual(['pass']);

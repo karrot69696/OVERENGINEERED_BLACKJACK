@@ -7,17 +7,12 @@
   src: url('../assets/fonts/LastDealPixel.woff2') format('woff2');
   font-display: block;
 }
-@font-face {
-  font-family: 'VT323';
-  src: url('../assets/fonts/VT323.woff2') format('woff2');
-  font-display: block;
-}
 
 :root {
   --ink: #1a1326;
-  --night: #241a36;
-  --plum: #3b2a55;
-  --mauve: #6b5490;
+  --night: #1a1126;
+  --plum: #2c1c3d;
+  --mauve: #64476f;
   --ash: #b5a6c9;
   --cream: #fff4d9;
   --gold: #ffc83d;
@@ -28,7 +23,7 @@
   --notch-left: env(safe-area-inset-left, 0px);
   --notch-right: env(safe-area-inset-right, 0px);
   /* One-pixel stair corners, drawn as vectors so they stay sharp at any scale. */
-  --frame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' shape-rendering='crispEdges'%3E%3Cpath fill='%23120c1c' d='M3 0h8v1h2v2h1v8h-1v2h-2v1H3v-1H1v-2H0V3h1V1h2z'/%3E%3Cpath fill='%23bfa9da' d='M3 1h8v1h1v1h1v8h-1v1h-1v1H3v-1H2v-1H1V3h1V2h1z'/%3E%3Cpath fill='%232c2042' d='M4 2h6v1h1v1h1v6h-1v1h-1v1H4v-1H3v-1H2V4h1V3h1z'/%3E%3C/svg%3E");
+  --frame: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' shape-rendering='crispEdges'%3E%3Cpath fill='%23120c1c' d='M3 0h8v1h2v2h1v8h-1v2h-2v1H3v-1H1v-2H0V3h1V1h2z'/%3E%3Cpath fill='%23b8955a' d='M3 1h8v1h1v1h1v8h-1v1h-1v1H3v-1H2v-1H1V3h1V2h1z'/%3E%3Cpath fill='%231b1128' d='M4 2h6v1h1v1h1v6h-1v1h-1v1H4v-1H3v-1H2V4h1V3h1z'/%3E%3C/svg%3E");
   --corners: polygon(0 2px, 1px 2px, 1px 1px, 2px 1px, 2px 0, calc(100% - 2px) 0, calc(100% - 2px) 1px, calc(100% - 1px) 1px, calc(100% - 1px) 2px, 100% 2px, 100% calc(100% - 2px), calc(100% - 1px) calc(100% - 2px), calc(100% - 1px) calc(100% - 1px), calc(100% - 2px) calc(100% - 1px), calc(100% - 2px) 100%, 2px 100%, 2px calc(100% - 1px), 1px calc(100% - 1px), 1px calc(100% - 2px), 0 calc(100% - 2px));
 }
 
@@ -69,7 +64,7 @@ body {
   left: 0;
   transform-origin: 0 0;
   color: var(--cream);
-  font: 16px/1 'VT323', monospace;
+  font: 16px/1 'LastDeal Pixel', monospace;
   -webkit-font-smoothing: none;
 }
 
@@ -82,6 +77,10 @@ body {
   pointer-events: auto;
 }
 
+.ui :is(button, input) {
+  font-family: inherit;
+}
+
 .pixel {
   image-rendering: pixelated;
 }
@@ -90,12 +89,7 @@ h1,
 h2,
 h3,
 b,
-strong,
-.btn,
-.toast,
-.hint,
-.bubble {
-  font-family: 'LastDeal Pixel', 'VT323', monospace;
+strong {
   font-weight: 400;
 }
 
@@ -271,7 +265,7 @@ small {
   background: var(--red);
   clip-path: var(--corners);
   color: #fff;
-  font: 16px/1 'VT323', monospace;
+  font: inherit;
   cursor: pointer;
 }
 .dialog h3 {
@@ -279,22 +273,19 @@ small {
   color: var(--gold);
   font-size: 16px;
 }
-.dialog h3 small {
-  font-family: 'VT323', monospace;
-}
 .dialog p {
-  line-height: 15px;
+  line-height: 17px;
 }
 .tabs {
   display: flex;
   gap: 5px;
 }
 .rule p {
-  padding-left: 13px;
+  padding-left: 8px;
   color: #e6dcf2;
 }
 .rule p::before {
-  margin-left: -13px;
+  margin-left: -8px;
   color: var(--mauve);
   content: '• ';
 }
@@ -304,15 +295,33 @@ small {
   padding: 6px;
   background: #0003;
 }
+.hero {
+  display: block;
+}
+.ability .hero,
+.ability .portrait {
+  flex: none;
+  align-self: start;
+  width: 72px !important;
+  height: 100px !important;
+  object-fit: cover;
+  object-position: 50% 0;
+  box-shadow: 0 0 0 1px #120c1c, 0 0 0 2px var(--tone);
+}
 .crest {
   flex: none;
   display: grid;
   place-items: center;
   width: 38px;
   height: 38px;
-  background: color-mix(in srgb, var(--tone) 42%, #120c1c);
+  background: var(--tone);
   clip-path: var(--corners);
-  box-shadow: inset 0 0 0 2px var(--tone);
+}
+.face-of {
+  flex: none;
+  display: block;
+  background: #120c1c center / cover;
+  clip-path: var(--corners);
 }
 .ability .passive {
   color: #9be8bf;
@@ -331,7 +340,7 @@ small {
   background: #120c1c;
   box-shadow: inset 0 2px 0 #0006, 0 1px 0 #ffffff22;
   color: var(--cream);
-  font: 16px/1.1 'LastDeal Pixel', 'VT323', monospace;
+  font: 16px/1.1 'LastDeal Pixel', monospace;
   user-select: text;
   -webkit-user-select: text;
 }
@@ -354,7 +363,7 @@ small {
 }
 .setting > span:first-child small {
   display: block;
-  line-height: 14px;
+  line-height: 16px;
 }
 .stepper {
   display: flex;
@@ -482,12 +491,16 @@ small {
 }
 .me > span:last-child {
   display: grid;
-  gap: 4px;
+  gap: 2px;
   white-space: nowrap;
 }
 .me b {
   max-width: 110px;
   font-size: 16px;
+}
+.me small {
+  max-width: 74px;
+  white-space: normal;
 }
 .who {
   display: grid;
@@ -504,7 +517,7 @@ small {
 }
 .faces {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(52px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(43px, 1fr));
   justify-items: center;
   gap: 4px;
   padding-top: 5px;
@@ -713,7 +726,7 @@ dd {
 .results dl {
   width: 100%;
   gap: 0 4px;
-  line-height: 15px;
+  line-height: 16px;
   white-space: nowrap;
 }
 
@@ -742,7 +755,7 @@ dd {
 .ticker {
   display: grid;
   margin-top: 3px;
-  line-height: 14px;
+  line-height: 16px;
 }
 .ticker li {
   animation: slide 0.2s;
@@ -832,7 +845,7 @@ dd {
   gap: 4px;
   max-width: 108px;
   color: var(--ash);
-  line-height: 13px;
+  line-height: 15px;
   text-shadow: 0 1px 0 #000;
   cursor: pointer;
 }
@@ -883,6 +896,101 @@ dd {
 .total.bust {
   background: var(--red);
   color: #fff;
+}
+
+/* ------------------------------------------------------ picking a skill */
+
+.draft {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding-block: 7px 6px;
+  background: #0b0712cc;
+  animation: appear 0.3s;
+}
+.draft h2 {
+  color: var(--gold);
+  font-size: 32px;
+  line-height: 0.9;
+}
+.draft .cards {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 0;
+}
+.skill-card {
+  flex: 1;
+  display: flex;
+  max-width: 400px;
+  min-width: 0;
+  padding: 2px;
+  border: 0;
+  background: color-mix(in srgb, var(--tone) 60%, #120c1c);
+  clip-path: var(--corners);
+  color: var(--cream);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.18s cubic-bezier(0.3, 2, 0.5, 1), filter 0.18s;
+}
+.skill-card .hero {
+  flex: 0 1 auto;
+  min-width: 32%;
+  max-width: 50%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 0;
+}
+.skill-card .words {
+  flex: 1 0 176px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: 4px 2px 1px 7px;
+  overflow-y: auto;
+  background: #150d20;
+  line-height: 15px;
+}
+.skill-card b {
+  color: color-mix(in srgb, var(--tone) 80%, #fff);
+  font-size: 32px;
+  line-height: 0.8;
+}
+.skill-card em {
+  color: #9be8bf;
+  font-style: normal;
+}
+.skill-card em::before {
+  content: '★ ';
+}
+.draft .cards:has([aria-pressed='true']) .skill-card[aria-pressed='false'] {
+  filter: brightness(0.5) saturate(0.6);
+}
+.skill-card[aria-pressed='true'] {
+  background: var(--gold);
+  transform: translateY(-2px);
+}
+.draft footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: min(100%, 460px);
+}
+.draft footer .fuse {
+  flex: 1;
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
 }
 
 .my-skill {
@@ -955,7 +1063,7 @@ dd {
   animation: drop 0.35s cubic-bezier(0.3, 1.7, 0.5, 1);
 }
 .coach p {
-  line-height: 16px;
+  line-height: 17px;
 }
 .coach b,
 .last-round + p b {

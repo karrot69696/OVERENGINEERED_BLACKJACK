@@ -5,7 +5,7 @@
  * before anything reads them. Server messages are only typed.
  */
 import * as v from 'valibot';
-import { MINIGAME_IDS, type Ask, type Seat, type SkillId, type Table, type TableEvent, type Tally } from '../engine/index.ts';
+import { MINIGAME_IDS, SKILL_IDS, type Ask, type Seat, type SkillId, type Table, type TableEvent, type Tally } from '../engine/index.ts';
 import { DIRS, type Turn } from '../engine/minigames/grid.ts';
 import type { Runner } from '../engine/minigames/runner.ts';
 
@@ -35,6 +35,7 @@ const Choice = v.variant('kind', [
 ]);
 
 const Answer = v.variant('do', [
+  v.strictObject({ do: v.literal('draft'), skill: v.picklist(SKILL_IDS) }),
   v.strictObject({ do: v.literal('hit') }),
   v.strictObject({ do: v.literal('stand') }),
   v.strictObject({ do: v.literal('battle'), seat }),

@@ -1,12 +1,12 @@
 /**
- * A player at the table, laid out like a Sanguosha hero card: skill crest top
+ * A player at the table, laid out like a Sanguosha hero card: uses left top
  * left, points as beads down the left edge and on a chip, name below, and under
  * it the time they have left. The host sits in a carved gold frame.
  * The card itself is one picture on a Slab, so it can tilt, flash and shake.
  */
 import { CanvasSource, Container, Sprite, Texture } from 'pixi.js';
 import type { SeatStatus, SkillId } from '../../engine/index.ts';
-import { icon, SKILL_COLOUR, SKILL_TILE } from './art/icons.ts';
+import { SKILL_COLOUR } from './art/icons.ts';
 import { pixels } from './art/light.ts';
 import { C, hex } from './art/palette.ts';
 import { Pix, textWidth } from './art/pix.ts';
@@ -150,12 +150,12 @@ export class SeatView {
     this.#stamp(p, px, py, look);
 
     if (look.skill) {
-      p.panel(fx - 5, fy - 5, 24, 24, C.ink, [2, 1]).panel(fx - 4, fy - 4, 22, 22, accent, [1]).panel(fx - 2, fy - 2, 18, 18, SKILL_TILE[look.skill]);
-      p.draw(icon(look.skill), fx - 1, fy - 1);
-      // Uses left, tucked under the crest.
-      const w = String(look.uses).length * 4 + 5;
-      p.panel(fx + 19 - w, fy + 12, w, 9, C.ink, [1]);
-      digits(p, fx + 22 - w, fy + 14, look.uses, look.uses > 0 ? C.cream : C.red);
+      // Uses left, on a diamond in the colour of the skill. They can go above nine.
+      const gem = (r: number, colour: string): Pix => p.shape(fx + 4 - r, fy + 5 - r, r * 2, r * 2, colour, (x, y) => Math.abs(x - r) + Math.abs(y - r) <= r);
+      gem(13, C.ink);
+      gem(11, look.uses > 0 ? accent : C.mauve);
+      gem(8, C.ink);
+      digits(p, fx + 5 - String(look.uses).length * 2, fy + 3, look.uses, look.uses > 0 ? C.cream : C.red);
       if (look.snapshot) p.panel(fx - 5, fy + 20, 13, 11, C.ink, [1]).rect(fx - 3, fy + 22, 9, 7, C.cream).rect(fx - 2, fy + 23, 7, 4, C.violet);
     }
     if (look.host) {
@@ -207,10 +207,12 @@ export class SeatView {
               : null;
     if (!stamp) return;
     const [text, back, front] = stamp;
-    const top = y + 28;
+    const low = look.online; // below her face, where the points cover its end. RỚT MẠNG is too long for that
+    const top = y + (low ? 55 : 28);
+    const room = low && look.goal > 0 ? PORTRAIT.w - 14 : PORTRAIT.w;
     p.rect(x, top, PORTRAIT.w, 19, C.ink).rect(x, top + 1, PORTRAIT.w, 17, back);
     p.rect(x, top + 1, PORTRAIT.w, 1, '#ffffff66').rect(x, top + 16, PORTRAIT.w, 2, '#00000033');
-    p.text(Math.round(x + (PORTRAIT.w - textWidth(p.ctx, text, FONT)) / 2), top + 15, text, front);
+    p.text(Math.round(x + (room - textWidth(p.ctx, text, FONT)) / 2), top + 15, text, front);
   }
 
   #ribbon(p: Pix, x: number, y: number, { name, side, acting, host }: SeatLook): void {

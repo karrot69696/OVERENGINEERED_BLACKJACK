@@ -2,7 +2,9 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { sfx } from '../audio/sfx.ts';
 import { iconUrl, type IconId } from '../game/art/icons.ts';
+import { faceUrl, heroUrl } from '../game/art/heroes.ts';
 import { portrait } from '../game/art/portraits.ts';
+import type { SkillId } from '../../engine/index.ts';
 import { vi } from '../i18n/vi.ts';
 
 type Tone = 'skill' | 'hit' | 'stand' | 'battle' | 'go' | 'quiet' | 'blue' | 'gold' | 'red';
@@ -45,6 +47,24 @@ export function Btn(props: {
 export const Icon = ({ id, size = 16 }: { id: IconId; size?: number }) => (
   <img className="pixel" src={iconUrl(id)} width={size} height={size} alt="" draggable={false} />
 );
+
+/** The face that goes with a skill, wherever there used to be an icon. */
+export function Face({ id, size = 18 }: { id: SkillId; size?: number }) {
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    let live = true;
+    setUrl(''); // rather nobody than somebody else
+    void faceUrl(id).then((ready) => live && setUrl(ready));
+    return () => void (live = false);
+  }, [id]);
+  return <span className="face-of" style={{ width: size, height: size, ...(url && { backgroundImage: `url(${url})` }) }} />;
+}
+
+/** The whole picture. */
+export const Hero = ({ id }: { id: SkillId }) => {
+  const url = heroUrl(id);
+  return url ? <img className="hero" src={url} alt="" draggable={false} /> : <Portrait id={id} width={96} />;
+};
 
 export function Portrait({ id, width = 64 }: { id: string; width?: number }) {
   const ref = useRef<HTMLCanvasElement>(null);

@@ -2,7 +2,7 @@
 
 ## Done
 
-The whole game: rooms by link, four players or bots, every skill of the original and six more, four
+The whole game: rooms by link, four players or bots, every skill of the original and six more, picked before each round, four
 [minigames](../game/minigames.md), a tutorial, sound, statistics, and a phone layout.
 
 ## Never tried for real
@@ -19,7 +19,6 @@ The whole game: rooms by link, four players or bots, every skill of the original
 |---|---|
 | A Cloudflare account and a yes to publishing | The game runs on one computer and its wifi |
 | A Google key | Everyone is a guest, without statistics |
-| Portraits | Drawn stand-ins |
 | Music | Silence between the effects |
 
 ## Not built

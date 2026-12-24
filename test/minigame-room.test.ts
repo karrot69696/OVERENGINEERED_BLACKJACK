@@ -16,7 +16,7 @@ let binh: Client;
 
 /** An and Bình play two bots, and An has just talked everyone into a minigame. */
 function begin(deal: MinigameId): void {
-  w = new World(7);
+  w = new World(8);
   an = w.join('an');
   binh = w.join('binh');
   w.tell('an', { t: 'rig', rig: { deal } });

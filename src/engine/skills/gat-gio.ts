@@ -1,6 +1,6 @@
 import { cardIds, cardIn, type Skill } from '../skill.ts';
 
-/** Gạt Giò (Trip Up): leave one of your cards on top of the deck for whoever draws next. */
+/** Giấu Bài: leave one of your cards on top of the deck for whoever draws next. */
 export const gatGio: Skill = {
   id: 'gatGio',
   // Passive: your own hits come from the bottom, so you never slip on your own card.

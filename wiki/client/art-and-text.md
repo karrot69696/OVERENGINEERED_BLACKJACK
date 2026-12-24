@@ -2,15 +2,25 @@
 
 ## Pictures
 
-- **Portraits:** files dropped in [portraits](../../src/client/assets/portraits/README.md) replace the drawn stand-ins.
-  Files named `bot-1` to `bot-6` belong to the bots.
-- **Cards, icons and stand-ins** are drawn in code, in [art/](../../src/client/game/art/). An icon is a small grid of
+- **Portraits:** 19 girls to choose from, the 11 of the skills and 8 [more](../../src/client/assets/portraits/README.md). When a
+  match starts, every bot gets one by chance that nobody else at the table has.
+- **The girls:** every skill has a picture in [skills](../../src/client/assets/skills/README.md), and there is more
+  [below](#the-girls).
+- **Cards and icons** are drawn in code, in [art/](../../src/client/game/art/). An icon is a small grid of
   letters, one per colour.
 - **Colours** all come from one list, [C](../../src/client/game/art/palette.ts). Every skill has its own colour, used on
-  its icon, stripe, button and beam.
-- **Fonts:** *LastDeal Pixel* for the table and headings, *VT323* for longer text. LastDeal Pixel is Jersey 10 with the
-  Vietnamese letters added by [build-font.py](../../tools/build-font.py). It has letters, digits, punctuation and
+  its name, stripe, button and beam. It is taken from the picture of its girl.
+- **Font:** *LastDeal Pixel*, bold, for everything. It is Jersey 10 with the Vietnamese letters added by [build-font.py](../../tools/build-font.py). It has letters, digits, punctuation and
   ♠ ♥ ♦ ♣ ★ → ← only. An emoji or any other symbol shows up in an ordinary, smooth font.
+
+## The girls
+
+- During a match everyone wears the girl of their skill instead of the portrait they chose, on the cubes of a minigame too. Your
+  own portrait is back while you [pick a skill](../game/rules.md#picking-a-skill), and in the menu, the lobby and the results.
+- While you pick, and wherever a skill is explained, you see her picture as it is. At the table she is a small pixelated portrait,
+  and on buttons only her face. [FACES](../../src/client/game/art/heroes.ts) says where in the picture that is.
+- Somebody [in disguise](../game/skills.md#the-disguise) wears the girl of the false skill for everyone else, and turns into the
+  real one when they are found out.
 
 ## Words
 
@@ -24,6 +34,10 @@
 
 ## Decisions
 
-- **Owner:** the owner supplies the portraits.
+- **Owner:** the owner supplies the portraits, and supplied the girls. They are in the public repository as they are.
+- **Owner:** one font, the bold one. No slim font for longer text.
+- **Owner:** players and bots pick from the same pictures. Nobody has a drawn face any more.
+- **Owner:** the girls replace the drawn icons of the skills, and the look is dark and gothic. There is no switch back to the old
+  one.
 - **Owner:** the title is LastDeal, with a Vietnamese line below it.
 - Drawing in code keeps everything the same size of pixel and free of copyright questions.

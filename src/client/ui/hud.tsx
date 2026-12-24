@@ -11,7 +11,8 @@ import { vi } from '../i18n/vi.ts';
 import { useStore, type Store } from '../store.ts';
 import { viewport } from '../viewport.ts';
 import { RulesDialog, SettingsDialog, SkillInfo } from './dialogs.tsx';
-import { Btn, Dialog, Icon } from './parts.tsx';
+import { Draft } from './draft.tsx';
+import { Btn, Dialog, Face, Icon } from './parts.tsx';
 
 export function Hud({ game, view, room, inspected, onLeave }: {
   game: Game;
@@ -47,7 +48,7 @@ export function Hud({ game, view, room, inspected, onLeave }: {
         <Btn id="menu" title={vi.misc.menu} onClick={() => toggle('menu')}><Icon id="menu" /></Btn>
       </div>
 
-      <Console game={game} view={view} />
+      {view.panel?.draft ? <Draft game={game} view={view} panel={view.panel} /> : <Console game={game} view={view} />}
       <Skills game={game} view={view} inspected={inspected} />
 
       <Emotes game={game} room={room} />
@@ -108,7 +109,7 @@ export function Console({ game, view, coach }: { game: Game; view: Snapshot; coa
               onClick={b.press}
               {...(b.skill && { style: { '--tone': SKILL_COLOUR[b.skill] } as React.CSSProperties })}
             >
-              {b.skill && <Icon id={b.skill} />}{b.label}{b.uses !== undefined && <sub>{b.uses}</sub>}
+              {b.skill && <Face id={b.skill} />}{b.label}{b.uses !== undefined && <sub>{b.uses}</sub>}
             </Btn>
           ))}
           {panel.canMute && (
@@ -135,16 +136,16 @@ export function Skills({ game, view, inspected }: { game: Game; view: Snapshot; 
   const bounds = useStore(viewport);
   const inspect = useStore(inspected);
   useEffect(() => () => inspected.set(null), [inspected]);
-  const { seats, round } = view.table!;
+  const { seats, round, phase } = view.table!;
   const you = view.room!.you;
-  if (view.plain || round === 0) return null;
+  if (view.plain || round === 0 || phase === 'draft') return null;
   const mine = you === null ? null : seats[you]!;
   const read = inspect === null ? null : seats[inspect];
   return (
     <>
       {mine && !onStage(view) && (
         <button type="button" className="my-skill panel" style={{ right: bounds.right + 90, '--tone': SKILL_COLOUR[mine.skill] } as React.CSSProperties} onClick={() => inspected.set(you)}>
-          <span className="crest"><Icon id={mine.skill} size={32} /></span>
+          <span className="crest"><Face id={mine.skill} size={34} /></span>
           <b>{vi.skills[mine.skill].name}</b>
           <small>{mine.disguise ? vi.disguise.as(vi.skills[mine.disguise.skill].name) : vi.rules.usesLeft(mine.uses)}</small>
         </button>
@@ -175,7 +176,7 @@ function Total({ text, bust, landed }: { text: string; bust: boolean; landed: ()
 }
 
 /** Your time, burning down. The last five seconds tick, unless there never were any more. */
-function Fuse({ clock }: { clock: Clock | null }) {
+export function Fuse({ clock }: { clock: Clock | null }) {
   useEffect(() => {
     if (!clock || clock.ms <= 5000) return;
     const timers = [5, 4, 3, 2, 1].map((s) => {

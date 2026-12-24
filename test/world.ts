@@ -74,7 +74,7 @@ export class World {
     const client = this.clients.get(id) ?? new Client();
     client.closed = null;
     this.clients.set(id, client);
-    this.core.join({ id, name: id, portrait: 'hero-1', guest }, this.now);
+    this.core.join({ id, name: id, portrait: 'dark-blue', guest }, this.now);
     this.#after();
     return client;
   }

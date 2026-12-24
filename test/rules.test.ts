@@ -180,7 +180,7 @@ describe('bonus hands', () => {
     say(m, 1, pickCard(cardId(m, 1, '5S'))); // two out of three: made by a skill
     expect(points(m)[1]).toBe(3);
     say(m, 0, skill(cardId(m, 0, '6S')));
-    say(m, 1, pickCard(cardId(m, 1, 'AS'))); // the price of Bắt Bài
+    say(m, 1, pickCard(cardId(m, 1, 'AS'))); // the price of Tố Giác
     say(m, 0, stand);
     expect(hand(m, 1)).toBe('JS');
     say(m, 1, hit);

@@ -5,7 +5,7 @@ import { cardIds, cardIn, seatsIn, type Ctx, type KnownCard, type Skill } from '
 const lendable = (g: Ctx): KnownCard[] => g.hand().filter((c) => cardValue(c, 1) - g.rules.loan >= 1);
 
 /**
- * Cho Vay Nặng Lãi (Loan Shark): you and somebody else each show a card, and
+ * Nợ Máu: you and somebody else each show a card, and
  * points move from yours to theirs. Never to the same player twice in a row.
  */
 export const choVay: Skill = {

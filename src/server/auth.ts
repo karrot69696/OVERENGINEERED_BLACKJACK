@@ -1,6 +1,7 @@
 /** Who is playing: a guest with a nickname, or a Google account. */
 import * as v from 'valibot';
 import { NAME_MAX } from '../protocol/messages.ts';
+import { PORTRAIT_IDS } from '../protocol/portraits.ts';
 import type { Env } from './env.ts';
 import type { Person } from './room-core.ts';
 import { cookie, fromBase64Url, readCookie, seal, toBase64Url, unseal } from './session.ts';
@@ -17,7 +18,7 @@ const cleanName = v.pipe(
   v.regex(/^[\p{L}\p{M}\p{N} ._\-!?]+$/u),
   v.check((s) => [...s].length >= 1 && [...s].length <= NAME_MAX),
 );
-const Profile = v.object({ name: cleanName, portrait: v.pipe(v.string(), v.regex(/^[a-z0-9-]{1,40}$/)) });
+const Profile = v.object({ name: cleanName, portrait: v.pipe(v.string(), v.regex(/^[A-Za-z0-9-]{1,40}$/)) });
 
 export async function whoIs(request: Request, env: Env): Promise<Person | null> {
   return unseal<Person>(env.SESSION_SECRET, SESSION, readCookie(request, SESSION));
@@ -125,7 +126,7 @@ export async function googleCallback(request: Request, env: Env): Promise<Respon
      ON CONFLICT (google_sub) DO UPDATE SET last_seen_at = ?5
      RETURNING id, name, portrait`,
   )
-    .bind(`u_${crypto.randomUUID()}`, google.sub, guest?.name ?? firstName(google.name), guest?.portrait ?? 'hero-1', now)
+    .bind(`u_${crypto.randomUUID()}`, google.sub, guest?.name ?? firstName(google.name), guest?.portrait ?? PORTRAIT_IDS[Math.floor(Math.random() * PORTRAIT_IDS.length)]!, now)
     .first<{ id: string; name: string; portrait: string }>();
   return signIn(request, env, { ...user!, guest: false }, go(trip.back));
 }

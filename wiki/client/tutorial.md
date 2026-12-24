@@ -6,7 +6,7 @@ coach above the buttons says what happens and which one to press.
 | | What the player does | What they learn |
 |---|---|---|
 | **Round 1**, the bot is host | 9, hit 15, hit 21, stand. The host hits, goes over 21 and battles them | Hand value, hit, stand, quắc, the host, battles, +2 |
-| **Round 2**, the player is host | Bẻ Lái sends them a 9 and they are over 21. Trả Hàng gives it back. They hit and go over again, give back both small cards, and draw an ace next to their king | Skills, going over 21 is not the end, Xì dách, +3 |
+| **Round 2**, the player is host | Chí Mạng sends them a 9 and they are over 21. Giả Kim Thuật gives it back. They hit and go over again, give back both small cards, and draw an ace next to their king | Skills, going over 21 is not the end, Xì dách, +3 |
 | **Last panel** | | At 15 points it is the last round, and the highest score wins |
 
 ## How it works
@@ -25,5 +25,5 @@ A change to the rules can break the story, and then that test fails too.
 ## Decisions
 
 - **Owner:** two players, these two rounds in this order, and one last panel about how to win.
-- Trả Hàng is used three times and not two, because a Xì dách has exactly two cards.
+- Giả Kim Thuật is used three times and not two, because a Xì dách has exactly two cards.
 - The second round stops at the Xì dách, before the host's battle. Battles were taught in the first.

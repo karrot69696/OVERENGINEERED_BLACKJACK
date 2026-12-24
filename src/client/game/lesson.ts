@@ -82,6 +82,7 @@ const faces = (cards: readonly Card[]): Face[] => cards.map(([rank, suit]) => ({
 function deal(scene: Scene, round: number): Match {
   const state = newMatchState({ seats: 2, key: [1, 2, 3, 4, 5, 6, 7, 8] });
   const { table } = state;
+  state.offers = null; // the lesson says who has what
   Object.assign(table, { round, host: scene.host });
   table.seats.forEach((seat, i) => Object.assign(seat, { skill: scene.skills[i], uses: DEFAULT_RULES.uses[scene.skills[i]!], disguise: null }));
   table.seats[YOU]!.points = scene.points;
@@ -130,7 +131,7 @@ export class Lesson {
       t: 'room',
       room: {
         code: '', playing: true, you: YOU, leader: null, watching: 0, shuffleSkills: false, askTime: 1, results: null, ranked: false, rig: null,
-        seats: [chair('human', this.#player.name, this.#player.portrait), chair('bot', LESSON.rival, 'bot-3')],
+        seats: [chair('human', this.#player.name, this.#player.portrait), chair('bot', LESSON.rival, 'orange')],
       },
     });
     this.#screen.receive({ t: 'sync', table: emptyTable(2), waiting: { asks: [], clocks: [], autoPass: false } });

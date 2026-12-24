@@ -1,5 +1,5 @@
 /**
- * The games that Mãi Là Anh Em can start, and who gets what for them.
+ * The games that Vũ Hội can start, and who gets what for them.
  *
  * Everyone plays at the same moment, and the round waits in one single question to all of them. How a game is played is
  * up to its own files. This one only knows names and results.

@@ -1,6 +1,6 @@
 # Minigames
 
-[Mãi Là Anh Em](skills.md#mãi-là-anh-em) stops the round, and all four play one of these at the same moment. Chance decides
+[Vũ Hội](skills.md#vũ-hội) stops the round, and all four play one of these at the same moment. Chance decides
 which one. Then the round goes on where it stopped: same turn, same cards.
 
 | Game | How it goes | The best one |
@@ -112,7 +112,7 @@ the cube is.
 ## Trying them out
 
 With `npm run dev`, the room leader has one more switch in the lobby, *Thử trò chơi*. It deals them the skill in every round,
-for a game at random or always the same one. They have the first turn of the match, and nobody gets Bắt Bài, which could cancel
+for a game at random or always the same one. They have the first turn of the match, and nobody gets Tố Giác, which could cancel
 it. The published game has no such switch, and its server ignores the message.
 
 ## Adding a game

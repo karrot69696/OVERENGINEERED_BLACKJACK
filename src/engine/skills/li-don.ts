@@ -1,7 +1,7 @@
 import { onEvent, type Skill } from '../skill.ts';
 
 /**
- * Vua Lì Đòn (King of the Beaten): lose to the host, and you are back with a new
+ * Quyết Đấu: lose to the host, and you are back with a new
  * hand, a new turn and one more battle, in which only half of your hand counts.
  */
 export const liDon: Skill = {

@@ -36,13 +36,13 @@ So a card that is drawn, swapped and deflected in one go is **one** change to ea
 
 | A skill can listen for | Meaning | Example |
 |---|---|---|
-| [onEvent](../../src/engine/skill.ts) | Something happened | Lật Kèo: someone hit |
-| [onChange](../../src/engine/skill.ts) | Something is different now, whatever caused it | Quay Xe: my total changed |
+| [onEvent](../../src/engine/skill.ts) | Something happened | Đoạt Mệnh: someone hit |
+| [onChange](../../src/engine/skill.ts) | Something is different now, whatever caused it | Vùng Ký Ức: my total changed |
 
 - The condition is checked before the question **and** again before the effect. If something else changed it in between,
   the reaction is dropped and costs nothing.
 - Paying for a skill and its effect are two steps, wherever it is used. In between, a skill with a
-  [counter](../../src/engine/skill.ts) may cancel it: Bắt Bài.
+  [counter](../../src/engine/skill.ts) may cancel it: Tố Giác.
 - Somebody in disguise listens twice, for the real skill and for the false one, whose code runs without telling them
   anything. See [a hidden skill](hidden-cards.md#a-hidden-skill).
 - Two skills that keep setting each other off stop the match with an error after 500 steps, instead of hanging it.

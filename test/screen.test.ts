@@ -102,7 +102,7 @@ function skilled(contest: Race | Scramble): () => void {
 }
 
 it.each(MINIGAME_IDS)('plays %s against the room, and both count the same', async (deal) => {
-  const { game, room, shown, act } = seatedAt(5);
+  const { game, room, shown, act } = seatedAt(deal === 'cuopNgoi' ? 9 : 5); // with 9, An gets hold of the crown within six seconds
   game.send({ t: 'rig', rig: { deal, playMs: 6000 } });
   game.send({ t: 'start' });
   const skill = () => game.view.value.panel?.buttons.find((b) => b.id === 'skill' && b.blocked === undefined);
@@ -188,7 +188,7 @@ describe('what the page remembers for you', () => {
     await play(0, skill(cardId(m, 0, 'TS')));
     await play(1, pass);
     await play(0, hit);
-    expect(log()).toEqual(['Bình trả 1 lá về đáy', 'An dùng Gạt Giò', 'An úp 1 lá lên đầu bộ bài', 'An rút 1 lá từ đáy']);
+    expect(log()).toEqual(['Bình trả 1 lá về đáy', 'An dùng Giấu Bài', 'An úp 1 lá lên đầu bộ bài', 'An rút 1 lá từ đáy']);
   });
 });
 
@@ -218,7 +218,7 @@ describe('the tutorial', () => {
       } else {
         await press(open()[0]!);
         if (game.view.value.panel) {
-          // Trả Hàng: choose the card, unless there is only one to choose, and confirm.
+          // Giả Kim Thuật: choose the card, unless there is only one to choose, and confirm.
           const { cards, chosenCards } = shown.at(-1)!.view;
           if (chosenCards.length === 0) game.tapCard([...cards].find((id) => me().hand.find((c) => c.id === id)!.face!.rank === returnFirst)!);
           expect(open()).toEqual(['confirm', 'cancel']);

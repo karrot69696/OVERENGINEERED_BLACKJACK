@@ -49,7 +49,7 @@ export interface TableSeat {
   points: number;
   status: SeatStatus;
   battled: boolean;
-  /** Only half of this hand counts in battle: Vua Lì Đòn is back for another try. */
+  /** Only half of this hand counts in battle: Quyết Đấu is back for another try. */
   halved: boolean;
   /** Everyone can see that a snapshot exists. Only its owner gets the ranks. */
   snapshot: { ranks: Rank[] | null } | null;
@@ -57,7 +57,8 @@ export interface TableSeat {
   lentTo: Seat | null;
 }
 
-export type Phase = 'deal' | 'players' | 'host' | 'ended';
+/** 'draft' is while everyone picks a skill. Until that is over, the skills on the table are those of the last round. */
+export type Phase = 'draft' | 'deal' | 'players' | 'host' | 'ended';
 
 export interface Table {
   round: number;
@@ -66,9 +67,9 @@ export interface Table {
   turn: Seat | null;
   deckCount: number;
   seats: TableSeat[];
-  /** Đào Lửa's cards in the middle of the table, and who gets to pick one. */
+  /** Lừa Đảo's cards in the middle of the table, and who gets to pick one. */
   pool: { by: Seat; cards: TableCard[] } | null;
-  /** Mãi Là Anh Em: what everybody is playing instead of cards right now. */
+  /** Vũ Hội: what everybody is playing instead of cards right now. */
   minigame: Minigame | null;
   winner: Seat | null;
 }
@@ -96,7 +97,10 @@ interface Changed {
 
 export type TableEvent =
   // Round flow
-  | { t: 'roundStarted'; round: number; host: Seat; skills: SkillId[]; uses: number[]; disguises: (Disguise | null)[] }
+  /** `draft` says whether everyone picks a skill now. Otherwise they keep the one they have. */
+  | { t: 'roundStarted'; round: number; host: Seat; draft: boolean }
+  /** What everyone has for this round, all at once. */
+  | { t: 'skillsDealt'; skills: SkillId[]; uses: number[]; disguises: (Disguise | null)[] }
   | { t: 'dealtBlackjack'; seat: Seat }
   /** Everyone has two cards, and a blackjack among them has been paid. */
   | { t: 'handsDealt' }
@@ -138,7 +142,7 @@ export type TableEvent =
   | { t: 'poolDealt'; cards: (CardRef & { bonus: number })[] }
   // Skills
   | { t: 'skillUsed'; seat: Seat; skill: SkillId; uses: number; seats: Seat[]; mode: Mode | null }
-  /** Bắt Bài: the skill just paid for does nothing. */
+  /** Tố Giác: the skill just paid for does nothing. */
   | { t: 'skillCancelled'; seat: Seat; skill: SkillId; by: Seat }
   /** A disguise is over. `was` is what everyone else had believed. */
   | { t: 'unmasked'; seat: Seat; skill: SkillId; uses: number; was: SkillId }
@@ -215,22 +219,25 @@ export function applyEvent(table: Table, e: TableEvent): void {
     case 'roundStarted':
       table.round = e.round;
       table.host = e.host;
-      table.phase = 'deal';
+      table.phase = e.draft ? 'draft' : 'deal';
       table.turn = null;
       table.deckCount = 52;
       table.pool = null;
       table.minigame = null;
-      table.seats.forEach((s, i) => {
-        s.skill = e.skills[i]!;
-        s.uses = e.uses[i]!;
-        s.disguise = e.disguises[i]!;
+      for (const s of table.seats) {
+        s.uses = 0;
+        s.disguise = null;
         s.hand = [];
         s.status = 'waiting';
         s.battled = false;
         s.halved = false;
         s.snapshot = null;
         s.lentTo = null;
-      });
+      }
+      break;
+    case 'skillsDealt':
+      table.phase = 'deal';
+      table.seats.forEach((s, i) => Object.assign(s, { skill: e.skills[i]!, uses: e.uses[i]!, disguise: e.disguises[i]! }));
       break;
     case 'dealtBlackjack':
       table.seats[e.seat]!.status = 'out';

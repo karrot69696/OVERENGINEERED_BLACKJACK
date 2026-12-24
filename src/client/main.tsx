@@ -15,7 +15,7 @@ import { viewport } from './viewport.ts';
 const inspected = new Store<Seat | null>(null);
 
 // Card art is drawn with the pixel font, so it has to be there first.
-await Promise.all(['16px "LastDeal Pixel"', '16px VT323'].map((font) => document.fonts.load(font, 'Ắ')));
+await document.fonts.load('16px "LastDeal Pixel"', 'Ắ');
 
 let game!: Game;
 const stage = await Stage.create(document.getElementById('table')!, {

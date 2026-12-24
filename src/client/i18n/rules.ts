@@ -1,7 +1,7 @@
 /** The rules screen. Kept apart from the rest because it is long. */
 import { BUST_OVER, DEFAULT_RULES } from '../../engine/index.ts';
 
-const { winPoints, battle, tie, blackjack, hostBlackjack, fiveCards, helpedBonuses, minigamePoints } = DEFAULT_RULES;
+const { winPoints, battle, tie, blackjack, hostBlackjack, fiveCards, helpedBonuses, minigamePoints, draftMs, skillChoices } = DEFAULT_RULES;
 
 export const RULES: { title: string; lines: string[] }[] = [
   {
@@ -16,7 +16,7 @@ export const RULES: { title: string; lines: string[] }[] = [
     title: 'Lượt chơi',
     lines: [
       'Tới lượt: dùng kỹ năng, Rút thêm hoặc Dằn. Làm bao nhiêu lần cũng được tới khi dằn.',
-      'Nhà cái không dằn. Nhà cái xét bài từng người, mỗi người một lần, giữa chừng vẫn được rút thêm. Chỉ có Vua Lì Đòn mới bắt nhà cái xét lại lần hai.',
+      'Nhà cái không dằn. Nhà cái xét bài từng người, mỗi người một lần, giữa chừng vẫn được rút thêm. Chỉ có Quyết Đấu mới bắt nhà cái xét lại lần hai.',
     ],
   },
   {
@@ -26,15 +26,15 @@ export const RULES: { title: string; lines: string[] }[] = [
       `Xì dách (2 lá ${BUST_OVER} nút): +${blackjack}. Ngũ linh (5 lá không quắc): +${fiveCards}. Được chia hay tự rút ra thì tay bài mới nào cũng được thưởng. Vẫn mấy lá đó mà đổi số nút thì không được thưởng lại.`,
       `Có kỹ năng nhúng tay vào thì mỗi ván chỉ được thưởng ${helpedBonuses} lần xì dách và ${helpedBonuses} lần ngũ linh. Kỹ năng vừa đổi bài của bạn mà bạn rút tiếp trong lượt đó thì vẫn tính là nhờ kỹ năng.`,
       `Được chia xì dách ngay đầu ván: lật bài ăn điểm, khỏi xét. Nhà cái được chia xì dách: +${hostBlackjack} và hết ván luôn.`,
-      `Trò chơi của Mãi Là Anh Em: nhất +${minigamePoints[0]}, nhì +${minigamePoints[1]}, ba +${minigamePoints[2]}, bằng nhau thì ăn như nhau. Rớt mạng mà không kịp vô lại thì trắng tay.`,
+      `Trò chơi của Vũ Hội: nhất +${minigamePoints[0]}, nhì +${minigamePoints[1]}, ba +${minigamePoints[2]}, bằng nhau thì ăn như nhau. Rớt mạng mà không kịp vô lại thì trắng tay.`,
     ],
   },
   {
     title: 'Kỹ năng',
     lines: [
-      'Mỗi ván mỗi người một kỹ năng khác nhau, ai có gì cả bàn đều thấy. Số lần dùng chỉ tính trong ván đó.',
+      `Trước khi chia bài, mỗi người có ${draftMs / 1000} giây để chọn 1 trong ${skillChoices} kỹ năng, hết giờ thì chọn đại. Không ai trùng ai, và chọn xong hết thì cả bàn mới thấy. Số lần dùng chỉ tính trong ván đó.`,
       'Lá bị cộng hay trừ nút luôn đeo số đó, úp xuống hay đổi chủ cũng còn. Về lại bộ bài thì hết.',
-      'Mà coi chừng: kỹ năng bạn thấy có khi là đồ giả, vì Vua Lì Đòn chuyên giả dạng người khác. Phòng tắt đổi kỹ năng mỗi ván thì không có Vua Lì Đòn.',
+      'Mà coi chừng: kỹ năng bạn thấy có khi là đồ giả, vì Quyết Đấu chuyên giả dạng người khác. Phòng tắt đổi kỹ năng mỗi ván thì chỉ chọn 1 lần, và không có Quyết Đấu.',
     ],
   },
 ];

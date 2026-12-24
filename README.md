@@ -1,6 +1,6 @@
 # LastDeal
 
-**Xì Dách Dị Năng.** Four-player blackjack where everyone has a superpower and the dealer rotates. Runs in the browser,
+**Xì Dách Dị Năng.** Four-player blackjack where everyone picks a superpower and the dealer rotates. Runs in the browser,
 in Vietnamese, on computers and phones held sideways.
 
 It is a TypeScript rebuild of the C++ game that used to live here, which is still in the history as
@@ -33,7 +33,7 @@ If every page stays empty after `vite.config.ts` changed, for instance after a `
 
 Drop files into these folders. Nothing else to change.
 
-- `src/client/assets/portraits/` for player and bot portraits ([details](src/client/assets/portraits/README.md))
+- `src/client/assets/portraits/` for the portraits players and bots pick from ([details](src/client/assets/portraits/README.md))
 - `src/client/assets/music/` for background music ([details](src/client/assets/music/README.md))
 
 ## Put it online for free
@@ -101,8 +101,8 @@ with a new format, and `npx cf migrate` converts it when you want to move.
 
 - Game design, rules, skills and the spirit of the announcer's lines come from
   [the C++ game](https://github.com/karrot69696/OVERENGINEERED_BLACKJACK/tree/v1.0.0). The code and art are new. All of
-  it is under the [MIT licence](LICENSE), Copyright (c) 2026 karrot, except the fonts:
-- Fonts: *LastDeal Pixel*, made for this game from [Jersey 10](https://fonts.google.com/specimen/Jersey+10) with the
-  Vietnamese letters added, and [VT323](https://fonts.google.com/specimen/VT323). Both use the SIL Open Font License.
+  it is under the [MIT licence](LICENSE), Copyright (c) 2026 karrot, except the font:
+- Font: *LastDeal Pixel*, made for this game from [Jersey 10](https://fonts.google.com/specimen/Jersey+10) with the
+  Vietnamese letters added. It uses the SIL Open Font License.
 
 All licence texts are in `public/licenses/`.

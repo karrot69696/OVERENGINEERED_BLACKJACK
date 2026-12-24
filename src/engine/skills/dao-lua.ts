@@ -6,7 +6,7 @@ const best = (cards: readonly KnownCard[], score: (c: KnownCard) => number): Kno
   cards.reduce((a, b) => (score(b) > score(a) ? b : a));
 
 /**
- * Đào Lửa (Pyramid Scheme): everyone you invite puts a card in, and so do you.
+ * Lừa Đảo: everyone you invite puts a card in, and so do you.
  * You see them all and keep one. The rest is shuffled and handed back.
  */
 export const daoLua: Skill = {

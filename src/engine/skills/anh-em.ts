@@ -1,7 +1,7 @@
 import type { Skill } from '../skill.ts';
 
 /**
- * Mãi Là Anh Em (Brothers Forever): cards down, everybody plays a round of something else. The better you do, the more
+ * Vũ Hội: cards down, everybody plays a round of something else. The better you do, the more
  * points you get, and then the game goes on as if nothing had happened.
  */
 export const anhEm: Skill = {

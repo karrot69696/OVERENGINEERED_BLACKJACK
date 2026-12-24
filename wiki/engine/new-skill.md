@@ -25,7 +25,8 @@ export const cuuNet: Skill = {
 
 1. Write the file, and add its id to [SKILL_IDS](../../src/engine/table.ts).
 2. Run `npm run typecheck` until it is clean. It names every other place: its uses, which sit with every other number in
-   [DEFAULT_RULES](../../src/engine/rules.ts), the list of skills, words, icon, colours, sound.
+   [DEFAULT_RULES](../../src/engine/rules.ts), the list of skills, words, colour, sound. Give it
+   [a girl](../client/art-and-text.md#the-girls) too, or it gets a drawn shadow.
 3. Bots play it legally from the start, but not cleverly: they aim it at an enemy, or try to improve their own hand.
    Teach them in [Mind](../../src/engine/bot.ts).
 4. Give it a test in `test/skills.test.ts`, a row in [skills.md](../game/skills.md) and a row in

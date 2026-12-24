@@ -6,7 +6,7 @@ import {
 
 const uses = (m: ReturnType<typeof rig>, seat: number): number => m.table.seats[seat]!.uses;
 
-describe('Trả Hàng', () => {
+describe('Giả Kim Thuật', () => {
   it('sends a card to the bottom of the deck and gains 1 use at turn start', () => {
     const m = rig({ hands: ['TS 8S', 'TH 6H', 'TD KD', 'TC 9C'], next: '2S' });
     expect(uses(m, 0)).toBe(4);
@@ -30,7 +30,7 @@ describe('Trả Hàng', () => {
   });
 });
 
-describe('Hack Não', () => {
+describe('Giao Kèo', () => {
   const setup = () => rig({ hands: ['TS 8S', 'KH 3H', 'TD 4D', 'TC 9C'], skills: ['traHang', 'hackNao', 'latKeo', 'beLai'] });
 
   it('asks both players at once, shows the table, then boosts one card by the gap', () => {
@@ -71,12 +71,12 @@ describe('Hack Não', () => {
   });
 });
 
-describe('Lật Kèo', () => {
+describe('Đoạt Mệnh', () => {
   const setup = () => rig({ hands: ['TS 6S', 'TH 6H', 'TD 4D', 'TC 9C'], next: '7S 2S', skills: ['traHang', 'hackNao', 'latKeo', 'quayXe'] });
 
   it("shows its owner other people's draws and can swap for them", () => {
     const m = setup();
-    say(m, 3, pass); // Quay Xe is offered a snapshot
+    say(m, 3, pass); // Vùng Ký Ức is offered a snapshot
     m.takeOutput();
     say(m, 0, hit);
     const seen = m.takeOutput().find((o) => o.event.t === 'cardPeeked')!;
@@ -99,7 +99,7 @@ describe('Lật Kèo', () => {
   });
 });
 
-describe('Bẻ Lái', () => {
+describe('Chí Mạng', () => {
   const skills: [SkillId, SkillId, SkillId, SkillId] = ['beLai', 'hackNao', 'latKeo', 'traHang'];
   const setup = () => rig({ hands: ['TS 6S', 'TH 6H', 'TD 4D', 'TC 9C'], next: '7S 2S 3S', skills });
 
@@ -131,21 +131,21 @@ describe('Bẻ Lái', () => {
     expect(show(viewOf(m.state, 1).seats[0]!.hand.map((c) => c.face))).toBe('-- -- 4C');
   });
 
-  it('sends away its own draw, never to itself, before Lật Kèo is asked', () => {
+  it('sends away its own draw, never to itself, before Đoạt Mệnh is asked', () => {
     const m = setup();
     say(m, 0, hit);
     expect(askFor(m, 0)).toMatchObject({ skill: 'beLai', choices: { kind: 'seats', seats: [1, 2, 3], count: 1 } });
     say(m, 0, pickSeat(3));
     expect(hand(m, 0)).toBe('TS 6S');
     expect(hand(m, 3)).toBe('TC 9C 7S');
-    // Lật Kèo now swaps with whoever ended up holding the card.
+    // Đoạt Mệnh now swaps with whoever ended up holding the card.
     expect(askFor(m, 2)).toMatchObject({ skill: 'latKeo', about: { seat: 3 } });
     say(m, 2, pickCard(cardId(m, 2, '4D')));
     expect(hand(m, 3)).toBe('TC 9C 4D');
     expect(hand(m, 2)).toBe('TD 7S');
   });
 
-  it('does not offer Lật Kèo a card that was deflected into its own hand', () => {
+  it('does not offer Đoạt Mệnh a card that was deflected into its own hand', () => {
     const m = setup();
     say(m, 0, hit);
     say(m, 0, pickSeat(2));
@@ -154,7 +154,7 @@ describe('Bẻ Lái', () => {
   });
 });
 
-describe('Quay Xe', () => {
+describe('Vùng Ký Ức', () => {
   const skills: [SkillId, SkillId, SkillId, SkillId] = ['traHang', 'quayXe', 'hackNao', 'beLai'];
   const setup = (next = '7S 9H KD') => rig({ hands: ['TS 6S', 'TH 8H', '5D 4D', 'TC 9C'], next, skills });
 
@@ -172,7 +172,7 @@ describe('Quay Xe', () => {
     const m = setup();
     say(m, 1, pickMode('snapshot'));
     say(m, 0, hit);
-    say(m, 3, pickSeat(1)); // Bẻ Lái drops the 7 on Quay Xe
+    say(m, 3, pickSeat(1)); // Chí Mạng drops the 7 on Vùng Ký Ức
     expect(hand(m, 1)).toBe('TH 8H 7S');
     expect(askFor(m, 1)).toMatchObject({ kind: 'react', choices: { modes: ['snapshot', 'rewind'] } });
     say(m, 1, pickMode('rewind'));
@@ -205,7 +205,7 @@ describe('Quay Xe', () => {
   });
 });
 
-describe('Gạt Giò', () => {
+describe('Giấu Bài', () => {
   const skills: [SkillId, SkillId, SkillId, SkillId] = ['gatGio', 'traHang', 'hackNao', 'hackNao'];
 
   it('leaves a card on top for whoever draws next, and tells nobody which', () => {
@@ -226,7 +226,7 @@ describe('Gạt Giò', () => {
     expect(hand(m, 1)).toBe('TH 6H TS 2H');
   });
 
-  it('always draws from the bottom, even a card that Trả Hàng just returned', () => {
+  it('always draws from the bottom, even a card that Giả Kim Thuật just returned', () => {
     const m = rig({ hands: ['TS 6S', 'TH 6H', 'TD 4D', 'TC 9C'], next: '2H 3H', bottom: '7D 8D', skills: ['traHang', 'gatGio', 'hackNao', 'hackNao'] });
     say(m, 0, skill(cardId(m, 0, 'TS')));
     say(m, 0, hit); // from the top, like everybody else
@@ -249,7 +249,7 @@ describe('Gạt Giò', () => {
   });
 });
 
-describe('Cho Vay Nặng Lãi', () => {
+describe('Nợ Máu', () => {
   const skills: [SkillId, SkillId, SkillId, SkillId] = ['choVay', 'hackNao', 'traHang', 'hackNao'];
   const setup = (mine = 'KS 6S', theirs = '8H TH') => rig({ hands: [mine, theirs, 'TD 4D', 'TC 9C'], skills });
   const lend = (m: ReturnType<typeof rig>, to: number, mine: string, theirs: string): void => {
@@ -307,7 +307,7 @@ describe('Cho Vay Nặng Lãi', () => {
     expect(askFor(king, 0)).toMatchObject({ skill: { blocked: 'noTarget' } });
 
     const ace = setup('AS 2S');
-    ace.table.seats[0]!.hand[0]!.bonus = 3; // Hack Não made it a 4
+    ace.table.seats[0]!.hand[0]!.bonus = 3; // Giao Kèo made it a 4
     say(ace, 0, hit);
     say(ace, 0, skill([1]));
     expect(lendable(ace)!.some((c) => c.face!.rank === 1)).toBe(true);
@@ -335,7 +335,7 @@ describe('Cho Vay Nặng Lãi', () => {
   });
 });
 
-describe('Đào Lửa', () => {
+describe('Lừa Đảo', () => {
   const skills: [SkillId, SkillId, SkillId, SkillId] = ['daoLua', 'hackNao', 'hackNao', 'hackNao'];
   const setup = () => rig({ hands: ['5S 6S', 'TH 7H', 'KD 4D', 'AC 9C'], skills });
   const sizes = (m: ReturnType<typeof rig>) => m.table.seats.map((s) => s.hand.length);
@@ -436,9 +436,9 @@ describe('Đào Lửa', () => {
   });
 });
 
-describe('Bắt Bài', () => {
+describe('Tố Giác', () => {
   const skills: [SkillId, SkillId, SkillId, SkillId] = ['hackNao', 'traHang', 'batBai', 'latKeo'];
-  /** `third` is what Bắt Bài is dealt on top of its two. */
+  /** `third` is what Tố Giác is dealt on top of its two. */
   const setup = (third = '2D', more: Partial<Parameters<typeof rig>[0]> = {}) =>
     rig({ hands: ['TS 8S', 'KH 3H', 'TD 4D', 'TC 9C'], next: `${third} 7S 2S`, skills, ...more });
   const kept = (m: ReturnType<typeof rig>, drop = '2D') => (say(m, 2, pickCard(cardId(m, 2, drop))), m);
@@ -498,13 +498,13 @@ describe('Bắt Bài', () => {
     const m = kept(setup());
     m.takeOutput();
     say(m, 0, hit);
-    expect(kinds(m)).toContain('cardPeeked'); // Lật Kèo's passive goes ahead
+    expect(kinds(m)).toContain('cardPeeked'); // Đoạt Mệnh's passive goes ahead
     say(m, 3, pickCard(cardId(m, 3, '9C')));
     say(m, 2, pickCard(cardId(m, 2, '4D')));
     expect(hand(m, 0)).toBe('TS 8S 7S');
     expect(uses(m, 3)).toBe(2);
     say(m, 0, stand);
-    expect(kinds(m)).toContain('usesGained'); // Trả Hàng's as well
+    expect(kinds(m)).toContain('usesGained'); // Giả Kim Thuật's as well
     expect(m.asks).toMatchObject([{ seat: 1, kind: 'action' }]);
 
     const saver = kept(setup('2D', { skills: ['quayXe', 'traHang', 'batBai', 'latKeo'] }));
@@ -551,7 +551,7 @@ describe('Bắt Bài', () => {
     expect(askFor(dealt, 0).kind).toBe('action');
   });
 
-  it('settles before Bẻ Lái looks at the deck', () => {
+  it('settles before Chí Mạng looks at the deck', () => {
     const m = rig({ hands: ['TS 8S', 'KH 3H', 'TD 4D', 'TC 9C'], next: 'AD 7S 2S 5S', skills: ['beLai', 'traHang', 'batBai', 'latKeo'], stopAtLook: true });
     say(m, 2, pickCard(cardId(m, 2, '4D')));
     expect(points(m)).toEqual([0, 0, 3, 0]);
@@ -572,7 +572,7 @@ describe('interplay', () => {
     say(m, 1, pickSeat(3));
     say(m, 2, pickCard(cardId(m, 2, '4D')));
     expect(hand(m, 3)).toBe('TC 9C 4D');
-    // Quay Xe held 19, then 24, then 23, and is asked once, about the end result.
+    // Vùng Ký Ức held 19, then 24, then 23, and is asked once, about the end result.
     expect(m.asks).toHaveLength(1);
     expect(askFor(m, 3)).toMatchObject({ skill: 'quayXe' });
     say(m, 3, pass);
@@ -597,7 +597,7 @@ describe('interplay', () => {
   });
 });
 
-describe('Mãi Là Anh Em', () => {
+describe('Vũ Hội', () => {
   const hands: [string, string, string, string] = ['TS 6S', 'TH 6H', 'TD 4D', 'TC 9C'];
   const setup = (skills: [SkillId, SkillId, SkillId, SkillId] = ['anhEm', 'hackNao', 'traHang', 'gatGio']) => rig({ hands, next: '2S 3S', skills });
   const score = (m: Match, seat: number, metres: number): void => say(m, seat, { do: 'score', score: metres });

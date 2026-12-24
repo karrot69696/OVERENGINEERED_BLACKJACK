@@ -1,6 +1,6 @@
 import { cardIds, cardIn, onEvent, type Skill } from '../skill.ts';
 
-/** Trả Hàng (Deliverance): send one of your cards to the bottom of the deck. */
+/** Giả Kim Thuật: send one of your cards to the bottom of the deck. */
 export const traHang: Skill = {
   id: 'traHang',
   active: {

@@ -4,7 +4,7 @@
  * of the thumb never costs a card.
  */
 import {
-  enough, onHand, type Choice, type ChoiceSpec, type Mode as TimeMode, type PickAsk, type Seat, type SkillId, type Table, type TableAnswer, type TableAsk,
+  enough, onHand, type Choice, type ChoiceSpec, type DraftAsk, type Mode as TimeMode, type PickAsk, type Seat, type SkillId, type Table, type TableAnswer, type TableAsk,
 } from '../../engine/index.ts';
 import { vi } from '../i18n/vi.ts';
 import { RANK_TEXT } from './art/cards.ts';
@@ -18,6 +18,8 @@ export interface Button {
   key: string;
   skill?: SkillId;
   uses?: number;
+  /** One of several to choose from, and the one that is chosen. */
+  chosen?: boolean;
   /** Why it cannot be pressed. Shown as a tooltip. */
   blocked?: string;
   press(): void;
@@ -28,6 +30,8 @@ export interface Panel {
   buttons: Button[];
   /** Offer the "stop asking me" switch. */
   canMute: boolean;
+  /** Everyone is picking a skill, which has a screen of its own. */
+  draft?: true;
 }
 
 type Mode = 'open' | 'skill' | 'battle';
@@ -39,6 +43,7 @@ export class Controls {
   #mode: Mode = 'open';
   cards: number[] = [];
   seats: Seat[] = [];
+  #skill: SkillId | null = null;
   readonly #changed: () => void;
   readonly #answer: (ask: TableAsk, answer: TableAnswer) => void;
 
@@ -60,6 +65,7 @@ export class Controls {
     this.#mode = mode;
     this.cards = [];
     this.seats = [];
+    this.#skill = null;
     const spec = this.spec;
     if (spec?.kind === 'card' && spec.cards.length === 1) this.cards = [...spec.cards];
     if (spec?.kind === 'seats' && spec.seats.length === (spec.atLeast ?? spec.count)) this.seats = [...spec.seats];
@@ -68,7 +74,7 @@ export class Controls {
   /** What is being chosen on the table right now, if anything. */
   get spec(): ChoiceSpec | null {
     const ask = this.#ask;
-    if (!ask || ask.kind === 'look') return null;
+    if (!ask || ask.kind === 'look' || ask.kind === 'draft') return null;
     if (ask.kind !== 'action') return ask.choices;
     if (this.#mode === 'battle') return { kind: 'seats', seats: ask.battle, count: 1 };
     return this.#mode === 'skill' && 'choices' in ask.skill ? ask.skill.choices : null;
@@ -155,6 +161,7 @@ export class Controls {
   get panel(): Panel | null {
     const ask = this.#ask;
     if (!ask) return null;
+    if (ask.kind === 'draft') return this.#draft(ask);
     if (ask.kind === 'look') {
       const done: Button = { id: 'pass', label: vi.buttons.skip, tone: 'go', key: 'Enter', press: () => this.#send({ do: 'pass' }) };
       return { hint: ask.decoy ? vi.disguise.look : vi.hints.look, buttons: [done], canMute: false };
@@ -166,6 +173,22 @@ export class Controls {
     if (ask.kind === 'action') buttons.push({ id: 'cancel', label: vi.buttons.cancel, tone: 'quiet', key: 'Escape', press: () => this.#open('open') });
     if (ask.kind === 'react') buttons.push({ id: 'pass', label: vi.buttons.skip, tone: 'quiet', key: 'Escape', press: () => this.#send({ do: 'pass' }) });
     return { hint: this.#hint(ask, skill), buttons, canMute: ask.kind === 'react' };
+  }
+
+  /** Which skill to play with. Choosing it and being sure are two steps here as well. */
+  #draft({ options }: DraftAsk): Panel {
+    const chosen = this.#skill;
+    const done = (): void => void (this.#skill && this.#send({ do: 'draft', skill: this.#skill }));
+    const pick = (skill: SkillId): void => {
+      if (this.#skill === skill) return done();
+      this.#skill = skill;
+      this.#changed();
+    };
+    const buttons = options.map((skill, i): Button => ({
+      id: `pick-${skill}`, label: vi.skills[skill].name, tone: 'skill', key: String(i + 1), skill, chosen: skill === chosen, press: () => pick(skill),
+    }));
+    buttons.push({ id: 'confirm', label: vi.buttons.pick, tone: 'go', key: 'Enter', ...(!chosen && { blocked: vi.hints.draft }), press: done });
+    return { hint: vi.hints.draft, buttons, canMute: false, draft: true };
   }
 
   #turn(ask: Extract<TableAsk, { kind: 'action' }>): Panel {
@@ -207,7 +230,7 @@ export class Controls {
     ];
   }
 
-  #hint(ask: TableAsk, skill: SkillId): string {
+  #hint(ask: Exclude<TableAsk, DraftAsk>, skill: SkillId): string {
     if (this.#mode === 'battle') return vi.hints.pickFoe;
     if (this.#fake) return ask.kind === 'action' ? vi.disguise.save : vi.disguise.react(vi.skills[skill].name);
     if (ask.kind === 'pick') return this.#step(ask);

@@ -1,7 +1,7 @@
 import { handValue } from '../cards.ts';
 import { cardIds, cardIn, onEvent, type Skill } from '../skill.ts';
 
-/** Bắt Bài (Called It): give up a card to cancel a skill that somebody just paid for. */
+/** Tố Giác: give up a card to cancel a skill that somebody just paid for. */
 export const batBai: Skill = {
   id: 'batBai',
   counter: {

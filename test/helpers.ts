@@ -34,8 +34,8 @@ export const KEY = [1, 2, 3, 4, 5, 6, 7, 8];
 
 /**
  * A match whose cards are known. Seat 3 hosts, so play goes 0, 1, 2, 3.
- * The default skills never interrupt, so a rules test only sees turns. Bẻ Lái's look at the deck
- * is over when this returns, unless the test wants to be there for it. Vua Lì Đòn only hides
+ * The default skills never interrupt, so a rules test only sees turns. Chí Mạng's look at the deck
+ * is over when this returns, unless the test wants to be there for it. Quyết Đấu only hides
  * behind something if the test says what.
  */
 export function rig(options: {
@@ -64,11 +64,13 @@ export function rig(options: {
   state.table.host = host;
   state.table.seats.forEach((seat, i) => {
     seat.skill = (options.skills ?? ['traHang', 'hackNao', 'traHang', 'traHang'])[i]!;
-    seat.uses = state.rules.uses[seat.skill];
-    seat.disguise = seat.skill === 'liDon' && options.disguise ? { skill: options.disguise, uses: state.rules.uses[options.disguise] } : null;
     seat.points = options.points?.[i] ?? 0;
   });
+  // Whoever has nothing to choose from is not asked.
+  const masked = (id: SkillId): boolean => id === 'liDon' && options.disguise !== undefined;
+  state.offers = state.table.seats.map(({ skill: id }) => (masked(id) ? [id, options.disguise!] : [id]));
   const match = new Match(state);
+  if (options.disguise && match.asks[0]?.kind === 'draft') for (const { seat } of match.asks) say(match, seat, { do: 'draft', skill: 'liDon' });
   const [ask] = match.asks;
   if (ask?.kind === 'look' && !options.stopAtLook) say(match, ask.seat, pass);
   return match;

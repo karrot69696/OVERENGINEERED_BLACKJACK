@@ -1,7 +1,7 @@
 /** The tutorial: the same table and buttons as a match, with a coach above them. */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Seat } from '../../engine/index.ts';
-import { PORTRAIT_IDS } from '../game/art/portraits.ts';
+import { anyPortrait } from '../game/art/portraits.ts';
 import type { Game } from '../game/game.ts';
 import { Lesson } from '../game/lesson.ts';
 import { LESSON } from '../i18n/lesson.ts';
@@ -16,7 +16,7 @@ export function LessonScreen({ game, inspected, onExit }: { game: Game; inspecte
   const [attempt, setAttempt] = useState(0);
   const lesson = useMemo(() => {
     const { me } = session.value;
-    return new Lesson({ name: me?.name ?? LESSON.you, portrait: me?.portrait ?? PORTRAIT_IDS[0]! }, game);
+    return new Lesson({ name: me?.name ?? LESSON.you, portrait: me?.portrait ?? anyPortrait() }, game);
   }, [game, attempt]);
   const view = useStore(game.view);
   const coach = useStore(lesson.coach);
@@ -61,7 +61,7 @@ export function LessonScreen({ game, inspected, onExit }: { game: Game; inspecte
 const Loud = ({ text }: { text: string }) =>
   text.split(/(\p{Lu}[\p{Lu} ]*\p{Lu})/u).map((part, i) => (i % 2 === 1 ? <b key={i}>{part}</b> : part));
 
-const LAST_ROUND = [['hero-4', 9], ['bot-2', 17], ['hero-1', 12], ['bot-4', 15]] as const;
+const LAST_ROUND = [['jiangshi', 9], ['orange', 17], ['young-teal-white', 12], ['dark-blue', 15]] as const;
 
 function LessonEnd({ onAgain, onPlay }: { onAgain: () => void; onPlay: () => void }) {
   const best = Math.max(...LAST_ROUND.map(([, points]) => points));

@@ -38,7 +38,7 @@ import {
 import { redact } from './view.ts';
 
 /** Bump when a change would make old answers replay differently. */
-export const ENGINE_VERSION = 6;
+export const ENGINE_VERSION = 7;
 
 /** Per-player counts for the end screen and saved statistics. */
 export interface Tally {
@@ -54,6 +54,8 @@ export interface Tally {
 export interface MatchState {
   rules: Rules;
   table: Table;
+  /** What each seat picks its skill from this round, or null when everyone keeps theirs. Secret, see `dealOffers`. */
+  offers: SkillId[][] | null;
   /** Secret. The last card is the top of the deck. */
   deck: Face[];
   rng: RngState;
@@ -102,6 +104,7 @@ export function newMatchState(options: { seats?: number; key: readonly number[];
   const state: MatchState = {
     rules: { ...DEFAULT_RULES, ...options.rules },
     table: emptyTable(seats),
+    offers: null,
     deck: [],
     rng: seedRng(options.key),
     nextCardId: 1,
@@ -134,38 +137,38 @@ function setUpRound(state: MatchState): void {
   // Whoever is trying out a minigame has the first turn, so that they need not wait for it.
   const eager = rules.rigged && rules.rigged !== 'never' ? rules.rigged.seat : null;
   const host = !first ? (table.host + 1) % count : eager === null ? randomInt(rng, count) : (eager + count - 1) % count;
-  const skills = first || rules.shuffleSkills ? dealSkills(state, host) : table.seats.map((s) => s.skill);
+  state.offers = first || rules.shuffleSkills ? dealOffers(state, host) : null;
   state.deck = shuffle(rng, freshDeck());
   state.knownBy = {};
   state.foreseenBy = {};
   state.watched = {};
   forgetBonuses(state);
-  applyEvent(table, {
-    t: 'roundStarted',
-    round: table.round + 1,
-    host,
-    skills,
-    uses: skills.map((id) => rules.uses[id]),
-    disguises: skills.map((id) => {
-      const free = SKILLS[id].disguises?.filter((d) => !skills.includes(d));
-      if (!free) return null;
-      const skill = shuffle(rng, free)[0]!;
-      return { skill, uses: rules.uses[skill] };
-    }),
-  });
+  applyEvent(table, { t: 'roundStarted', round: table.round + 1, host, draft: state.offers !== null });
 }
 
-/** Everyone gets a different skill. Whoever needs a disguise gets one that nobody else holds. */
-function dealSkills({ rng, rules, table }: MatchState, host: Seat): SkillId[] {
-  const { rigged } = rules;
+/**
+ * What everyone picks from. No skill is offered to two people. One that needs a disguise always comes together with
+ * one of its disguises: whoever is offered a skill and turns it down knows that nobody can have it.
+ */
+function dealOffers({ rng, rules, table }: MatchState, host: Seat): SkillId[][] {
+  const { rigged, skillChoices: each } = rules;
   // Nobody can cancel a minigame that is being tried out.
   const missing: SkillId | null = rigged && (rigged === 'never' ? 'anhEm' : 'batBai');
   const inPlay = SKILL_IDS.filter((id) => (rules.shuffleSkills || !SKILLS[id].neverHost) && id !== missing);
   for (;;) {
-    const skills = shuffle(rng, inPlay).slice(0, table.seats.length);
-    if (rigged && rigged !== 'never' && skills[rigged.seat] !== 'anhEm') continue; // shuffled again until it fits
-    const taken = (id: SkillId): boolean => skills.includes(id);
-    if (!SKILLS[skills[host]!].neverHost && !skills.some((id) => SKILLS[id].disguises?.every(taken))) return skills;
+    const ids = shuffle(rng, inPlay);
+    ids.slice(0, table.seats.length * each).forEach((id, i) => {
+      const { disguises } = SKILLS[id];
+      const start = i - (i % each);
+      if (!disguises || ids.slice(start, start + each).some((other) => disguises.includes(other))) return;
+      const beside = i === start ? i + 1 : start;
+      const mask = ids.indexOf(disguises[randomInt(rng, disguises.length)]!);
+      [ids[beside], ids[mask]] = [ids[mask]!, ids[beside]!];
+    });
+    const offers = table.seats.map((_, seat) => ids.slice(seat * each, (seat + 1) * each));
+    if (offers[host]!.some((id) => SKILLS[id].neverHost)) continue; // shuffled again until it fits
+    if (!rigged || rigged === 'never') return offers;
+    if (offers[rigged.seat]!.includes('anhEm')) return offers.with(rigged.seat, ['anhEm']);
   }
 }
 
@@ -178,6 +181,8 @@ function forgetBonuses(state: MatchState): void {
 
 /** Same round, host and points with fresh cards: players have already seen some of the old ones. */
 function redeal(state: MatchState): MatchState {
+  const { table, rules } = state;
+  state.offers = table.round === 1 || rules.shuffleSkills ? dealOffers(state, table.host) : null;
   state.deck = shuffle(state.rng, freshDeck());
   forgetBonuses(state);
   return state;
@@ -274,10 +279,9 @@ export class Match {
       t: 'roundStarted',
       round: table.round,
       host,
-      skills: table.seats.map((s) => s.skill),
-      uses: table.seats.map((s) => s.uses),
-      disguises: table.seats.map((s) => s.disguise ?? null), // a round saved before there were disguises has none
+      draft: this.state.offers !== null,
     });
+    yield* this.#dealSkills();
 
     const order = this.#seatsFrom(host + 1); // the host is last
     for (let i = 0; i < 2; i++) for (const seat of order) this.#draw(seat, 'deal');
@@ -297,6 +301,32 @@ export class Match {
     }
     yield* this.#hostTurn(order.filter((s) => s !== host));
     this.#endRound('battles');
+  }
+
+  /** Everyone picks at the same time, and the table sees nothing until the last one is done. */
+  *#dealSkills(): Flow {
+    const { table } = this;
+    const { offers, rules } = this.state;
+    let skills = table.seats.map((s) => s.skill);
+    if (offers) {
+      skills = offers.map((options) => options[0]!);
+      const asked = offers.flatMap((options, seat) => (options.length > 1 ? [seat] : []));
+      const answers = asked.length === 0 ? [] : yield asked.map((seat) => ({ kind: 'draft', seat, ms: rules.draftMs, options: offers[seat]! }));
+      asked.forEach((seat, i) => {
+        const answer = answers[i]!;
+        if (answer.do === 'draft') skills[seat] = answer.skill;
+      });
+    }
+    this.#emit({
+      t: 'skillsDealt',
+      skills,
+      uses: skills.map((id) => rules.uses[id]),
+      // It hides behind the skill its owner turned down. Nobody else was offered that one, so nobody can tell.
+      disguises: skills.map((id, seat) => {
+        const skill = SKILLS[id].disguises?.find((d) => offers?.[seat]!.includes(d));
+        return skill ? { skill, uses: rules.uses[skill] } : null;
+      }),
+    });
   }
 
   /** True when the host was dealt a blackjack, which ends the round on the spot. */

@@ -20,7 +20,7 @@ const lose = (m: Match): void => {
 const resolved = (m: Match): TableEvent | undefined => events(m).find((e) => e.t === 'battleResolved');
 const asked = (m: Match): unknown[] => m.asks.map((a) => [a.seat, a.kind]);
 
-describe('Vua Lì Đòn', () => {
+describe('Quyết Đấu', () => {
   it('comes back from a loss with two new cards and a whole turn, and is battled once more', () => {
     const m = setup('5S 7S 2S 3S');
     lose(m);
@@ -95,7 +95,7 @@ describe('Vua Lì Đòn', () => {
     lose(m);
     expect(m.table.seats[3]).toMatchObject({ uses: 6, status: 'waiting' });
     say(m, 0, stand);
-    expect(m.table.seats[3]).toMatchObject({ uses: 6, status: 'acting' }); // Trả Hàng's three are for a new turn
+    expect(m.table.seats[3]).toMatchObject({ uses: 6, status: 'acting' }); // Giả Kim Thuật's three are for a new turn
     say(m, 3, hit);
     expect(asked(m)).toEqual([[2, 'react']]);
   });
@@ -166,7 +166,7 @@ describe('Vua Lì Đòn', () => {
     });
   });
 
-  it('can be cancelled by Bắt Bài, and has lost its use all the same', () => {
+  it('can be cancelled by Tố Giác, and has lost its use all the same', () => {
     const m = setup('2D 5S 7S', { skills: ['liDon', 'batBai', 'hackNao', 'traHang'], disguise: 'latKeo' });
     say(m, 1, pickCard(cardId(m, 1, '2D')));
     lose(m);
@@ -226,7 +226,7 @@ describe('its disguise', () => {
       const look = (): void => {
         for (const { views } of m.takeOutput()) seen.push(views.slice(1));
         for (const viewer of [1, 2, 3, 4]) seen.push(viewOf(m.state, viewer));
-        seen.push(m.asks.map((a) => [a.seat, a.kind, a.kind === 'action' ? null : a.skill, a.ms])); // what the clocks show
+        seen.push(m.asks.map((a) => [a.seat, a.kind, 'skill' in a && a.kind !== 'action' ? a.skill : null, a.ms])); // what the clocks show
       };
       look();
       const submit = m.submit.bind(m);
@@ -249,7 +249,7 @@ describe('its disguise', () => {
     for (const viewer of [1, 2, 3, 4]) expect(viewOf(m.state, viewer).seats[0]).toMatchObject({ skill: 'latKeo', uses: 3, disguise: null });
   });
 
-  it('as Lật Kèo shows its owner no drawn card, and swaps nothing', () => {
+  it('as Đoạt Mệnh shows its owner no drawn card, and swaps nothing', () => {
     const m = start('liDon', 'latKeo');
     say(m, 0, stand);
     m.takeOutput();
@@ -264,7 +264,7 @@ describe('its disguise', () => {
     expect(asked(m)).toEqual([[1, 'action']]);
   });
 
-  it('as Bẻ Lái knows nothing about the deck, and sends no card away', () => {
+  it('as Chí Mạng knows nothing about the deck, and sends no card away', () => {
     const m = start('liDon', 'beLai');
     expect(askFor(m, 0)).toMatchObject({ kind: 'look', faces: [null, null, null], decoy: true });
     const peek = m.takeOutput().find((o) => o.event.t === 'deckPeeked')!;
@@ -279,7 +279,7 @@ describe('its disguise', () => {
     expect(viewOf(m.state, 0).seats[1]!.hand[2]!.face).toBeNull(); // the real one would have recognised it
   });
 
-  it('as Quay Xe can save, which is free and for all to see, but never go back', () => {
+  it('as Vùng Ký Ức can save, which is free and for all to see, but never go back', () => {
     const m = start('liDon', 'quayXe');
     m.takeOutput();
     say(m, 0, skill('snapshot'));
@@ -307,7 +307,7 @@ describe('its disguise', () => {
     }
     expect(askFor(m, 0)).toMatchObject({ skill: { blocked: 'automatic' } });
     say(m, 0, stand);
-    expect(asked(m)).toEqual([[3, 'action']]); // nobody is asked for Quay Xe any more
+    expect(asked(m)).toEqual([[3, 'action']]); // nobody is asked for Vùng Ký Ức any more
   });
 
   it('comes off when the round is over, if it never came to that', () => {
@@ -324,7 +324,7 @@ describe('in a room', () => {
   const ids = ['an', 'binh', 'chi', 'dung', 'khan'];
   const secret = /liDon|Lì Đòn/;
 
-  /** Four people and a spectator. Seat 0 holds Vua Lì Đòn. */
+  /** Four people and a spectator. Seat 0 holds Quyết Đấu. */
   const room = (disguise: Mask, askTime: 1 | 3 = 1) => {
     const w = new World(5 + askTime);
     const clients = ids.map((id) => w.join(id));
@@ -423,12 +423,14 @@ it('is never the host, and stays out of matches where everyone keeps their skill
   const key = (): number[] => Array.from({ length: 8 }, () => Math.floor(random() * 2 ** 32));
   const behind = new Map<string, number>();
   for (let i = 0; i < 3000; i++) {
-    const { table } = newMatchState({ key: key() });
-    expect(table.seats[table.host]!.skill).not.toBe('liDon');
-    expect(new Set(table.seats.map((s) => s.disguise?.skill ?? s.skill)).size).toBe(4); // nobody can tell by a second one
-    for (const s of table.seats) if (s.disguise) behind.set(s.disguise.skill, (behind.get(s.disguise.skill) ?? 0) + 1);
-    const kept = newMatchState({ key: key(), rules: { shuffleSkills: false } }).table;
-    expect(kept.seats.map((s) => s.skill)).not.toContain('liDon');
+    const { table, offers } = newMatchState({ key: key() });
+    expect(offers![table.host]).not.toContain('liDon');
+    expect(offers!.map((o) => o.length)).toEqual([2, 2, 2, 2]);
+    expect(new Set(offers!.flat()).size).toBe(8); // whoever turned a skill down would know that a second one is false
+    const mask = offers!.find((o) => o.includes('liDon'))?.find((id) => id !== 'liDon');
+    if (mask) behind.set(mask, (behind.get(mask) ?? 0) + 1);
+    const kept = newMatchState({ key: key(), rules: { shuffleSkills: false } });
+    expect(kept.offers!.flat()).not.toContain('liDon');
   }
   expect([...behind.keys()].sort()).toEqual(['beLai', 'latKeo', 'quayXe']);
   expect(Math.min(...behind.values())).toBeGreaterThan(200);

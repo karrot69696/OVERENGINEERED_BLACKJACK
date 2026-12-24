@@ -10,7 +10,7 @@
  *   onChange((g) => g.value(), ...)  something about the table is now different
  *
  * A trigger that asks its owner costs a use. One that does not is a passive and
- * is free, unless it says what it costs. Bắt Bài can cancel whatever was paid for.
+ * is free, unless it says what it costs. Tố Giác can cancel whatever was paid for.
  *
  * `onChange` is for conditions that need constant checking. The engine reads the
  * watched value every time the table settles, whatever caused the change, so no

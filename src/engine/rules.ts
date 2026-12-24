@@ -20,28 +20,32 @@ export interface Rules {
   helpedBonuses: number;
 
   // ---- skills
-  /** New skills every round. Otherwise everyone keeps the one they were dealt. */
+  /** New skills every round. Otherwise everyone keeps the one they picked in the first. */
   shuffleSkills: boolean;
+  /** How many skills each player can pick from. */
+  skillChoices: number;
   /** How often each skill can be used in a round. */
   uses: Record<SkillId, number>;
-  /** Uses Trả Hàng gets back at the start of a turn. */
+  /** Uses Giả Kim Thuật gets back at the start of a turn. */
   restock: { player: number; host: number };
-  /** Cards Bẻ Lái sees before the first turn. */
+  /** Cards Chí Mạng sees before the first turn. */
   foresight: number;
-  /** Nút that Cho Vay Nặng Lãi moves from one card to another. */
+  /** Nút that Nợ Máu moves from one card to another. */
   loan: number;
   /** For the first, the second and the third in a minigame. Whoever is tied gets what the better place is worth. */
   minigamePoints: readonly number[];
 
   // ---- how long people get to answer
   // The room leader can stretch or shorten all of these together, except the last three.
+  /** Picking a skill before the cards are dealt. */
+  draftMs: number;
   actionMs: number;
   pickMs: number;
   reactMs: number;
   lookMs: number;
-  /** Bắt Bài: which of the three cards to drop. */
+  /** Tố Giác: which of the three cards to drop. */
   dropMs: number;
-  /** Đào Lửa: which card to put in. */
+  /** Lừa Đảo: which card to put in. */
   poolMs: number;
   /** A disguise's prompts close by themselves after a random time between these two. */
   decoyMs: readonly [number, number];
@@ -49,7 +53,7 @@ export interface Rules {
   countdownMs: number;
   minigameMs: number;
 
-  /** For trying things out: who is dealt Mãi Là Anh Em every round, and which game it starts. The published game never sets this. */
+  /** For trying things out: who is dealt Vũ Hội every round, and which game it starts. The published game never sets this. */
   rigged: { seat: Seat; game: MinigameId | null } | 'never' | null;
 }
 
@@ -63,12 +67,14 @@ export const DEFAULT_RULES: Rules = {
   helpedBonuses: 1,
 
   shuffleSkills: true,
+  skillChoices: 2,
   uses: { traHang: 3, hackNao: 2, latKeo: 3, quayXe: 3, beLai: 3, gatGio: 3, choVay: 3, daoLua: 3, batBai: 3, liDon: 1, anhEm: 1 },
   restock: { player: 1, host: 3 },
   foresight: 3,
   loan: 3,
   minigamePoints: [3, 2, 1],
 
+  draftMs: 40_000,
   actionMs: 60_000,
   pickMs: 40_000,
   reactMs: 16_000,

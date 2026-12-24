@@ -4,7 +4,7 @@ import { cardIds, cardIn, seatsIn, type KnownCard, type Skill } from '../skill.t
 const strength = (c: KnownCard): number => c.face.rank + c.bonus;
 
 /**
- * Hack Não (Neural Gambit): two players each reveal a card. You pick one of the
+ * Giao Kèo: two players each reveal a card. You pick one of the
  * two, and it gains the difference between them.
  */
 export const hackNao: Skill = {

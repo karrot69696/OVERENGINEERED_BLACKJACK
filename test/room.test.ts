@@ -6,7 +6,7 @@ import { World, type Client } from './world.ts';
 
 let w: World;
 beforeEach(() => {
-  w = new World(7);
+  w = new World(8);
 });
 
 describe('a whole match', () => {
@@ -124,7 +124,7 @@ describe('dropping out', () => {
     w.join('an');
     const binh = w.join('binh');
     w.tell('an', { t: 'start' });
-    w.play(['an', 'binh'], () => binh.waiting.asks.length > 0);
+    w.play(['an', 'binh'], () => binh.waiting.asks.some((a) => a.kind !== 'draft'));
     return binh;
   };
 

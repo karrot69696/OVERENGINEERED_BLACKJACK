@@ -4,12 +4,13 @@
 
 - Choosing a card or a player takes two steps: tap it, then confirm with the button or by tapping it again. A slip of the
   thumb never costs a card. If there is only one possible choice, it is already chosen.
-- Where the number of players is open, as in Đào Lửa, tapping someone again lets go of them, and only the button confirms.
+- Where the number of players is open, as in Lừa Đảo, tapping someone again lets go of them, and only the button confirms.
+- Picking a skill before the round works the same way: tap a girl, then CHỌN or her again.
 - Hitting, standing, passing, saving and going back take one tap.
 - On your turn as the host, tapping a player starts choosing them for a battle.
 - Tapping a portrait at any other time explains that player's skill.
 - A button that cannot be used stays where it is and says why.
-- **In disguise** (Vua Lì Đòn) the panel next to your portrait reads "đang giả dạng: …", and tapping it explains both skills. A
+- **In disguise** (Quyết Đấu) the panel next to your portrait reads "đang giả dạng: …", and tapping it explains both skills. A
   false question looks like the real one, but says that it is only for show, its button is dead, and it does not tick in the
   last seconds.
 - "Đừng hỏi tới lượt sau" stops reactions until the next turn starts, whoever's turn that is.
@@ -19,10 +20,11 @@ server. The buttons themselves are drawn by [Hud](../../src/client/ui/hud.tsx).
 
 | Key | |
 |---|---|
+| 1, 2 | Choose a skill before the round. The same key again takes it |
 | S | Use your skill |
-| R | Hit. After Quay Xe's button: go back |
+| R | Hit. After Vùng Ký Ức's button: go back |
 | D | Stand, or battle as the host |
-| L | Save your hand (Quay Xe) |
+| L | Save your hand (Vùng Ký Ức) |
 | Enter | Confirm, or go on |
 | Esc | Cancel, or let a reaction go |
 
@@ -45,6 +47,7 @@ server. The buttons themselves are drawn by [Hud](../../src/client/ui/hud.tsx).
 | Name and portrait, rules, settings, leaderboard | [dialogs.tsx](../../src/client/ui/dialogs.tsx) |
 | Room before the match | [Lobby](../../src/client/ui/lobby.tsx) |
 | [Minigames](../game/minigames.md), drawn like the table and without any buttons | [Show](../../src/client/game/minigame/show.ts) |
+| Picking a skill | [Draft](../../src/client/ui/draft.tsx) |
 | The table, with buttons, log, phrases and timer | [Hud](../../src/client/ui/hud.tsx) |
 | Result after the match | [Results](../../src/client/ui/lobby.tsx) |
 

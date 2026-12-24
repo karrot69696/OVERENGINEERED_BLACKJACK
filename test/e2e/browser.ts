@@ -435,7 +435,9 @@ async function minigame(game: MinigameId, ...troubles: ('page' | 'line')[]): Pro
   while (!(await lan.playing())) {
     assert(Date.now() < end, 'Lan never gets to start a minigame');
     if (await skill.count()) await skill.click({ timeout: 700 }).then(() => lan.press('confirm')).catch(() => {});
-    else await huy.step(); // Lan wants nothing else from this match, and must not stand by chance
+    // Lan wants nothing else from this match, and must not stand by chance. But in a later round somebody may want a card first.
+    else if ((await lan.page.locator('.console .btn').count()) && !(await lan.page.locator('[data-id="hit"]').count())) await lan.step();
+    else await huy.step();
   }
 
   await lan.momentAt(-2500);

@@ -31,7 +31,7 @@ flowchart LR
 |---|---|
 | How a round goes, what scores, who wins, how long you get to answer | [rules.md](game/rules.md) |
 | What each skill does, its limits, and what happens when skills meet | [skills.md](game/skills.md) |
-| The minigames of Mãi Là Anh Em: how to play, who wins, dropping out, cheating, trying them out | [minigames.md](game/minigames.md) |
+| The minigames of Vũ Hội: how to play, who wins, dropping out, cheating, trying them out | [minigames.md](game/minigames.md) |
 | What bots do and what they can see | [bots.md](game/bots.md) |
 
 ## engine/ — how the rules run
@@ -64,7 +64,7 @@ flowchart LR
 | Buttons, picking cards and players, keys, screens, settings | [controls-and-screens.md](client/controls-and-screens.md) |
 | What the tutorial teaches, and how it plays the same way every time | [tutorial.md](client/tutorial.md) |
 | Sound effects, using an audio file, music | [sound.md](client/sound.md) |
-| Portraits, card faces, icons, colours, fonts, Vietnamese text | [art-and-text.md](client/art-and-text.md) |
+| Portraits, the girls of the skills, card faces, icons, colours, fonts, Vietnamese text | [art-and-text.md](client/art-and-text.md) |
 
 ## project/
 

@@ -40,6 +40,7 @@ import {
   type Waiting,
 } from '../protocol/messages.ts';
 import { durationOf, NETWORK_GRACE } from '../protocol/pacing.ts';
+import { PORTRAIT_IDS } from '../protocol/portraits.ts';
 
 /** A dropped player gets this long to come back before a bot plays for them. */
 export const AWAY_GRACE = 7_000;
@@ -130,13 +131,13 @@ export interface RoomPorts {
   testing: boolean;
 }
 
-const BOTS: Look[] = [
-  { name: 'Bot Tám Lạng', portrait: 'bot-1' },
-  { name: 'Bot Cà Khịa', portrait: 'bot-2' },
-  { name: 'Bot Bà Tám', portrait: 'bot-3' },
-  { name: 'Bot Chủ Tịch', portrait: 'bot-4' },
-  { name: 'Bot Hên Xui', portrait: 'bot-5' },
-  { name: 'Bot Tất Tay', portrait: 'bot-6' },
+const BOTS = [
+  'Bot Tám Lạng',
+  'Bot Cà Khịa',
+  'Bot Bà Tám',
+  'Bot Chủ Tịch',
+  'Bot Hên Xui',
+  'Bot Tất Tay',
 ];
 
 export function newRoomState(code: string, now: number, askTime: AskTime = 1): RoomState {
@@ -376,9 +377,10 @@ export class RoomCore {
       const m = this.#playerAt(seat);
       return m ? { id: m.id, name: m.name, portrait: m.portrait, guest: m.guest } : null;
     });
-    const looks = BOTS.map((look) => ({ look, order: this.#ports.random() }))
-      .sort((a, b) => a.order - b.order)
-      .map(({ look }) => look);
+    const mixed = <T>(all: readonly T[]): T[] =>
+      all.map((one) => ({ one, order: this.#ports.random() })).sort((a, b) => a.order - b.order).map(({ one }) => one);
+    const names = mixed(BOTS);
+    const free = mixed(PORTRAIT_IDS.filter((id) => players.every((p) => p?.portrait !== id))); // nobody at the table looks like a bot
     this.#match = new Match(
       newMatchState({ seats: SEATS, key: this.#ports.key(), rules: { shuffleSkills: state.shuffleSkills, ...this.#rigged() } }),
     );
@@ -387,7 +389,7 @@ export class RoomCore {
       startedAt: now,
       save: this.#match.save(),
       players,
-      bots: looks.slice(0, SEATS),
+      bots: names.slice(0, SEATS).map((name, i): Look => ({ name, portrait: free[i]! })),
     };
     state.results = null;
     state.busyUntil = now;
@@ -422,7 +424,7 @@ export class RoomCore {
     collect();
     for (let next = this.#nextInstant(now); next; next = this.#nextInstant(now)) {
       const { ask, answer } = next;
-      if (answer.do !== 'pass' && answer.do !== 'score') {
+      if (answer.do !== 'pass' && answer.do !== 'score' && answer.do !== 'draft') {
         const event = { t: 'thinking', seat: ask.seat, ms: Math.round(500 + 700 * this.#ports.random()) } as const;
         output.push({ event, views: Array.from({ length: SEATS + 1 }, () => event) });
       }
@@ -613,7 +615,7 @@ export class RoomCore {
         return {
           seat: a.seat,
           kind: a.kind,
-          skill: a.kind === 'action' ? null : a.skill,
+          skill: 'skill' in a && typeof a.skill === 'string' ? a.skill : null,
           endsIn: (decoy ? decoy.ends + NETWORK_GRACE : (this.state.deadlines[a.id] ?? now)) - now,
           ms: decoy?.ms ?? this.#timeFor(a),
           ...(this.state.runs[a.id] && { run: this.state.runs[a.id] }),

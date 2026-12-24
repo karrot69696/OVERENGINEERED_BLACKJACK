@@ -4,21 +4,22 @@ import { DEFAULT_RULES, type SkillId } from '../../engine/index.ts';
 import { SKILL_IDS } from '../../engine/table.ts';
 import type { HistoryRow, LeaderboardRow, Stats } from '../../protocol/api.ts';
 import { ASK_TIMES, NAME_MAX, type RoomView } from '../../protocol/messages.ts';
+import { PORTRAIT_IDS } from '../../protocol/portraits.ts';
 import { hasMusic } from '../audio/music.ts';
 import { SKILL_COLOUR } from '../game/art/icons.ts';
-import { PORTRAIT_IDS } from '../game/art/portraits.ts';
+import { anyPortrait, portraitId } from '../game/art/portraits.ts';
 import type { Game } from '../game/game.ts';
 import { RULES } from '../i18n/rules.ts';
 import { vi } from '../i18n/vi.ts';
 import { googleUrl, inAppBrowser, loadBoard, loadStats, saveProfile, session, signOut } from '../net/api.ts';
 import { changeSettings, settings, type Settings } from '../settings.ts';
 import { useStore } from '../store.ts';
-import { Btn, Dialog, Icon, Portrait } from './parts.tsx';
+import { Btn, Dialog, Hero, Portrait } from './parts.tsx';
 
 export function ProfileDialog({ onDone, onClose }: { onDone: () => void; onClose?: () => void }) {
   const { me, google } = useStore(session);
   const [name, setName] = useState(me?.name ?? '');
-  const [face, setFace] = useState(() => me?.portrait ?? PORTRAIT_IDS[Math.floor(Math.random() * PORTRAIT_IDS.length)]!);
+  const [face, setFace] = useState(() => (me ? portraitId(me.portrait) : anyPortrait()));
   const [error, setError] = useState('');
 
   const save = (): void => {
@@ -32,7 +33,7 @@ export function ProfileDialog({ onDone, onClose }: { onDone: () => void; onClose
         <div className="faces" role="radiogroup" aria-label={vi.menu.editProfile}>
           {PORTRAIT_IDS.map((id) => (
             <button key={id} type="button" role="radio" aria-checked={id === face} className="face" onClick={() => setFace(id)}>
-              <Portrait id={id} width={48} />
+              <Portrait id={id} width={40} />
             </button>
           ))}
         </div>
@@ -57,7 +58,7 @@ export function SkillInfo({ id, uses }: { id: SkillId; uses?: number }) {
   const text = vi.skills[id];
   return (
     <article className="ability" style={{ '--tone': SKILL_COLOUR[id] } as React.CSSProperties}>
-      <div className="crest"><Icon id={id} size={32} /></div>
+      <Hero id={id} />
       <div>
         <h3>{text.name} <small>{uses === undefined ? vi.rules.usesInRound(DEFAULT_RULES.uses[id]) : vi.rules.usesLeft(uses)}</small></h3>
         <p>{text.use}</p>

@@ -5,7 +5,7 @@
  */
 import { Application, Container, Sprite, Texture } from 'pixi.js';
 import {
-  battleValue, BUST_OVER, DEFAULT_RULES, HALF_LIMIT, handValue, type Disguise, type EventOf, type Face, type Seat, type Table, type TableCard, type TableEvent,
+  battleValue, BUST_OVER, DEFAULT_RULES, HALF_LIMIT, handValue, type Disguise, type EventOf, type Face, type Seat, type SkillId, type Table, type TableCard, type TableEvent,
 } from '../../engine/index.ts';
 import type { SeatView as SeatInfo } from '../../protocol/messages.ts';
 import { sfx } from '../audio/sfx.ts';
@@ -194,7 +194,7 @@ export class Stage {
     if (view.peek && this.#peeked.length === 0) this.#holdUp(view.peek);
     if (!view.peek && this.#peeked.length > 0) this.#putBack();
     if (view.contest === this.#minigame.contest) return;
-    if (view.contest) this.#minigame.open(view.contest, view.seats.map((s, seat) => ({ name: s.name, portrait: s.portrait, ...TEAM[this.#place(seat)] })), view.you);
+    if (view.contest) this.#minigame.open(view.contest, view.seats.map((s, seat) => ({ name: s.name, portrait: this.#face(seat), ...TEAM[this.#place(seat)] })), view.you);
     else this.#minigame.close();
   }
 
@@ -288,8 +288,20 @@ export class Stage {
     this.#deck.forEach((d, i) => (d.root.visible = table.deckCount > i * 8));
   }
 
+  /** The skill somebody shows the table: none in the tutorial's first round, and none while everyone is still picking. */
+  #skillOf(seat: Seat): SkillId | null {
+    const { table, plain } = this.#view;
+    if (!table || plain || table.round === 0 || table.phase === 'draft') return null;
+    return (this.#entrance?.seat === seat ? this.#entrance.mask : null)?.skill ?? table.seats[seat]!.skill;
+  }
+
+  /** Whose face it is: the girl of their skill, or else the portrait they chose. */
+  #face(seat: Seat): string {
+    return this.#skillOf(seat) ?? this.#view.seats[seat]?.portrait ?? '';
+  }
+
   #seat(seat: Seat, side: 'left' | 'center' | 'right', fighting: boolean): void {
-    const { table, seats, plain, goal, targets, chosenSeats } = this.#view;
+    const { table, seats, goal, targets, chosenSeats } = this.#view;
     const entrance = this.#entrance?.seat === seat ? this.#entrance : null;
     const s = table!.seats[seat]!;
     const info = seats[seat];
@@ -308,13 +320,13 @@ export class Stage {
     }
     this.#points[seat] ??= s.points;
     const open = !fighting && s.hand.length > 0 && s.hand.every((c) => c.faceUp); // in a battle the cards tell it
-    const { skill, uses } = entrance?.mask ?? s;
+    const { uses } = entrance?.mask ?? s;
     view.set({
       name: info?.name ?? '',
-      portrait: info?.portrait ?? '',
+      portrait: this.#face(seat),
       bot: info?.kind === 'bot',
       online: info?.online ?? true,
-      skill: table!.round > 0 && !plain ? skill : null,
+      skill: this.#skillOf(seat),
       uses,
       points: this.#points[seat],
       goal,
@@ -444,16 +456,13 @@ export class Stage {
         sfx.play('shuffle');
         banner(vi.table.round(e.round), C.gold, 0.95);
         this.#enthrone(e.host, vi.shouts.newHost(name(e.host)));
-        if (this.#view.plain) break;
-        e.skills.forEach((skill, seat) =>
-          this.#after(4.15 + seat * 0.16, () => {
-            this.#seats[seat]?.slab.juice(0.9);
-            this.fx.burst(this.#crest(seat), [SKILL_COLOUR[skill], C.cream], 8, 70);
-            sfx.play('tick', seat * 2);
-          }),
-        );
         break;
       }
+      case 'skillsDealt':
+        this.#arrange();
+        if (!this.#view.plain) e.skills.forEach((skill, seat) => this.#transform(seat, skill));
+        if (!this.#view.plain) sfx.play('unmask');
+        break;
       case 'cardDrawn': {
         this.#arrange();
         const card = this.#cards.get(e.cardId);
@@ -656,6 +665,21 @@ export class Stage {
       default:
         e satisfies never;
     }
+  }
+
+  /** Everyone turns into the girl of their skill at the same moment, in a flash. */
+  #transform(seat: Seat, skill: SkillId): void {
+    const place = this.#place(seat);
+    const at = seatSpot(place, this.bounds);
+    const slab = this.#seats[seat]?.slab;
+    slab?.hit([1, 1, 1], 1);
+    slab?.juice(1.4);
+    this.fx.burst(at, [SKILL_COLOUR[skill], C.cream, C.ink], 26, 150);
+    if (place === 'me') return; // the panel beside you says it already
+    // Beside them, because next to the edge of the screen there is no room above.
+    const side = place === 'left' || place === 'top' ? 1 : -1;
+    const look = { size: 2, colour: SKILL_COLOUR[skill], align: side > 0 ? 'left' : 'right', maxWidth: this.bounds.w / 2 - 70 } as const;
+    this.fx.say({ x: at.x + side * 50, y: at.y }, vi.skills[skill].name.toLocaleUpperCase('vi'), look, 1.7, 6);
   }
 
   #crest(seat: Seat): Point {
@@ -943,7 +967,7 @@ export class Stage {
     const name = root.addChild(new PixelText(title, { size: 3, colour: C.cream, pop: true, maxWidth: b.w - 260 }));
     const line = root.addChild(new PixelText(shout, { colour: C.cream, pop: true }));
     const hero = root.addChild(new Container());
-    void portrait(this.#view.seats[seat]?.portrait ?? '').then((art) => {
+    void portrait(this.#face(seat)).then((art) => {
       if (root.destroyed) return;
       const face = hero.addChild(new Sprite({ texture: Texture.from(art), anchor: 0.5 }));
       face.texture.source.scaleMode = 'nearest';

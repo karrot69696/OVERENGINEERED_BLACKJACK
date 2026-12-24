@@ -22,7 +22,7 @@ export function redact(e: TableEvent, viewer: number, { knownBy, table }: MatchS
     knownBy[ref.cardId]?.includes(viewer) ? ref : { ...ref, face: null };
 
   switch (e.t) {
-    case 'roundStarted': {
+    case 'skillsDealt': {
       const held = e.skills.map((skill, seat) => {
         const real = { skill, uses: e.uses[seat]!, disguise: e.disguises[seat]! };
         return seat === viewer ? real : fromOutside(real);
@@ -50,6 +50,7 @@ export function redact(e: TableEvent, viewer: number, { knownBy, table }: MatchS
 
     case 'cardsRevealed': // face-up for the whole table
     case 'poolTaken':
+    case 'roundStarted':
     case 'dealtBlackjack':
     case 'handsDealt':
     case 'playStarted':

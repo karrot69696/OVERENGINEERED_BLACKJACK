@@ -70,7 +70,7 @@ describe('conditions that are watched, not announced', () => {
     expect(askFor(m, 2).kind).toBe('react'); // seat 1 passed, so it is seat 2's turn to be asked
   });
 
-  it('asks Quay Xe about a hand that changes after its owner stood, before the next turn starts', () => {
+  it('asks Vùng Ký Ức about a hand that changes after its owner stood, before the next turn starts', () => {
     install({
       triggers: [onEvent('stood', { id: 'toy.push', when: (_g, e) => e.seat === 0, run: (g, e) => g.move(g.hand()[0]!.id, e.seat) })],
     });

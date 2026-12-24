@@ -10,7 +10,9 @@ import type { TableEvent } from '../engine/index.ts';
 export function durationOf(e: TableEvent): number {
   switch (e.t) {
     case 'roundStarted':
-      return 5000;
+      return 4200; // the new host
+    case 'skillsDealt':
+      return 2000; // everyone turns into their skill
     case 'cardDrawn':
       return { deal: 150, extra: 420, rewind: 220, hit: 620 }[e.reason];
     case 'dealtBlackjack':

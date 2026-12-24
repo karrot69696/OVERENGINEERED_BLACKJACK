@@ -5,7 +5,7 @@ const cost = (choice?: Choice): number => (modeIn(choice) === 'rewind' ? 1 : 0);
 const apply = (g: Ctx, choice?: Choice): void => (modeIn(choice) === 'rewind' ? g.rewind() : g.snapshot());
 
 /**
- * Quay Xe (Chronosphere): remember your hand for free, then spend a use to go
+ * Vùng Ký Ức: remember your hand for free, then spend a use to go
  * back to it. Snapshots store ranks only, so suits may differ and boosts are lost.
  */
 export const quayXe: Skill = {
