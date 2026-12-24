@@ -6,7 +6,7 @@ let context: AudioContext | null = null;
 let out: GainNode | null = null;
 let noise: AudioBuffer | null = null;
 
-/** Browsers only allow sound after a tap or key press, so this runs on the first one. */
+/** Browsers only allow sound after a tap, and an iPhone interrupts it whenever you leave the page. So every tap calls this. */
 export function wakeAudio(): AudioContext {
   if (!context) {
     context = new AudioContext({ latencyHint: 'interactive' });
@@ -17,7 +17,7 @@ export function wakeAudio(): AudioContext {
     const data = noise.getChannelData(0);
     for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
   }
-  if (context.state === 'suspended') void context.resume();
+  if (context.state !== 'running') void context.resume().catch(() => {});
   return context;
 }
 

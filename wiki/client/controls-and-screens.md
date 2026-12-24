@@ -44,7 +44,28 @@ server. The buttons themselves are drawn by [Hud](../../src/client/ui/hud.tsx).
   your next room starts with. In a room it is in the lobby and in the settings during a match, where only the room leader
   can change it and the others can read it. What a leader picks there is also remembered for their next room.
 - Ready-made phrases replace a chat. One person can send one every 1.2 seconds.
+
+## Phones
+
 - A phone held upright gets a message asking to turn it.
+- In a room the screen stays on. A phone that locks itself while others play loses its line, and
+  [a bot takes over](../server/rooms.md#what-happens-when).
+
+A phone on the same wifi as `npm run dev` visits without https, and browsers then refuse things that a published page may
+do. The game finds another way:
+
+| Refused without https | What happens instead |
+|---|---|
+| Keeping the screen on | It plays an empty video, because phones stay on during one. On an iPhone the video needs sound, so it gets silence |
+| Copying to the clipboard | It copies from a hidden text field. If that is refused too, it shows the link |
+| The phone's own menu for sending a link | The button copies the link |
+
+Two more things are different there, because `npm run dev` is made for the computer it runs on:
+
+- Vite loads a page again when its line drops. On a phone that waits until the player is back in the menu, or every locked
+  screen would cost them part of the match. So after a change to the code, a phone that slept still shows the old version:
+  reload it.
+- Phones get the code compressed and without source maps, 1 MB in place of 13.
 
 ## Decisions
 

@@ -23,6 +23,12 @@ Bots fill empty seats, so you can play alone. Phones and other computers on the 
 address it prints there, or send them the link from the room. Google sign-in only works on `localhost`, so they play as
 guests.
 
+If a phone cannot open it: it has to be on the same wifi, and guest networks often keep devices apart. A browser that asks
+for access to the local network needs a yes. The firewall of this computer has to let Node accept connections.
+
+If every page stays empty after `vite.config.ts` changed, for instance after a `git pull`, press `r` and Enter where
+`npm run dev` is running. Vite sometimes mixes up old and new files then.
+
 ## Add your art and music
 
 Drop files into these folders. Nothing else to change.
@@ -76,7 +82,7 @@ browsers built into Zalo, Messenger and similar apps, so people there play as gu
 | `npm run typecheck` | Types, including "did every new event and skill get handled everywhere?" | seconds |
 | `npm test` | Rules, skills, rooms, and hundreds of simulated matches: no leaked cards, none lost, identical after a restart | 10 s |
 | `npm run test:e2e` | The real server: sign-in, sockets, a full match, the database | 15 s |
-| `npm run test:browser` | Six real Chrome windows, two of them phones: four people in a match, one person against bots, one in the tutorial. Needs Google Chrome. | 1 to 2 min |
+| `npm run test:browser` | Six real Chrome windows, two of them phones as on a wifi: four people in a match, one person against bots, one in the tutorial. Needs Google Chrome. | 1 to 2 min |
 
 The last two start their own server, and Vite allows only one per folder. So run them one at a time, and not next to
 `npm run dev`.

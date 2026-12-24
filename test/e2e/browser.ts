@@ -1,7 +1,8 @@
 /**
  * The whole game through real browsers, three stories at the same time. Four
  * people, one of them on a phone, join a room in three different ways and click
- * their way through a match. Somebody plays three bots. Somebody takes the tutorial.
+ * their way through a match. Somebody plays three bots. Somebody takes the tutorial
+ * on a phone. The phones visit the way they do on a wifi, without https.
  *
  * Needs Google Chrome. Run with `npm run test:browser`. Set SHOTS=folder to
  * keep a picture of each kind of moment.
@@ -27,8 +28,17 @@ declare const lastdeal: {
   };
 };
 
+/** What the phones' pages keep for this test. */
+declare const phone: { lines: WebSocket[]; films: HTMLMediaElement[] };
+
+/** An address reserved for examples, which leads back to this computer. Browsers trust `localhost` with more than they trust a phone's page. */
+const WIFI = '192.0.2.1';
+
 const { url, stop, log } = await startServer(5198);
-const browser = await chromium.launch({ channel: 'chrome', args: ['--enable-gpu', '--use-angle=default'] });
+const browser = await chromium.launch({
+  channel: 'chrome',
+  args: ['--enable-gpu', '--use-angle=default', `--host-resolver-rules=MAP ${WIFI} localhost`],
+});
 const shots = process.env.SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
 const pictured = new Set<string>();
@@ -51,9 +61,26 @@ class Player {
         : { viewport: { width: 1280, height: 720 } },
     );
     await context.addInitScript(() => localStorage.setItem('lastdeal.settings', JSON.stringify({ pace: 20 })));
+    if (this.touch) {
+      await context.addInitScript(() => {
+        const kept: typeof phone = { lines: [], films: [] };
+        const { play } = HTMLMediaElement.prototype;
+        HTMLMediaElement.prototype.play = function () {
+          kept.films.push(this);
+          return play.call(this);
+        };
+        window.WebSocket = class extends WebSocket {
+          constructor(address: string | URL, protocols?: string | string[]) {
+            super(address, protocols);
+            kept.lines.push(this);
+          }
+        };
+        Object.assign(window, { phone: kept });
+      });
+    }
     this.page = await context.newPage();
     this.watch(this.page);
-    await this.page.goto(url + path);
+    await this.page.goto((this.touch ? url.replace('localhost', WIFI) : url) + path);
     return this;
   }
 
@@ -163,6 +190,12 @@ async function fourPeople(): Promise<void> {
   await an.picture('lobby');
   say('Bình joined by code, Chi and Dũng by link, and everyone sees everyone');
 
+  assert.equal(await dung.page.evaluate(() => isSecureContext), false, 'the phone is meant to visit without https');
+  await dung.press('copy');
+  await dung.page.locator('[data-id="copy"]', { hasText: 'ĐÃ CHÉP!' }).waitFor();
+  await dung.page.waitForFunction(() => phone.films.some((film) => !film.paused && film.readyState > 2));
+  say('Dũng’s phone can copy the link, and its screen stays on');
+
   await an.press('time-more');
   for (const p of everyone) await p.page.locator('[data-id="ask-time"]', { hasText: '90 giây' }).waitFor();
   assert.equal(await binh.page.locator('[data-id="time-more"]').count(), 0, 'only the leader may change the waiting time');
@@ -186,6 +219,15 @@ async function fourPeople(): Promise<void> {
   await chi.page.reload();
   await chi.page.waitForFunction(() => 'lastdeal' in window && lastdeal.game.view.value.table);
   say('reloading in the middle of a match returns to the table');
+
+  await dung.page.evaluate(() => {
+    Object.assign(window, { samePage: true });
+    for (const line of phone.lines.splice(0)) line.close();
+  });
+  await dung.page.waitForFunction(() => phone.lines.some((line) => line.readyState === WebSocket.OPEN));
+  await dung.page.waitForTimeout(1500); // Vite would have loaded the page again by now
+  assert(await dung.page.evaluate(() => 'samePage' in window), 'a phone that locks its screen has to load the page again');
+  say('a phone that loses its line comes back to the same page');
 
   await Promise.all(everyone.map((p) => p.play()));
   const results = await Promise.all(

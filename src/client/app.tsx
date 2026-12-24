@@ -1,6 +1,7 @@
 import { Component, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type { Seat } from '../engine/index.ts';
 import { CODE_PATTERN } from '../protocol/messages.ts';
+import { keepAwake } from './awake.ts';
 import type { Game } from './game/game.ts';
 import type { Stage } from './game/stage.ts';
 import { vi } from './i18n/vi.ts';
@@ -85,20 +86,6 @@ export function App({ game, stage, inspected }: { game: Game; stage: Stage; insp
       <div className="rotate" role="alert"><span>⟳</span>{vi.misc.rotate}</div>
     </>
   );
-}
-
-/** Waiting for others is no reason for the phone to lock itself. */
-function keepAwake(): () => void {
-  let lock: WakeLockSentinel | undefined;
-  const ask = async (): Promise<void> => {
-    if (!document.hidden) lock = await navigator.wakeLock?.request('screen').catch(() => undefined);
-  };
-  void ask();
-  document.addEventListener('visibilitychange', ask); // the lock is dropped whenever the page is hidden
-  return () => {
-    document.removeEventListener('visibilitychange', ask);
-    void lock?.release();
-  };
 }
 
 function Room({ code, game, inspected, onExit }: { code: string; game: Game; inspected: Store<Seat | null>; onExit: () => void }) {

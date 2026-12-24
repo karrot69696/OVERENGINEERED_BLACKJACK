@@ -7,7 +7,8 @@
 - To make one louder or quieter, change the `gain` numbers in its entry. Some are shared: Xì dách and Ngũ linh both play
   `jackpot`.
 - A new skill needs a sound with the skill's own name. The compiler asks for it.
-- Browsers allow no sound before the first tap or key press.
+- Browsers allow no sound before the first tap or key press. A finger counts when it lifts, not when it lands. An iPhone
+  also stops the sound when you leave the page, and the next tap brings it back.
 - Everyone sets the volume of effects and music for themselves.
 
 ## Using an audio file

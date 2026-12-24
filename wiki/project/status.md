@@ -9,7 +9,9 @@ statistics, and a phone layout.
 
 - Being online. It has never been published, so everything Cloudflare does only in the cloud is untested.
 - Signing in with a real Google key.
-- A phone on the same wifi, Safari and any iPhone, Firefox, Windows. Every test ran in Chrome on a Mac.
+- A real phone. Both kinds were imitated on a Mac, over its wifi address: Android in Chrome, the iPhone in Safari's
+  engine.
+- Firefox, and Windows.
 
 ## Waiting for the owner
 

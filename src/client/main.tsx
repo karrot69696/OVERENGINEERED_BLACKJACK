@@ -7,6 +7,7 @@ import { Game } from './game/game.ts';
 import { Stage } from './game/stage.ts';
 import { loadSession, session } from './net/api.ts';
 import { Store } from './store.ts';
+import { onTap } from './tap.ts';
 import './ui/ui.css';
 import { viewport } from './viewport.ts';
 
@@ -35,11 +36,22 @@ function fit(): void {
 fit();
 window.addEventListener('resize', fit);
 
-const firstTouch = (): void => {
+onTap(() => {
   wakeAudio();
   startMusic();
-};
-for (const type of ['pointerdown', 'keydown'] as const) window.addEventListener(type, firstTouch);
+});
+
+// A phone that locks its screen loses every connection, and Vite then loads the page again. The room gets its own line
+// back, so on a phone that waits until nobody is playing. On this computer it happens at once, as usual.
+if (!isSecureContext) {
+  import.meta.hot?.on('vite:ws:disconnect', () => new Promise<void>((reload) => {
+    const look = (): void => {
+      if (!game.view.value.room && !game.view.value.table) reload();
+    };
+    look();
+    game.view.subscribe(look);
+  }));
+}
 
 if (import.meta.env.DEV) Object.assign(window, { lastdeal: { game, stage, sfx } });
 

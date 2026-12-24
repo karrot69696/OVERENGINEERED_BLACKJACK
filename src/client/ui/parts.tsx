@@ -110,6 +110,19 @@ export function useCopied(): [boolean, (text: string) => void] {
   return [copied, (text) => {
     // There is no clipboard without https, and some in-app browsers refuse to use it.
     const done = navigator.clipboard?.writeText(text) ?? Promise.reject(new Error('no clipboard'));
-    void done.then(() => setCopied(true), () => window.prompt('', text));
+    void done.then(() => setCopied(true), () => (copySelected(text) ? setCopied(true) : window.prompt('', text)));
   }];
+}
+
+/** The way before there was a clipboard: select the text somewhere out of sight, and copy the selection. */
+function copySelected(text: string): boolean {
+  const field = document.createElement('textarea');
+  field.value = text;
+  field.readOnly = true; // or a phone opens its keyboard
+  field.style.cssText = 'position: fixed; top: -99px; user-select: text; -webkit-user-select: text;';
+  document.body.append(field);
+  field.select();
+  const done = document.execCommand('copy');
+  field.remove();
+  return done;
 }
