@@ -18,7 +18,7 @@ Per day, counted from 07:00 in Vietnam. Past a limit the game gives errors until
 | Writes to the database | 100,000 | about 20 |
 
 The first row was measured with simulated matches, minigames included. A race with four people takes about 260 messages and 10
-writes, the board about 200 and 7, but a match with minigames is over sooner.
+writes, a game on the board about 200 and 7, but a match with minigames is over sooner.
 Limits: [rooms](https://developers.cloudflare.com/durable-objects/platform/pricing/),
 [database](https://developers.cloudflare.com/d1/platform/pricing/),
 [files](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/).

@@ -8,9 +8,10 @@ which one. Then the round goes on where it stopped: same turn, same cards.
 | CHẠY NỢ `chayNo` | The cube runs by itself. Press to jump over spikes, onto stacks of chips and below signs | got furthest |
 | LÁCH LUẬT `lachLuat` | The cube flies by itself and falls. Every press is a beat of its wings, to get through the gaps in the columns | got furthest |
 | SỐT ĐẤT `sotDat` | Cubes slide over a plan of building plots. Every plot you cross is yours, also when it was somebody else's | has the most plots |
+| CƯỚP NGÔI `cuopNgoi` | One crown for all four. Wearing it earns gold, and whoever touches the one who wears it takes it | earned the most gold |
 
-The first two are **races**: everyone runs the same course, on their own. The third is played on **one board**, where one can
-take something from another.
+The first two are **races**: everyone runs the same course, on their own. The other two are played on **one board**, where one
+can take something from another.
 
 ```mermaid
 flowchart LR
@@ -37,9 +38,9 @@ flowchart LR
   soon as the line is back it counts again. A page that sleeps, on a locked phone for instance, does not steer. Its cube goes
   on from the last flag too.
 - **On the board**, a cube that nobody steers slides straight on to the edge and stays there. Its plots stay its own until
-  somebody crosses them. Nobody can turn while their line is down.
+  somebody crosses them, and its crown until somebody touches it. Nobody can turn while their line is down.
 - When everybody is gone, the match stops as always. The minigame starts over once somebody returns, on the same course or on
-  an empty board.
+  a board on which nothing has happened.
 
 ## The course of a race
 
@@ -56,12 +57,28 @@ flowchart LR
 
 ## The board
 
-- 15 by 9 plots, the same way up for everyone. Each starts in a corner of their own.
-- Time goes in beats, six in a second. In every beat every cube moves by one plot, always straight on until it is told to turn.
-- Whoever arrives on a plot has it. When several arrive on it in the same beat, it stays as it was.
+- 15 by 9 tiles, the same way up for everyone. Each starts in a corner of their own.
+- Time goes in beats, six in a second. In every beat every cube moves by one tile, always straight on until it is told to turn.
 - The edge stops a cube until its player chooses another way. Nobody can turn into the edge.
 - A turn happens in the next beat. Two more can wait behind it, so a quick "up, left" turns around into the next lane.
 - The first way can be chosen during the countdown, and changed until just before the start.
+
+### Plots
+
+In SỐT ĐẤT, whoever arrives on a plot has it. When several arrive on it in the same beat, it stays as it was.
+
+### The crown
+
+- In CƯỚP NGÔI the crown lies in the middle, equally far from every corner. Whoever gets there first puts it on, and from then
+  on it is always on somebody's head.
+- Its wearer gets one gold in every beat.
+- A touch takes it away. Cubes on neighbouring tiles touch, because that is what it looks like. When several touch the wearer in
+  the same beat, chance picks one of them.
+- Whoever has been robbed sees stars for a second. They cannot move and cannot take the crown, but they can already say where to
+  go next.
+- For one and a half seconds after that, nobody can take it from the new wearer. Rays around the cube say so.
+- The crown is heavy. Its wearer stands still in every sixth beat, so everybody else is a little faster.
+- A cube that has never moved cannot take it. Nobody gets gold for doing nothing, not even when the crown comes to them.
 
 ## Who moves what
 
@@ -78,15 +95,19 @@ the cube is.
 **On the board** the server moves everyone. A page only says "in this beat I turn left".
 
 - The board follows from everybody's turns and from nothing else. So the server sends the turns only, and every page works out
-  the same board with the same code, [Arena](../../src/engine/minigames/arena.ts). Who has how many plots in the end is what
-  the server worked out itself. A modified browser can steer like a bot, but it cannot be faster or anywhere else.
+  the same board with the same code, [Arena](../../src/engine/minigames/arena.ts). Who has how many plots or how much gold in
+  the end is what the server worked out itself. A modified browser can steer like a bot, but it cannot be faster or anywhere
+  else.
 - Your own turns happen on your page at once. The server lets a turn count for the beat it was made in, as long as it hears of
   it within 4 beats, two thirds of a second. A later one counts from the first beat that is still open, and your cube slides
   over to where it belongs.
 - On your page the others go straight on until the news of a turn arrives, and then slide over. That is why a plot turns into
-  their colour only when they are nearly on it, and into yours sooner.
-- What a bot does follows from the board as it was 5 beats before. No turn can come late enough to change that, so bots never
-  take back a move, and nothing has to be sent about them.
+  their colour only when they are nearly on it, and into yours sooner. The crown changes heads at the end of a beat.
+- When a message takes a tenth of a second or more each way, a page shows a robbery now and then that has not happened, about
+  one in ten in simulated games. Then the crown goes back without a word.
+- What a bot does follows from an older board, so nothing has to be sent about it. In SỐT ĐẤT that board is 5 beats old, and no
+  turn can come late enough to change it. In CƯỚP NGÔI it is 3 beats old, because whoever is slower than that catches nobody. So
+  a turn that comes very late can change what a bot has done, and then its cube slides over like everybody else's.
 
 ## Trying them out
 
@@ -99,11 +120,13 @@ it. The published game has no such switch, and its server ignores the message.
 - Its id goes into [RACE_IDS](../../src/engine/minigames/index.ts) or [ARENA_IDS](../../src/engine/minigames/index.ts), and
   `npm run typecheck` names most of the rest.
 - [Course](../../src/engine/minigames/course.ts), [Runner](../../src/engine/minigames/runner.ts) and
-  [pilotFor](../../src/engine/minigames/pilot.ts) are for races. [Arena](../../src/engine/minigames/arena.ts),
-  [grid.ts](../../src/engine/minigames/grid.ts) and [rivalTurn](../../src/engine/minigames/rival.ts) are for the board.
+  [pilotFor](../../src/engine/minigames/pilot.ts) are for races. [grid.ts](../../src/engine/minigames/grid.ts) and
+  [Arena](../../src/engine/minigames/arena.ts) are for every game on the board. Each has a file with its own rules, like
+  [land.ts](../../src/engine/minigames/land.ts) and [court.ts](../../src/engine/minigames/court.ts), and one for its bot.
 - On the page, a [Contest](../../src/client/game/minigame/contest.ts) knows how the game stands and a
   [Scene](../../src/client/game/minigame/show.ts) draws it. The curtain, the countdown, the clock, the ranking and the results
-  are there for every game.
+  are there for every game. [Scramble](../../src/client/game/minigame/scramble.ts) and
+  [Floor](../../src/client/game/minigame/floor.ts) are what games on the board have in common.
 
 ## Decisions
 
@@ -113,8 +136,10 @@ it. The published game has no such switch, and its server ignores the message.
 - **Owner:** somebody who is disconnected scores 0 and never holds up the game.
 - **Owner:** in a race the server sends one number for the course, every browser runs its own cube, and the server only checks
   what is possible. Whoever crashes goes back to the last flag, and the furthest distance wins.
-- **Owner:** on the board you own the tiles you move over, you can take those of others, and most tiles at the end win. The
-  server moves everyone.
+- **Owner:** in SỐT ĐẤT you own the tiles you move over, you can take those of others, and most tiles at the end win.
+- **Owner:** in CƯỚP NGÔI holding the crown earns points over time. Touching the holder stuns them briefly and steals it, and
+  after a steal the crown is safe for a short while. The holder is slightly slower, so they can be caught.
+- **Owner:** on the board the server moves everyone.
 - **Owner:** art and names of our own, none from the games that gave the idea.
 - **Owner:** a score of 0 earns nothing, no bot takes over, the waiting time changes nothing here, and a minigame that everybody
   left starts over.
@@ -123,5 +148,7 @@ it. The published game has no such switch, and its server ignores the message.
 - The course has to be hard enough that two perfect runs are rare, because they are a tie.
 - The server does not send the board six times a second, although it might: turns are far fewer, and nobody has to wait for an
   answer to see their own cube obey.
+- The numbers of CƯỚP NGÔI were chosen so that the crown moves on every three seconds or so, and hardly anyone never has it.
 - Speeds, the length of a jump, what a crash costs, how far flags are apart, the size of the board, cubes that slide through each
-  other, and what happens when two arrive in the same beat are details that nobody has asked for.
+  other, and what happens when two arrive in the same beat are details that nobody has asked for. In CƯỚP NGÔI so are where the
+  crown lies at first, what counts as a touch, and how much gold, daze, protection and weight there is.

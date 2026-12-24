@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { MINIGAME_IDS, rewardsOf, type ArenaGame, type MinigameId, type RaceGame } from '../src/engine/index.ts';
-import { finalTiles } from '../src/engine/minigames/arena.ts';
+import { finalScores } from '../src/engine/minigames/arena.ts';
 import { LATE_MS, type Turn } from '../src/engine/minigames/grid.ts';
 import { botMetres } from '../src/engine/minigames/pilot.ts';
 import { reach, stepsIn } from '../src/engine/minigames/runner.ts';
@@ -201,7 +201,7 @@ describe('on a board', () => {
     w.turn('an', 'left');
     w.turn('binh', 'down');
     at(31);
-    const scores = finalTiles(minigame as ArenaGame, [false, false, true, true], [turns([6, 'right'], [15, 'up'], [168, 'left']), turns([6, 'up'], [168, 'down']), [], []]);
+    const scores = finalScores(minigame as ArenaGame, [false, false, true, true], [turns([6, 'right'], [15, 'up'], [168, 'left']), turns([6, 'up'], [168, 'down']), [], []]);
     expect(scores.every((tiles) => tiles > 3)).toBe(true);
     expect(points().map((p, i) => p - before[i]!)).toEqual(rewardsOf(scores, [3, 2, 1]));
     expect(an.waiting.asks[0]).toMatchObject({ kind: 'action', skill: { blocked: 'noUses' } }); // still An's turn
@@ -284,6 +284,37 @@ describe('on a board', () => {
     const message = (turn: object): string => JSON.stringify({ t: 'turn', ask: 1, turn });
     expect(parseClientMessage(message({ beat: 3, dir: 'up' }))).toEqual({ t: 'turn', ask: 1, turn: { beat: 3, dir: 'up' } });
     for (const bad of [{ beat: -1, dir: 'up' }, { beat: 1.5, dir: 'up' }, { beat: 3, dir: 'north' }, { beat: 3 }, { beat: 3, dir: 'up', x: 1 }]) expect(parseClientMessage(message(bad))).toBeNull();
+  });
+});
+
+describe('at court', () => {
+  beforeEach(() => begin('cuopNgoi'));
+
+  it('the points follow from the turns here too', () => {
+    const { minigame } = an.table!;
+    const before = points();
+    expect([w.turn('an', 'right', 0), w.turn('binh', 'up', 0)]).toEqual(['soon', 'soon']); // during the countdown
+    at(1.2);
+    w.turn('an', 'up', 7);
+    at(31);
+    const scores = finalScores(minigame as ArenaGame, [false, false, true, true], [[{ beat: 0, dir: 'right' }, { beat: 7, dir: 'up' }], [{ beat: 0, dir: 'up' }], [], []]);
+    expect(scores[0]).toBeGreaterThan(0);
+    expect(scores.reduce((a, b) => a + b)).toBeGreaterThan(165); // the crown is never without a head once somebody has it
+    expect(points().map((p, i) => p - before[i]!)).toEqual(rewardsOf(scores, [3, 2, 1]));
+    expect(an.table!.minigame).toBeNull();
+  });
+
+  it('whoever drops out with the crown on loses it to the others, and gets nothing', () => {
+    const before = points();
+    w.turn('an', 'right', 0);
+    at(1.2);
+    w.turn('an', 'up', 7);
+    at(2.5);
+    w.drop('an');
+    at(31);
+    expect(binh.log).toContain('minigameEnded');
+    expect(points()[0]).toBe(before[0]);
+    expect(points().filter((p, seat) => p > before[seat]!).length).toBeGreaterThan(0);
   });
 });
 

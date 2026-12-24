@@ -1,44 +1,46 @@
 /**
- * A board of tiles on which everybody moves at the same time, one tile in every beat. Whoever slides onto a tile owns it,
- * until somebody else does.
+ * A board of tiles on which everybody moves at the same time, one tile in every beat. What that is good for is up to the
+ * game: `land.ts` and `court.ts` have the rules.
  *
  * Nobody ever says where a cube is. The board follows from the turns that everybody makes and from nothing else, so the
  * server and every page work it out for themselves and come to the same result. A turn that arrives late is no trouble:
  * whatever happened since is worked out again.
  */
 import type { Seat } from '../table.ts';
-import { beatsIn, beyond, COLUMNS, LATE, ROWS, tileAt, type Land, type Slider, type Turn } from './grid.ts';
-import type { ArenaGame } from './index.ts';
-import { rivalTurn } from './rival.ts';
+import { court, type Court } from './court.ts';
+import { beatsIn, LATE, type Play, type Turn } from './grid.ts';
+import type { ArenaGame, ArenaId } from './index.ts';
+import { land, type Land } from './land.ts';
+
+/** What the board of each game knows. */
+export interface Boards {
+  sotDat: Land;
+  cuopNgoi: Court;
+}
+export const PLAYS: { [Id in ArenaId]: Play<Boards[Id]> } = { sotDat: land, cuopNgoi: court };
 
 /** Whatever comes this many beats after the last moment at which it could still count is not worth doing any more. */
 const TOO_LATE = 8;
 
-/** Everyone starts in a corner of their own, on a tile that is theirs already. */
-const START: Land = (() => {
-  const [right, bottom] = [COLUMNS - 1, ROWS - 1];
-  const sliders = [[0, bottom], [right, bottom], [right, 0], [0, 0]].map(([x, y]) => ({ x: x!, y: y!, dir: null }));
-  const owners = Array<Seat | null>(COLUMNS * ROWS).fill(null);
-  sliders.forEach(({ x, y }, seat) => (owners[tileAt(x, y)] = seat));
-  return { owners, sliders };
-})();
+const allBeats = ({ playMs }: { playMs: number }): number => Math.round(beatsIn(playMs));
 
-const allBeats = ({ playMs }: ArenaGame): number => Math.round(beatsIn(playMs));
-
-export class Arena {
+export class Arena<Id extends ArenaId = ArenaId> {
   /** How many beats the whole game has. */
   readonly beats: number;
-  readonly #game: ArenaGame;
+  readonly #seed: number;
+  readonly #play: Play<Boards[Id]>;
   readonly #bots: readonly boolean[];
   readonly #turns: (readonly Turn[])[];
   /** The board after 0, 1, 2… beats, as far as anybody has asked for it. */
-  readonly #past: Land[] = [START];
+  readonly #past: Boards[Id][];
 
-  constructor(game: ArenaGame, bots: readonly boolean[]) {
+  constructor(game: ArenaGame<Id>, bots: readonly boolean[]) {
     this.beats = allBeats(game);
-    this.#game = game;
+    this.#seed = game.seed;
+    this.#play = PLAYS[game.game as Id];
     this.#bots = bots;
     this.#turns = bots.map(() => []);
+    this.#past = [this.#play.start];
   }
 
   /** Every turn somebody has made so far, each one in a later beat than the one before. */
@@ -52,35 +54,22 @@ export class Arena {
   }
 
   /** The board after so many beats. */
-  at(beat: number): Land {
+  at(beat: number): Boards[Id] {
     const n = Math.max(0, Math.min(beat, this.beats));
     while (this.#past.length <= n) this.#past.push(this.#next());
     return this.#past[n]!;
   }
 
-  /** How many tiles everyone has after so many beats. Somebody who never moved is not playing. */
-  tiles(beat: number): number[] {
-    const { owners, sliders } = this.at(beat);
-    return sliders.map(({ dir }, seat) => (dir === null ? 0 : owners.filter((owner) => owner === seat).length));
+  /** How well everyone has done after so many beats. Somebody who never moved is not playing. */
+  scores(beat: number): number[] {
+    const board = this.at(beat);
+    return board.sliders.map(({ dir }, seat) => (dir === null ? 0 : this.#play.score(board, seat)));
   }
 
-  #next(): Land {
+  #next(): Boards[Id] {
     const beat = this.#past.length - 1;
-    const { owners, sliders } = this.#past[beat]!;
-    const arrived = new Map<number, Seat | null>();
-    const moved = sliders.map((slider, seat): Slider => {
-      const wish = this.#bots[seat] ? rivalTurn(this.#game, seat, this.#past) : this.#turns[seat]!.find((t) => t.beat === beat)?.dir;
-      const dir = wish && beyond(slider, wish) ? wish : slider.dir; // nobody turns into a wall
-      const to = dir && beyond(slider, dir);
-      if (!to) return { ...slider, dir };
-      const tile = tileAt(to.x, to.y);
-      arrived.set(tile, arrived.has(tile) ? null : seat);
-      return { ...to, dir };
-    });
-    const now = owners.slice();
-    // When several arrive at the same moment nobody gets it, and the tile stays as it was.
-    for (const [tile, seat] of arrived) if (seat !== null) now[tile] = seat;
-    return { owners: now, sliders: moved };
+    const wishes = this.#bots.map((bot, seat) => (bot ? this.#play.bot(this.#seed, seat, this.#past) : (this.#turns[seat]!.find((t) => t.beat === beat)?.dir ?? null)));
+    return this.#play.next(this.#past[beat]!, beat, wishes, this.#seed);
   }
 }
 
@@ -96,8 +85,8 @@ export function settleTurn(game: ArenaGame, turns: readonly Turn[], { beat, dir 
 }
 
 /** What everyone has when time is up, bots included. */
-export function finalTiles(game: ArenaGame, bots: readonly boolean[], turns: readonly (readonly Turn[])[]): number[] {
+export function finalScores(game: ArenaGame, bots: readonly boolean[], turns: readonly (readonly Turn[])[]): number[] {
   const arena = new Arena(game, bots);
   turns.forEach((list, seat) => arena.steer(seat, list));
-  return arena.tiles(arena.beats);
+  return arena.scores(arena.beats);
 }

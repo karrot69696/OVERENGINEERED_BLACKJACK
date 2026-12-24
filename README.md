@@ -81,11 +81,14 @@ browsers built into Zalo, Messenger and similar apps, so people there play as gu
 |---|---|---|
 | `npm run typecheck` | Types, including "did every new event and skill get handled everywhere?" | seconds |
 | `npm test` | Rules, skills, rooms, and hundreds of simulated matches: no leaked cards, none lost, identical after a restart | 20 s |
-| `npm run test:e2e` | The real server: sign-in, sockets, a full match, a race and a board, the database | 50 s |
+| `npm run test:e2e` | The real server: sign-in, sockets, a full match, a race and both boards, the database | 50 s |
 | `npm run test:browser` | Real Chrome windows, some of them phones as on a wifi: four people in a match, one person against bots, one in the tutorial, two in each minigame. Needs Google Chrome, and a computer that is not busy with anything else. | 3 to 4 min |
 
 The last two start their own server, and Vite allows only one per folder. So run them one at a time, and not next to
 `npm run dev`.
+
+The browser test can also play single stories: `npm run test:browser -- cuopNgoi tutorial`. They are called `match`, `bots`,
+`tutorial`, and like the minigames.
 
 `npm test` also checks that the registry and the wiki still match the code.
 

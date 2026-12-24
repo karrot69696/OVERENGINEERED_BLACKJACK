@@ -24,7 +24,7 @@ import {
   type Seat,
   type Tally,
 } from '../engine/index.ts';
-import { finalTiles, settleTurn } from '../engine/minigames/arena.ts';
+import { finalScores, settleTurn } from '../engine/minigames/arena.ts';
 import { LATE_MS, type Turn } from '../engine/minigames/grid.ts';
 import { isRace } from '../engine/minigames/index.ts';
 import { metresOf, reach, stepsIn, type Runner } from '../engine/minigames/runner.ts';
@@ -299,7 +299,7 @@ export class RoomCore {
     const known = <T>(kept: Record<number, T>): (T | undefined)[] => table.seats.map((_, seat) => kept[asks.find((a) => a.seat === seat)?.id ?? -1]);
     const reached = isRace(table.minigame!)
       ? known(state.runs).map((run) => (run ? metresOf(run) : 0))
-      : finalTiles(table.minigame!, table.seats.map((_, seat) => !this.#playerAt(seat)), known(state.turns).map((turns) => turns ?? []));
+      : finalScores(table.minigame!, table.seats.map((_, seat) => !this.#playerAt(seat)), known(state.turns).map((turns) => turns ?? []));
     return reached.map((score, seat) => (typeof this.#playerAt(seat)?.awaySince === 'number' ? 0 : score));
   }
 

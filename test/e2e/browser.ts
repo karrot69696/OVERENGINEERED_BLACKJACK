@@ -5,8 +5,9 @@
  * Somebody takes the tutorial on a phone. The phones visit the way they do on a
  * wifi, without https.
  *
- * Needs Google Chrome. Run with `npm run test:browser`. Set SHOTS=folder to
- * keep a picture of each kind of moment.
+ * Needs Google Chrome. Run with `npm run test:browser`, or with the names of
+ * some stories behind it, like `npm run test:browser -- cuopNgoi tutorial`.
+ * Set SHOTS=folder to keep a picture of each kind of moment.
  */
 import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
@@ -14,7 +15,7 @@ import { chromium, type Page } from 'playwright-core';
 import type { Contest } from '../../src/client/game/minigame/contest.ts';
 import type { Race } from '../../src/client/game/minigame/race.ts';
 import type { Scramble } from '../../src/client/game/minigame/scramble.ts';
-import type { MinigameId, Table, TableEvent } from '../../src/engine/index.ts';
+import { isRace, type MinigameId, type Table, type TableEvent } from '../../src/engine/index.ts';
 import type { Dir } from '../../src/engine/minigames/grid.ts';
 import type { ClientMessage, RoomView } from '../../src/protocol/messages.ts';
 import { startServer } from './server.ts';
@@ -102,7 +103,7 @@ class Player {
   }
 
   watch(page: Page): void {
-    page.setDefaultTimeout(15_000);
+    page.setDefaultTimeout(45_000); // six pages that load at once keep a busy computer waiting
     page.on('console', (m) => ['error', 'warning'].includes(m.type()) && this.problems.push(m.text()));
     page.on('pageerror', (e) => this.problems.push(e.stack ?? e.message));
   }
@@ -157,9 +158,18 @@ class Player {
       return contest!.scores[room!.you!]!;
     });
 
-  /** Whose each tile was after so many beats, as this page has it. */
-  boardAfter = (beat: number): Promise<string> =>
-    this.page.evaluate((n) => (lastdeal.game.view.value.contest as Scramble).arena.at(n).owners.map((owner) => owner ?? '.').join(''), beat);
+  /** What the board looked like after so many beats, as this page has it. */
+  boardAfter = (beat: number): Promise<string> => this.page.evaluate((n) => JSON.stringify((lastdeal.game.view.value.contest as Scramble).arena.at(n)), beat);
+
+  /** How often they have turned on the board so far. */
+  turns = (): Promise<number> =>
+    this.page.evaluate(() => {
+      const { contest, room } = lastdeal.game.view.value;
+      const { arena } = contest as Scramble;
+      const beats = Math.floor((contest!.elapsed(performance.now()) * 6) / 1000);
+      const ways = Array.from({ length: beats + 1 }, (_, n) => arena.at(n).sliders[room!.you!]!.dir);
+      return ways.filter((way, n) => n > 0 && way !== ways[n - 1]).length;
+    });
 
   /** A real finger on the glass, so that the browser has its say about what that means. */
   async swipe(dx: number, dy: number): Promise<void> {
@@ -176,7 +186,7 @@ class Player {
   async steer(): Promise<void> {
     await this.page.evaluate(async ([from, touch]) => {
       const { pilotFor } = (await import(`${from}/pilot.ts`)) as typeof import('../../src/engine/minigames/pilot.ts');
-      const { rivalTurn } = (await import(`${from}/rival.ts`)) as typeof import('../../src/engine/minigames/rival.ts');
+      const { PLAYS } = (await import(`${from}/arena.ts`)) as typeof import('../../src/engine/minigames/arena.ts');
       const { view } = lastdeal.game;
       const contest = view.value.contest as Race | Scramble;
       const you = view.value.room!.you!;
@@ -194,12 +204,13 @@ class Player {
       } else {
         const keys: Record<Dir, string> = { up: 'ArrowUp', right: 'KeyD', down: 'KeyS', left: 'ArrowLeft' };
         const ways: Record<Dir, [number, number]> = { up: [0, -30], right: [30, 0], down: [0, 30], left: [-30, 0] };
+        const { bot } = PLAYS[contest.game.game];
         let beat = 0;
         look = () => {
           const now = Math.floor((contest.elapsed(performance.now()) * 6) / 1000);
           if (now === beat || now >= contest.arena.beats) return;
           beat = now;
-          const way = rivalTurn({ ...contest.game, seed: you }, you, Array.from({ length: now + 1 }, (_, n) => contest.arena.at(n)));
+          const way = bot(you, you, Array.from({ length: now + 1 }, (_, n) => contest.arena.at(n)) as never);
           if (!way) return;
           if (touch) finger('pointerdown'), finger('pointermove', ...ways[way]), finger('pointerup');
           else key('keydown', keys[way]), key('keyup', keys[way]);
@@ -221,10 +232,10 @@ class Player {
     await this.page.waitForFunction(() => 'ended' in window && !lastdeal.game.view.value.busy, null, { timeout: 60_000 });
     return this.page.evaluate(() => {
       const { log, table } = lastdeal.game.view.value;
-      const line = log.map((l) => l.text).findLast((text) => / (m|lô), /.test(text))!;
+      const line = log.map((l) => l.text).findLast((text) => / (m|lô|vàng), /.test(text))!;
       return {
         seen: (window as unknown as { ended: number[] }).ended,
-        told: [...line.matchAll(/(\d+) (m|lô)/g)].map((m) => Number(m[1])),
+        told: [...line.matchAll(/(\d+) (m|lô|vàng)/g)].map((m) => Number(m[1])),
         points: table!.seats.map((s) => s.points),
       };
     });
@@ -403,7 +414,7 @@ async function onePersonAndBots(): Promise<void> {
 async function minigame(game: MinigameId, ...troubles: ('page' | 'line')[]): Promise<void> {
   const TROUBLE = 3_000; // after so many milliseconds
   const PLAY = troubles.includes('page') ? 24_000 : 12_000; // a slow computer takes a while to load a page again
-  const onBoard = game === 'sotDat';
+  const onBoard = !isRace({ game });
   const lan = await new Player('Lan').open('/');
   await lan.press('create');
   await lan.introduce();
@@ -439,7 +450,7 @@ async function minigame(game: MinigameId, ...troubles: ('page' | 'line')[]): Pro
   if (!onBoard) await Promise.all([lan.page.keyboard.press('Space'), huy.page.touchscreen.tap(400, 200)]);
   await Promise.all(both.map((p) => p.steer()));
   await huy.momentAt(TROUBLE);
-  assert((await huy.score()) > 5, 'Huy’s finger does nothing');
+  assert(onBoard ? (await huy.turns()) > 1 : (await huy.score()) > 5, 'Huy’s finger does nothing');
   for (const trouble of troubles) {
     const before = await huy.score();
     if (trouble === 'page') {
@@ -531,13 +542,28 @@ async function tutorial(): Promise<void> {
   say('the tutorial, by tapping, from the menu and back to it, with a look at another tab in between');
 }
 
+const STORIES = {
+  match: fourPeople,
+  bots: onePersonAndBots,
+  tutorial,
+  chayNo: () => minigame('chayNo', 'page'),
+  lachLuat: () => minigame('lachLuat', 'line'),
+  sotDat: () => minigame('sotDat', 'page', 'line'),
+  cuopNgoi: () => minigame('cuopNgoi', 'line'),
+} satisfies Record<MinigameId, () => Promise<void>> & Record<string, () => Promise<void>>;
+type Story = keyof typeof STORIES;
+
+/** One after the other, and only those somebody asked for. */
+async function tell(...stories: Story[]): Promise<void> {
+  const wanted = process.argv.slice(2);
+  for (const story of stories) if (wanted.length === 0 || wanted.includes(story)) await STORIES[story]();
+}
+
 try {
+  const unknown = process.argv.slice(2).filter((name) => !(name in STORIES));
+  assert.deepEqual(unknown, [], `there are only these stories: ${Object.keys(STORIES).join(', ')}`);
   // Minigames go by the real clock, so the computer has to keep up. Six pages at a time are what a laptop can draw.
-  await Promise.all([
-    fourPeople().then(() => minigame('sotDat', 'page', 'line')),
-    tutorial().then(() => minigame('chayNo', 'page')).then(() => minigame('lachLuat', 'line')),
-    onePersonAndBots(),
-  ]);
+  await Promise.all([tell('match', 'sotDat'), tell('tutorial', 'chayNo', 'lachLuat', 'cuopNgoi'), tell('bots')]);
   say('nothing in anyone’s console');
 } catch (e) {
   console.error(log().slice(-1500));

@@ -2,7 +2,7 @@
 
 ## Done
 
-The whole game: rooms by link, four players or bots, every skill of the original and six more, three
+The whole game: rooms by link, four players or bots, every skill of the original and six more, four
 [minigames](../game/minigames.md), a tutorial, sound, statistics, and a phone layout.
 
 ## Never tried for real
@@ -25,9 +25,6 @@ The whole game: rooms by link, four players or bots, every skill of the original
 ## Not built
 
 - Playing audio files as sound effects, see [sound](../client/sound.md#using-an-audio-file).
-- One more minigame, *CƯỚP NGÔI*. **Owner:** it comes when SỐT ĐẤT is approved. One crown lies on the board, and wearing it
-  earns points over time. Whoever touches the one who wears it stuns them for a moment and takes it. After that nobody can take
-  it back for a short while. The crown makes you a bit slower. The server moves everyone.
 
 ## Where the game came from
 

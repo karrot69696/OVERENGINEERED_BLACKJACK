@@ -50,13 +50,19 @@ flowchart LR
   round. Behind it the table is not even drawn, so a slow phone has everything it can do for the game.
 - Everyone has the colour of their place at your table: you are gold, and from your right on blue, pink and green. In a race your
   own cube is in front and in full colour, and the others are faint. For spectators nobody is.
-- On the board nobody is faint, because everybody matters. Your own cube is the one with the arrow. Every plot carries the suit
-  of its owner too, for whoever cannot tell the colours apart, and jumps when it changes hands. Taking several in a row from
-  others is a SANG TÊN!
+- On the board nobody is faint, because everybody matters. Your own cube is the one with the arrow.
+- Every plot carries the suit of its owner too, for whoever cannot tell the colours apart, and jumps when it changes hands. Taking
+  several in a row from others is a SANG TÊN!
+- The crown flies from head to head. Rays turn around its new wearer as long as nobody can take it, and flicker before they go
+  out. Whoever has been robbed sways, with stars around their head. The wearer does not stop dead before a rest but slows down,
+  and ducks to get going again.
+- What happens to you there is said in big letters: LÊN NGÔI! when you take the crown from the floor, SOÁN NGÔI! from somebody
+  else, and MẤT NGÔI! when it is gone. They stay on the board, and look for a spot where they hide neither cube.
 - A cube follows the server's idea of time and never the drawing. A device that draws fewer pictures sees the same run.
 - The results go from the last to the first. Everyone stands on as many chips as they got points, and the winner is ANH CẢ.
 - Nothing is drawn after the games that gave the idea. The course is a casino at night: spades, chips and signs, and for flying
-  the columns of a courthouse. The board is a plan of building plots, spread out on the green cloth of the table.
+  the columns of a courthouse. One board is a plan of building plots, spread out on the green cloth of the table. The other is
+  the floor of a palace, with the star of a Đông Sơn drum in it.
 
 ## Numbers and words come after the picture
 

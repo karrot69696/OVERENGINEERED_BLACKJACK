@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { ArenaGame } from '../src/engine/index.ts';
-import { finalTiles, settleTurn } from '../src/engine/minigames/arena.ts';
+import { ARENA_IDS, type ArenaGame, type ArenaId } from '../src/engine/index.ts';
+import { finalScores, settleTurn } from '../src/engine/minigames/arena.ts';
+import { DAZE, SAFE } from '../src/engine/minigames/court.ts';
 import { beatsIn, COLUMNS, DIRS, ROWS, tileAt, type Turn } from '../src/engine/minigames/grid.ts';
 import { chance } from '../src/engine/minigames/pilot.ts';
-import { Scramble } from '../src/client/game/minigame/scramble.ts';
+import { CrownHunt } from '../src/client/game/minigame/crownHunt.ts';
+import { LandRush } from '../src/client/game/minigame/landRush.ts';
 
 const PLAY = 30_000;
 const START = 5000;
@@ -11,14 +13,27 @@ const BEAT = 1000 / 6;
 const FRAME = 1000 / 60;
 const BOTTOM = ROWS - 1;
 const PEOPLE = [false, false, false, false];
-const game = (seed = 5): ArenaGame => ({ game: 'sotDat', seed, playMs: PLAY });
+const start = <Id extends ArenaId>(id: Id): ArenaGame<Id> => ({ game: id, seed: 5, playMs: PLAY }) as ArenaGame<Id>;
+const game = start('sotDat');
+/** How a page sees each of the games. */
+const PAGES = {
+  sotDat: (...rest: Rest) => new LandRush(game, ...rest),
+  cuopNgoi: (...rest: Rest) => new CrownHunt(start('cuopNgoi'), ...rest),
+} satisfies Record<ArenaId, unknown>;
+type Rest = [bots: readonly boolean[], you: number | null, report: (turn: Turn) => boolean];
 /** So many beats after the start, and a hair, so that whole beats are over. */
 const at = (beat: number): number => START + beat * BEAT + 1e-6;
 
 /** One page with the board on it. */
-function page({ you = 0, bots = PEOPLE, line = true }: { you?: number | null; bots?: boolean[]; line?: boolean } = {}) {
+const page = (o: Options = {}) => pageOf('sotDat', o);
+interface Options {
+  you?: number | null;
+  bots?: boolean[];
+  line?: boolean;
+}
+function pageOf<Id extends ArenaId>(id: Id, { you = 0, bots = PEOPLE, line = true }: Options = {}) {
   const sent: Turn[] = [];
-  const board = new Scramble(game(), bots, you, (turn) => line && sent.push(turn) > 0);
+  const board = PAGES[id](bots, you, (turn) => line && sent.push(turn) > 0) as ReturnType<(typeof PAGES)[Id]>;
   board.start(START + PLAY, [], 0);
   const watch = (from: number, to: number): void => {
     for (let now = at(from); now <= at(to); now += FRAME) board.update(now);
@@ -161,7 +176,87 @@ describe('the board on a page', () => {
     board.turn('up');
     watch(3, 181);
     expect(sent).toEqual([]);
-    expect(board).toMatchObject({ idle: false, heading: null, scores: finalTiles(game(), [true, true, true, true], [[], [], [], []]) });
+    expect(board).toMatchObject({ idle: false, heading: null, scores: finalScores(game, [true, true, true, true], [[], [], [], []]) });
+  });
+});
+
+describe('the crown on a page', () => {
+  /** Seat 0 fetches the crown in beat 11 and goes to the left with it. */
+  const RUSH: Turn[] = [{ beat: 0, dir: 'right' }, { beat: 7, dir: 'up' }, { beat: 11, dir: 'left' }];
+  /** Seat 1 waits in the corner until the crown has lost its protection, and comes up from there. */
+  const THIEF: Turn[] = [{ beat: 0, dir: 'left' }, { beat: 20, dir: 'up' }];
+  const crown = (o: Options = {}) => {
+    const it = pageOf('cuopNgoi', o);
+    const tell = (): void => [RUSH, THIEF].forEach((turns, seat) => turns.forEach((turn) => it.board.heard(seat, turn)));
+    return { ...it, tell };
+  };
+
+  it('changes heads for everybody at the end of a beat, when late news can hardly undo it any more', () => {
+    const { board, watch, tell } = crown({ you: 2 });
+    tell();
+    watch(-1, 10.85);
+    expect(board.reign).toMatchObject({ wearer: null, safe: false });
+    watch(10.85, 10.95);
+    expect(board.reign).toMatchObject({ wearer: 0, since: 11, safe: true, beats: 0 });
+    expect(board.scores).toEqual([0, 0, 0, 0]);
+    watch(10.95, 11.05);
+    expect(board.scores).toEqual([1, 0, 0, 0]);
+  });
+
+  it('makes its wearer slow down before every rest, instead of stopping dead', () => {
+    const { board, watch, tell } = crown({ you: 2 });
+    tell();
+    watch(-1, 14.9);
+    const steps: number[] = [];
+    let last = board.spot(0).x;
+    for (let beat = 15; beat <= 18; beat += 0.25) {
+      watch(beat - 0.25, beat);
+      steps.push(Number((last - board.spot(0).x).toFixed(3)));
+      last = board.spot(0).x;
+    }
+    // A quarter of a tile in every quarter of a beat, then less and less over two beats, and off again.
+    expect(steps.slice(1, 9)).toEqual([0.234, 0.203, 0.172, 0.141, 0.109, 0.078, 0.047, 0.016]);
+    expect(steps.slice(9)).toEqual([0.25, 0.25, 0.25, 0.25]);
+  });
+
+  it('is gone after a touch, and the loser can already say where to go next', () => {
+    const { board, sent, watch, tell } = crown();
+    tell();
+    const robbed = board.arena.at(180).since;
+    expect(robbed).toBeGreaterThan(11 + SAFE);
+    expect(board.arena.at(robbed)).toMatchObject({ wearer: 1 });
+    watch(-1, robbed + 1.5);
+    expect(board.reign).toMatchObject({ wearer: 1, dazed: [true, false, false, false] });
+    const stands = board.spot(0);
+    board.turn('down');
+    board.turn('up'); // only the last word counts
+    expect(sent).toEqual([]);
+    expect(board.heading).toBe('up');
+    watch(robbed + 1.5, robbed + DAZE - 1);
+    expect(sent).toEqual([{ beat: robbed + DAZE, dir: 'up' }]);
+    expect(board.spot(0)).toEqual(stands);
+    watch(robbed + DAZE - 1, robbed + DAZE + 1);
+    expect(board.spot(0).y).toBeCloseTo(stands.y - 1);
+  });
+
+  it('waits with a turn until a rest is over', () => {
+    const { board, sent, watch, tell } = crown();
+    tell();
+    watch(-1, 15.5); // the rest is in beat 16
+    board.turn('down');
+    expect(sent).toEqual([{ beat: 17, dir: 'down' }]);
+    watch(15.5, 18);
+    expect(board.arena.at(18).sliders[0]).toMatchObject({ x: board.arena.at(17).sliders[0]!.x, dir: 'down' });
+  });
+
+  it('comes back when it turns out that nobody was there', () => {
+    const { board, watch, tell } = crown({ you: 2 });
+    tell();
+    const robbed = board.arena.at(180).since;
+    watch(-1, robbed + 0.5);
+    expect(board.reign.wearer).toBe(1);
+    board.heard(1, { beat: robbed - 2, dir: 'right' });
+    expect(board.reign).toMatchObject({ wearer: 0, since: 11, dazed: [false, false, false, false] });
   });
 });
 
@@ -174,7 +269,8 @@ describe.each([
   let n = 0;
   const travel = (): number => delay + jitter * chance(delay, n++);
 
-  it('agree with the server in the end, and nobody jumps about on the way', () => {
+  it.each(ARENA_IDS)('agree with the server about %s in the end, and nobody jumps about on the way', (id) => {
+    const game = start(id);
     const settled: Turn[][] = [[], [], [], []];
     const mail: { due: number; read: () => void }[] = [];
     /** Whatever goes over a line comes out in the same order. */
@@ -186,9 +282,9 @@ describe.each([
     };
     let now = START - 3000;
     const people = [0, 1, 3].map((you) => {
-      const board = new Scramble(game(), bots, you, (turn) => {
+      const board = PAGES[id](bots, you, (turn) => {
         post(`up ${you}`, now, () => {
-          const turnThatCounts = settleTurn(game(), settled[you]!, turn, now - START);
+          const turnThatCounts = settleTurn(game, settled[you]!, turn, now - START);
           if (!turnThatCounts) return;
           settled[you]!.push(turnThatCounts);
           for (const other of people) post(`down ${other.you}`, now, () => other.board.heard(you, turnThatCounts));
@@ -214,7 +310,7 @@ describe.each([
       }
     }
 
-    const truth = finalTiles(game(), bots, settled);
+    const truth = finalScores(game, bots, settled);
     for (const { board, jumps } of people) {
       expect(board.scores).toEqual(truth);
       expect(board.arena.at(180)).toEqual(people[0]!.board.arena.at(180));

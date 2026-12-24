@@ -174,6 +174,7 @@ export const vi = {
     chayNo: { name: 'CHẠY NỢ', how: (touch: boolean) => `${press(touch)} để nhảy. Vấp là về lại lá cờ gần nhất.`, go: 'CHẠY!', score: metres },
     lachLuat: { name: 'LÁCH LUẬT', how: (touch: boolean) => `${press(touch)} để bay lên. Đụng là về lại lá cờ gần nhất.`, go: 'BAY!', score: metres },
     sotDat: { name: 'SỐT ĐẤT', how: (touch: boolean) => `${steer(touch)} để rẽ. Lướt qua lô nào là ăn lô đó, kể cả đất có chủ.`, go: 'XUỐNG TIỀN!', score: (n: number) => `${n} lô` },
+    cuopNgoi: { name: 'CƯỚP NGÔI', how: (touch: boolean) => `${steer(touch)} để rẽ. Đụng vua là giật được vương miện, đội càng lâu càng lắm vàng.`, go: 'CƯỚP!', score: (n: number) => `${n} vàng` },
   } satisfies Record<MinigameId, { name: string; how: (touch: boolean) => string; go: string; score: (n: number) => string }>,
 
   minigame: {
@@ -183,6 +184,10 @@ export const vi = {
     you: 'BẠN',
     /** Several tiles in a row that belonged to somebody. */
     robbing: 'SANG TÊN!',
+    /** The crown from the floor, from somebody else's head, and gone from your own. */
+    crowned: 'LÊN NGÔI!',
+    usurped: 'SOÁN NGÔI!',
+    dethroned: 'MẤT NGÔI!',
     timeUp: 'HẾT GIỜ!',
     results: 'AI LÀ ANH CẢ?',
     /** By place, and the last one for everybody who got nothing. */

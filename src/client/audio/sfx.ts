@@ -180,6 +180,20 @@ const SOUNDS = {
   plot: (n: number) => tone({ from: note(n), for: 0.07, wave: 'triangle', gain: 0.13 }),
   /** This one belonged to somebody. */
   rob: (n: number) => (hiss({ from: 2400, to: 900, for: 0.07, gain: 0.3 }), tone({ from: note(3 + n), to: note(5 + n), for: 0.09, gain: 0.1 })),
+  /** You have the crown. */
+  usurp: () => {
+    hiss({ from: 900, to: 4200, for: 0.12, gain: 0.3 });
+    run([2, 5, 7], 0.06, { at: 0.05, gain: 0.11 });
+    [9, 12].forEach((s) => tone({ at: 0.23, from: note(s), for: 0.45, gain: 0.08 }));
+  },
+  /** You had it. */
+  dethroned: () => {
+    thud();
+    tone({ at: 0.05, from: 620, to: 130, for: 0.45, wave: 'sawtooth', gain: 0.1 });
+    for (let i = 0; i < 4; i++) tone({ at: 0.4 + i * 0.09, from: i % 2 ? 1500 : 1900, for: 0.07, wave: 'triangle', gain: 0.08 });
+  },
+  /** One of the others took it from another. */
+  snatch: () => (hiss({ from: 1200, to: 3400, for: 0.09, gain: 0.2 }), tone({ at: 0.03, from: 520, to: 780, for: 0.09, wave: 'triangle', gain: 0.1 })),
   /** Off they go. */
   go: () => [5, 7, 10].forEach((s) => tone({ from: note(s), for: 0.45, gain: 0.08 })),
   /** The mask comes off. */

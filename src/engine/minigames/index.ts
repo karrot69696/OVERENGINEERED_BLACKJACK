@@ -10,7 +10,7 @@ export const RACE_IDS = ['chayNo', 'lachLuat'] as const;
 export type RaceId = (typeof RACE_IDS)[number];
 
 /** Everybody is on the same board, where one can take something from another. */
-export const ARENA_IDS = ['sotDat'] as const;
+export const ARENA_IDS = ['sotDat', 'cuopNgoi'] as const;
 export type ArenaId = (typeof ARENA_IDS)[number];
 
 export const MINIGAME_IDS = [...RACE_IDS, ...ARENA_IDS] as const;
@@ -24,11 +24,11 @@ interface Started<Id> {
   playMs: number;
 }
 export type RaceGame = Started<RaceId>;
-export type ArenaGame = Started<ArenaId>;
+export type ArenaGame<Id extends ArenaId = ArenaId> = { [Each in Id]: Started<Each> }[Id];
 /** A game that is being played, as the whole table knows it. */
 export type Minigame = RaceGame | ArenaGame;
 
-export const isRace = (minigame: Minigame): minigame is RaceGame => RACE_IDS.some((id) => id === minigame.game);
+export const isRace = (minigame: Pick<Minigame, 'game'>): minigame is RaceGame => RACE_IDS.some((id) => id === minigame.game);
 
 /** 1 is the best. Whoever is tied shares the better place, and the next one comes after all of them. */
 export const placesOf = (scores: readonly number[]): number[] => scores.map((mine) => 1 + scores.filter((s) => s > mine).length);

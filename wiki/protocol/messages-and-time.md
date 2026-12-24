@@ -45,7 +45,7 @@ Animations must never eat into anyone's thinking time, and the server does not s
   sent to that player only, and the one everybody else sees, which is that of a real question.
 - A minigame is one question to all four, with one clock for the countdown and the game together. No browser can answer it. The
   server does. In a race that is the last `run` it believed, as soon as that one was the end of the game, or when time is up. On
-  the board it counts everybody's plots two thirds of a second after the end, when no turn can arrive in time any more.
+  the board it counts everybody's plots or gold two thirds of a second after the end, when no turn can arrive in time any more.
 - Whoever joins or comes back in the middle of a minigame gets the last `run` of each player, or all of their turns, together
   with the clocks.
 - Clocks are sent as "time left", so devices never need to agree on the time.

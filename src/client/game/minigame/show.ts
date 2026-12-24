@@ -12,11 +12,13 @@ import type { Bounds } from '../layout.ts';
 import { clamp } from '../spring.ts';
 import { PixelText } from '../text.ts';
 import type { Contest } from './contest.ts';
+import { CrownHunt } from './crownHunt.ts';
 import type { Person } from './cube.ts';
 import { Field } from './field.ts';
+import { LandRush } from './landRush.ts';
 import { Podium } from './podium.ts';
 import { Race } from './race.ts';
-import type { Scramble } from './scramble.ts';
+import { Throne } from './throne.ts';
 import { Track } from './track.ts';
 
 /** Seconds for the curtain to fall, and to lift. */
@@ -118,11 +120,18 @@ export class Show {
     this.close();
     this.contest = contest;
     this.#people = people;
-    this.#scene = contest instanceof Race ? new Track(contest, people, you, this.#fx) : new Field(contest as Scramble, people, this.#fx);
+    this.#scene = this.#sceneFor(contest, you);
     this.#scene.resize(this.#bounds, this.#pixel);
     this.#scene.remind(this.#how);
     this.root.addChildAt(this.#scene.root, 0);
     this.covers = true;
+  }
+
+  #sceneFor(contest: Contest, you: Seat | null): Scene {
+    if (contest instanceof Race) return new Track(contest, this.#people, you, this.#fx);
+    if (contest instanceof LandRush) return new Field(contest, this.#people, this.#fx);
+    if (contest instanceof CrownHunt) return new Throne(contest, this.#people, this.#fx);
+    throw new Error(`nobody knows how to draw ${contest.game.game}`);
   }
 
   get #how(): string {

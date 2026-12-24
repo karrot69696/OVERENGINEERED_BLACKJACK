@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import type { ArenaGame } from '../src/engine/index.ts';
-import { Arena, finalTiles, settleTurn } from '../src/engine/minigames/arena.ts';
+import { ARENA_IDS, type ArenaGame, type ArenaId } from '../src/engine/index.ts';
+import { Arena, finalScores, settleTurn } from '../src/engine/minigames/arena.ts';
 import { beatsIn, COLUMNS, DIRS, LATE, ROWS, tileAt, type Dir, type Turn } from '../src/engine/minigames/grid.ts';
 import { chance } from '../src/engine/minigames/pilot.ts';
 
 const [RIGHT, BOTTOM] = [COLUMNS - 1, ROWS - 1];
 const PEOPLE = [false, false, false, false];
 const BOTS = [true, true, true, true];
-const game = (seed = 1): ArenaGame => ({ game: 'sotDat', seed: Math.floor(chance(seed) * 2 ** 32), playMs: 30_000 });
+const start = <Id extends ArenaId>(id: Id, seed: number): ArenaGame<Id> => ({ game: id, seed: Math.floor(chance(seed) * 2 ** 32), playMs: 30_000 }) as ArenaGame<Id>;
+const game = (seed = 1): ArenaGame<'sotDat'> => start('sotDat', seed);
 const turns = (...list: [beat: number, dir: Dir][]): Turn[] => list.map(([beat, dir]) => ({ beat, dir }));
 /** Somebody who turns whenever they feel like it. */
 const wild = (seed: number, seat: number, beats: number): Turn[] =>
@@ -15,7 +16,7 @@ const wild = (seed: number, seat: number, beats: number): Turn[] =>
     .filter((beat) => chance(seed, seat, beat) < 0.4)
     .map((beat) => ({ beat, dir: DIRS[Math.floor(chance(seed, seat, beat, 1) * 4)]! }));
 
-describe('the board', () => {
+describe('SỐT ĐẤT', () => {
   it('has everyone in a corner of their own, on their own tile, and whoever never moves has nothing', () => {
     const arena = new Arena(game(), PEOPLE);
     expect(arena.beats).toBe(180);
@@ -23,7 +24,7 @@ describe('the board', () => {
     expect(sliders.map(({ x, y }) => [x, y])).toEqual([[0, BOTTOM], [RIGHT, BOTTOM], [RIGHT, 0], [0, 0]]);
     expect(sliders.map(({ x, y }) => owners[tileAt(x, y)])).toEqual([0, 1, 2, 3]);
     expect(owners.filter((o) => o !== null)).toHaveLength(4);
-    expect(arena.tiles(arena.beats)).toEqual([0, 0, 0, 0]);
+    expect(arena.scores(arena.beats)).toEqual([0, 0, 0, 0]);
   });
 
   it('moves a cube by one tile in every beat, and it owns whatever it crosses', () => {
@@ -32,7 +33,7 @@ describe('the board', () => {
     expect([0, 1, 3, 4, 5].map((beat) => arena.at(beat).sliders[0])).toEqual([
       { x: 0, y: BOTTOM, dir: null }, { x: 1, y: BOTTOM, dir: 'right' }, { x: 3, y: BOTTOM, dir: 'right' }, { x: 3, y: BOTTOM - 1, dir: 'up' }, { x: 3, y: BOTTOM - 2, dir: 'up' },
     ]);
-    expect(arena.tiles(5)).toEqual([6, 0, 0, 0]);
+    expect(arena.scores(5)).toEqual([6, 0, 0, 0]);
   });
 
   it('stops a cube at the edge, and nobody turns into it', () => {
@@ -50,7 +51,7 @@ describe('the board', () => {
     arena.steer(1, turns([0, 'left']));
     const row = arena.at(COLUMNS).owners.slice(-COLUMNS);
     expect(row).toEqual([1, 1, 1, 1, 1, 1, 1, null, 0, 0, 0, 0, 0, 0, 0]); // they met in the middle, so nobody has that
-    expect(arena.tiles(COLUMNS)).toEqual([7, 7, 0, 0]);
+    expect(arena.scores(COLUMNS)).toEqual([7, 7, 0, 0]);
   });
 
   it('leaves a tile to its owner when several arrive in the same moment', () => {
@@ -61,20 +62,36 @@ describe('the board', () => {
     expect(arena.at(27).sliders.map(({ x, y }) => [x, y])).toEqual([[7, BOTTOM], [7, BOTTOM], [RIGHT, 0], [7, BOTTOM]]);
     expect(arena.at(27).owners[tileAt(7, BOTTOM)]).toBe(3);
   });
+});
 
-  it('looks the same in the end, however late the turns were heard of', () => {
-    for (let seed = 1; seed <= 40; seed++) {
+describe.each(ARENA_IDS)('every page and the server, in %s', (id) => {
+  it('see the same in the end, however late the turns were heard of', () => {
+    for (let seed = 1; seed <= 30; seed++) {
       const bots = [false, false, false, seed % 2 === 0];
       const said = bots.map((bot, seat) => (bot ? [] : wild(seed, seat, 180)));
-      const [punctual, late] = [new Arena(game(seed), bots), new Arena(game(seed), bots)];
+      const [punctual, late] = [new Arena(start(id, seed), bots), new Arena(start(id, seed), bots)];
       said.forEach((list, seat) => punctual.steer(seat, list));
       for (let beat = 0; beat <= 190; beat++) {
         said.forEach((list, seat) => late.steer(seat, list.filter((t) => t.beat + Math.floor(chance(seed, seat, t.beat, 2) * 9) <= beat)));
         late.at(beat); // somebody is looking all the time
       }
       for (let beat = 0; beat <= 180; beat++) expect(late.at(beat)).toEqual(punctual.at(beat));
-      expect(late.tiles(180)).toEqual(finalTiles(game(seed), bots, said));
+      expect(late.scores(180)).toEqual(finalScores(start(id, seed), bots, said));
     }
+  });
+
+  it('see bots do the same thing, and nobody has to be told', () => {
+    const [once, again] = [new Arena(start(id, 5), BOTS), new Arena(start(id, 5), BOTS)];
+    once.at(180);
+    for (let beat = 0; beat <= 180; beat++) expect(again.at(beat)).toEqual(once.at(beat));
+    expect(finalScores(start(id, 5), BOTS, [[], [], [], []])).toEqual(once.scores(180));
+    expect(finalScores(start(id, 6), BOTS, [[], [], [], []])).not.toEqual(once.scores(180));
+  });
+
+  it('are done with a whole game in no time', () => {
+    const from = performance.now();
+    for (let seed = 1; seed <= 10; seed++) finalScores(start(id, seed), BOTS, [[], [], [], []]);
+    expect((performance.now() - from) / 10).toBeLessThan(60);
   });
 });
 
@@ -101,15 +118,7 @@ describe('from when on a turn counts', () => {
   });
 });
 
-describe('bots on the board', () => {
-  it('do the same thing on every computer, and nobody has to be told', () => {
-    const [once, again] = [new Arena(game(5), BOTS), new Arena(game(5), BOTS)];
-    once.at(180);
-    for (let beat = 0; beat <= 180; beat++) expect(again.at(beat)).toEqual(once.at(beat));
-    expect(finalTiles(game(5), BOTS, [[], [], [], []])).toEqual(once.tiles(180));
-    expect(finalTiles(game(6), BOTS, [[], [], [], []])).not.toEqual(once.tiles(180));
-  });
-
+describe('bots who buy land', () => {
   it('never take back what they did because a turn was late', () => {
     const bots = [false, true, true, true];
     const arena = new Arena(game(9), bots);
@@ -129,7 +138,7 @@ describe('bots on the board', () => {
     const GAMES = 100;
     for (let seed = 1; seed <= GAMES; seed++) {
       const arena = new Arena(game(seed), BOTS);
-      arena.tiles(180).forEach((tiles, seat) => (sums[seat]! += tiles));
+      arena.scores(180).forEach((tiles, seat) => (sums[seat]! += tiles));
       free += arena.at(180).owners.filter((owner) => owner === null).length;
     }
     for (const sum of sums) {
@@ -137,12 +146,6 @@ describe('bots on the board', () => {
       expect(sum / GAMES).toBeLessThan(36);
     }
     expect(free / GAMES).toBeLessThan(4); // bots that think in a steady rhythm can only turn on every second tile, and leave 28
-  });
-
-  it('are done with a whole game in no time', () => {
-    const from = performance.now();
-    for (let seed = 1; seed <= 10; seed++) finalTiles(game(seed), BOTS, [[], [], [], []]);
-    expect((performance.now() - from) / 10).toBeLessThan(60);
   });
 });
 

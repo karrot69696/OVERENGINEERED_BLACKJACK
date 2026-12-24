@@ -17,6 +17,8 @@ import { Store } from '../store.ts';
 import { Controls, type Panel } from './controls.ts';
 import { describe } from './log.ts';
 import type { Contest } from './minigame/contest.ts';
+import { CrownHunt } from './minigame/crownHunt.ts';
+import { LandRush } from './minigame/landRush.ts';
 import { Race } from './minigame/race.ts';
 import { Scramble } from './minigame/scramble.ts';
 import type { Stage } from './stage.ts';
@@ -277,7 +279,11 @@ export class Game {
       const ask = this.#contestAsk;
       return ask !== null && this.send('run' in news ? { t: 'run', ask, ...news } : { t: 'turn', ask, ...news });
     };
-    if (!isRace(game)) return new Scramble(game, seats.map((s) => s.kind === 'bot'), you, (turn) => tell({ turn }));
+    if (!isRace(game)) {
+      const bots = seats.map((s) => s.kind === 'bot');
+      const turned = (turn: Turn): boolean => tell({ turn });
+      return game.game === 'sotDat' ? new LandRush(game, bots, you, turned) : new CrownHunt(game, bots, you, turned);
+    }
     const drivers = seats.map((s, seat) => (seat === you ? 'you' : s.kind === 'bot' ? 'bot' : s.online ? 'other' : 'away'));
     return new Race(game, drivers, (run) => tell({ run }));
   }

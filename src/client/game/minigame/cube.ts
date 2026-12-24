@@ -100,11 +100,25 @@ export class Cube {
 
   /** Slides over the floor that way. Every turn squeezes it a little. */
   slide(way: Dir | null, dt: number): void {
-    if (way !== this.#way) this.#stretch.snap(0.8);
+    if (way !== this.#way) this.push();
     this.#way = way;
     const lean = way === 'right' ? LEAN : way === 'left' ? -LEAN : 0;
     this.#turn += (lean - this.#turn) * (1 - Math.exp(-dt * 16));
     this.#stretch.to = 1;
+    this.idle(dt);
+  }
+
+  /** Ducks down to get going. */
+  push(): void {
+    this.#stretch.snap(0.8);
+  }
+
+  /** Has been knocked silly, and sways on the spot. */
+  reel(dt: number): void {
+    this.#way = null;
+    this.#age += dt;
+    this.#turn = Math.sin(this.#age * 10) * 0.17;
+    this.#stretch.to = 0.84;
     this.idle(dt);
   }
 

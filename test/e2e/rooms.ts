@@ -5,8 +5,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { applyEvent, botAnswer, type ArenaGame, type EventOf, type MinigameId, type Seat, type Table, type TableAnswer, type TableEvent } from '../../src/engine/index.ts';
-import { finalTiles } from '../../src/engine/minigames/arena.ts';
+import { applyEvent, botAnswer, type ArenaGame, type ArenaId, type EventOf, type MinigameId, type Seat, type Table, type TableAnswer, type TableEvent } from '../../src/engine/index.ts';
+import { finalScores } from '../../src/engine/minigames/arena.ts';
 import type { Turn } from '../../src/engine/minigames/grid.ts';
 import { reach, type Runner } from '../../src/engine/minigames/runner.ts';
 import { CLOSE, type ClientMessage, type RoomView, type ServerMessage, type Waiting } from '../../src/protocol/messages.ts';
@@ -240,7 +240,7 @@ try {
   console.log(`      bytes received by one player over the match: ${an.received}`);
 
   // ---- the minigames, each in a room of two people and two bots, with somebody watching
-  await Promise.all([playRace(), playOnBoard()]);
+  await Promise.all([playRace(), playOnBoard('sotDat', ['Lan', 'Huy', 'Vy']), playOnBoard('cuopNgoi', ['Tí', 'Sửu', 'Dần'])]);
 
   // ---- leaving
   second.send({ t: 'leave' });
@@ -308,8 +308,8 @@ async function playRace(): Promise<void> {
   step(`a race: ${scores.join(', ')} metres are worth ${rewards.join(', ')} points`);
 }
 
-async function playOnBoard(): Promise<void> {
-  const { people, code, from } = await arcade(['Lan', 'Huy', 'Vy'], 'sotDat', 4000);
+async function playOnBoard(id: ArenaId, names: [string, string, string]): Promise<void> {
+  const { people, code, from } = await arcade(names, id, 4000);
   const [lan, huy, vy] = people;
   const game = { ...lan.table.minigame } as ArenaGame;
   const turn = (p: Player, beat: number, dir: Turn['dir']): void => p.send({ t: 'turn', ask: p.waiting.asks[0]!.id, turn: { beat, dir } });
@@ -322,14 +322,15 @@ async function playOnBoard(): Promise<void> {
   await until(() => !lan.room.seats[1]!.online, 'Huy is gone');
   turn(lan, 1, 'up'); // from a second ago, so it counts from when nobody has seen anything else yet
   await Promise.all([lan, vy].map((p) => heard(p, 3)));
+  const { syncs } = huy;
   await huy.connect(code);
-  await until(() => huy.waiting.clocks.length === 4, 'Huy is back');
+  await until(() => huy.syncs > syncs, 'Huy is back');
   const told = [0, 1, 2, 3].map((seat) => lan.turns.filter((t) => t.seat === seat).map((t) => t.turn));
   assert.deepEqual(huy.waiting.clocks.map((c) => c.turns ?? []), told);
   assert.ok(told[0]![1]!.beat > 1 && told[0]![1]!.beat < 12, `a late turn counts from beat ${told[0]![1]!.beat} on`);
   const { scores, rewards } = await ending(people);
-  assert.deepEqual(scores, finalTiles(game, [false, false, true, true], told));
-  step(`a board: ${scores.join(', ')} tiles, as every page works them out, are worth ${rewards.join(', ')} points`);
+  assert.deepEqual(scores, finalScores(game, [false, false, true, true], told));
+  step(`${id}: ${scores.join(', ')}, as every page works it out, is worth ${rewards.join(', ')} points`);
 }
 
 function wait(ms: number): Promise<void> {

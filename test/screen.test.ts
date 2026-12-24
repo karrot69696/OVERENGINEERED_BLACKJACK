@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { botAnswer, handValue, rewardsOf, viewOf, type Answer, type Ask, type Match, type Seat, type Table, type TableAnswer } from '../src/engine/index.ts';
+import { botAnswer, handValue, MINIGAME_IDS, rewardsOf, viewOf, type Answer, type Ask, type Match, type Seat, type Table, type TableAnswer } from '../src/engine/index.ts';
 import { DIRS } from '../src/engine/minigames/grid.ts';
 import { pilotFor } from '../src/engine/minigames/pilot.ts';
-import { rivalTurn } from '../src/engine/minigames/rival.ts';
+import { PLAYS } from '../src/engine/minigames/arena.ts';
 import { Race } from '../src/client/game/minigame/race.ts';
 import { Scramble } from '../src/client/game/minigame/scramble.ts';
 import type { StageView } from '../src/client/game/stage.ts';
@@ -96,12 +96,12 @@ function skilled(contest: Race | Scramble): () => void {
   let beat = 0;
   return () => {
     if (contest.elapsed(performance.now()) < (beat * 1000) / 6 || beat >= contest.arena.beats) return;
-    const way = rivalTurn({ ...contest.game, seed: 1 }, 0, Array.from({ length: ++beat }, (_, i) => contest.arena.at(i)));
+    const way = PLAYS[contest.game.game].bot(1, 0, Array.from({ length: ++beat }, (_, i) => contest.arena.at(i)) as never);
     if (way) contest.turn(way);
   };
 }
 
-it.each(['chayNo', 'lachLuat', 'sotDat'] as const)('plays %s against the room, and both count the same', async (deal) => {
+it.each(MINIGAME_IDS)('plays %s against the room, and both count the same', async (deal) => {
   const { game, room, shown, act } = seatedAt(5);
   game.send({ t: 'rig', rig: { deal, playMs: 6000 } });
   game.send({ t: 'start' });
@@ -123,10 +123,11 @@ it.each(['chayNo', 'lachLuat', 'sotDat'] as const)('plays %s against the room, a
   expect(shown.filter(({ view }) => view.contest === contest).length).toBeGreaterThan(0);
   while (game.view.value.busy) await vi.advanceTimersByTimeAsync(100);
   const { scores } = contest;
-  const line = game.view.value.log.findLast((l) => / (m|lô), /.test(l.text))!;
-  expect([...line.text.matchAll(/(\d+) (m|lô)/g)].map((m) => Number(m[1]))).toEqual(scores);
-  if (deal === 'sotDat') expect(scores[0]).toBeGreaterThan(8);
-  else expect(scores[0]).toBe(deal === 'chayNo' ? 51 : 39); // as far as anyone can get in six seconds
+  const line = game.view.value.log.findLast((l) => / (m|lô|vàng), /.test(l.text))!;
+  expect([...line.text.matchAll(/(\d+) (m|lô|vàng)/g)].map((m) => Number(m[1]))).toEqual(scores);
+  // As far as anyone can get in six seconds, or about what a good player has by then.
+  if (deal === 'chayNo' || deal === 'lachLuat') expect(scores[0]).toBe({ chayNo: 51, lachLuat: 39 }[deal]);
+  else expect(scores[0]).toBeGreaterThan({ sotDat: 8, cuopNgoi: 3 }[deal]);
   expect(game.view.value.table!.seats[0]!.points - before[0]!).toBe(rewardsOf(scores, [3, 2, 1])[0]);
   expect(game.view.value.table).toMatchObject({ round, turn, minigame: null });
   expect(room.state).toMatchObject({ runs: {}, turns: {} });

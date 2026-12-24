@@ -29,10 +29,14 @@
   altogether. Some have a better day than others. After a crash it tries something slightly different, so it never gets stuck.
 - Half of them get beyond 162 metres in CHẠY NỢ and 106 in LÁCH LUẬT, and one in ten beyond 197 and 145. A perfect run would
   be 255 and 195.
-- **On the board** it plans four plots ahead and likes to steal. But it sees the board as it was almost a second ago, thinks
-  only now and then, hesitates at the edge, and does not always take the best way.
-- Four bots end up with 33 of the 135 plots each on average, and one in ten with more than 42. Imagined people were played
-  against three of them: a casual one gets about as many points as a bot, a good one clearly more.
+- **On the board** it thinks only now and then, hesitates at the edge, and does not always take the best way. It sees the others
+  late: as they were almost a second ago in SỐT ĐẤT, and half a second ago in CƯỚP NGÔI.
+- In SỐT ĐẤT it plans four plots ahead and likes to steal. Four bots end up with 33 of the 135 plots each on average, and one in
+  ten with more than 42.
+- In CƯỚP NGÔI it goes to where it is going to meet the wearer, and once it has the crown on, to where it has the most room. Four
+  bots rob each other 9 times in a game, and one in fourteen ends up with nothing.
+- Imagined people were played against three of them. In both games a casual one gets about as many points as a bot, and a good
+  one clearly more.
 
 ## Decisions
 

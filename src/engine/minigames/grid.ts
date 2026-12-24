@@ -28,16 +28,34 @@ export interface Slider {
   dir: Dir | null;
 }
 
-/** The board after some beat. */
-export interface Land {
-  /** Whose each tile is, row by row. */
-  owners: readonly (Seat | null)[];
+/** What every game knows about the board after some beat. */
+export interface Board {
   sliders: readonly Slider[];
 }
+
+/** The rules of one game on the board. */
+export interface Play<B extends Board> {
+  start: B;
+  /** What the board looks like one beat later. `wishes` is where everybody wants to go from now on, or null to go on as they do. */
+  next(board: B, beat: number, wishes: readonly (Dir | null)[], seed: number): B;
+  /** How well somebody has done so far. */
+  score(board: B, seat: Seat): number;
+  /** What a bot wishes. `past` is the board after every beat so far. */
+  bot(seed: number, seat: Seat, past: readonly B[]): Dir | null;
+}
+
+/** Everyone starts in a corner of their own. */
+export const CORNERS: readonly Slider[] = ([[0, ROWS - 1], [COLUMNS - 1, ROWS - 1], [COLUMNS - 1, 0], [0, 0]] as const).map(([x, y]) => ({ x, y, dir: null }));
 
 export const tileAt = (x: number, y: number): number => y * COLUMNS + x;
 /** The next tile that way, or null at the edge of the board. */
 export function beyond({ x, y }: { x: number; y: number }, dir: Dir): { x: number; y: number } | null {
   const [nx, ny] = [x + STEP[dir][0], y + STEP[dir][1]];
   return nx >= 0 && nx < COLUMNS && ny >= 0 && ny < ROWS ? { x: nx, y: ny } : null;
+}
+
+/** One beat later: one tile further, straight on or the way they wish. Nobody turns into the edge, and nobody gets over it. */
+export function slide(slider: Slider, wish: Dir | null, stands = false): Slider {
+  const dir = wish && beyond(slider, wish) ? wish : slider.dir;
+  return { ...slider, ...(!stands && dir && beyond(slider, dir)), dir };
 }

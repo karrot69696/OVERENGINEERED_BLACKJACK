@@ -217,6 +217,85 @@ export const felt = (): Texture => keep('felt', () => {
   return p;
 });
 
+// ------------------------------------------------- the floor of a palace
+
+const [FLOOR, INLAY, BRASS] = ['#352552', '#4a3570', '#8d6a3f'] as const;
+
+/**
+ * Dark marble with a bronze drum's star in the middle, where the crown lies: rays, rings, and birds' feathers between them.
+ * You look down on it at an angle, so circles are a little flat.
+ */
+export const palace = (): Texture => keep('palace', () => {
+  const [wide, high] = [COLUMNS * PLOT.w, ROWS * PLOT.h];
+  const [w, h] = [wide + MARGIN * 2, high + MARGIN * 2];
+  const p = new Pix(w + 3, h + 5).panel(3, 5, w, h, '#0000004d', [3, 2, 1]).panel(0, 0, w, h, C.ink, [3, 2, 1]).panel(1, 1, w - 2, h - 2, C.amber, [3, 2, 1]);
+  p.rect(4, 1, w - 8, 1, C.cream).rect(4, h - 3, w - 8, 2, C.brown);
+  for (let x = 8; x < w - 10; x += 8) for (const y of [3, h - 6]) p.rect(x, y, 5, 1, C.brown).rect(x + 4, y, 1, 3, C.brown).rect(x + 2, y + 2, 2, 1, C.brown);
+  for (let y = 10; y < h - 12; y += 8) for (const x of [3, w - 6]) p.rect(x, y, 1, 5, C.brown).rect(x, y + 4, 3, 1, C.brown).rect(x + 2, y + 2, 1, 2, C.brown);
+  p.rect(MARGIN - 1, MARGIN - 1, wide + 2, high + 2, C.ink);
+  for (let row = 0; row < ROWS; row++) {
+    for (let column = 0; column < COLUMNS; column++) {
+      const [x, y] = [MARGIN + column * PLOT.w, MARGIN + row * PLOT.h];
+      p.rect(x, y, PLOT.w, PLOT.h, (column + row) % 2 ? FLOOR : '#3a2959').rect(x, y, PLOT.w, 1, '#41306280').rect(x, y, 1, PLOT.h, '#41306280');
+    }
+  }
+  const [cx, cy, flat] = [wide / 2, high / 2, PLOT.h / PLOT.w];
+  const RAYS = 14;
+  p.shape(MARGIN, MARGIN, wide, high, INLAY, (x, y) => {
+    const [dx, dy] = [x - cx, (y - cy) / flat];
+    const r = Math.hypot(dx, dy);
+    if (r < 57 || r > 151) return false;
+    if ([58, 88, 92, 122, 150].some((ring) => Math.abs(r - ring) < 1)) return true;
+    const turn = Math.atan2(dy, dx) / (Math.PI * 2) + 1;
+    const part = (count: number): number => (turn * count) % 1;
+    if (r > 63 && r < 83) return part(28) < 0.5 && r < 63 + part(28) * 40; // saw teeth
+    if (r > 97 && r < 117) return Math.abs(part(36) - 0.5) < 0.12; // a comb
+    return r > 127 && r < 145 && Math.hypot((part(24) - 0.5) * 36, r - 136) < 5 && Math.hypot((part(24) - 0.5) * 36, r - 136) > 2.5; // little rings
+  });
+  p.shape(MARGIN, MARGIN, wide, high, BRASS, (x, y) => {
+    const [dx, dy] = [x - cx, (y - cy) / flat];
+    const r = Math.hypot(dx, dy);
+    if (r > 56) return false;
+    const off = Math.abs(((Math.atan2(dy, dx) / (Math.PI * 2) + 1) * RAYS) % 1 - 0.5) * 2; // 1 on a ray, 0 between two
+    return r < 14 + off ** 3 * 38 || Math.abs(r - 55) < 1;
+  });
+  return p;
+});
+
+/** The carpet around it. */
+export const rug = (): Texture => keep('rug', () => {
+  const p = new Pix(48, 40).rect(0, 0, 48, 40, '#6d1631');
+  for (const [x, y] of [[0, 0], [24, 20]] as const) {
+    p.shape(x, y, 24, 20, '#7d1f3b', (a, b) => { const d = Math.abs(a - 12) / 12 + Math.abs(b - 10) / 10; return d < 0.72 && d > 0.5; });
+    p.shape(x, y, 24, 20, '#8b2a42', (a, b) => Math.abs(a - 12) / 12 + Math.abs(b - 10) / 10 < 0.2);
+  }
+  return p;
+});
+
+const CROWN = [
+  '..........kkk..........',
+  '.kkk.....kcyyk.....kkk.',
+  'kcyyk....kyyak....kcyyk',
+  'kyyak.....kkk.....kyyak',
+  '.kkkk....kyyyk....kkkk.',
+  '..kyyk...kyyyk...kyyk..',
+  '..kcyyk.kcyyyak.kyyak..',
+  '..kcyyykyyyyyyykyyyak..',
+  '..kcyyjyyyrrryyyjyyak..',
+  '..kcyjjjyyrwryyjjjyak..',
+  '..kcyyjyyyrrryyyjyyak..',
+  '..kyyyyyyyyyyyyyyyyak..',
+  '..kkkkkkkkkkkkkkkkkkk..',
+  '..kwwswwwswwwswwwswwk..',
+  '...kkkkkkkkkkkkkkkkk...',
+];
+export const crown = (): Texture => keep('crown', () =>
+  new Pix(23, CROWN.length).bitmap(0, 0, CROWN, C.ink, { k: C.ink, y: C.gold, a: C.amber, c: C.cream, r: C.red, j: C.jade, w: C.cream, s: C.ash }));
+
+const STAR = ['....k....', '...kyk...', '...kyk...', 'kkkkykkkk', 'kyyyyyyyk', '.kyycyyk.', '..kyyyk..', '.kyykyyk.', '.kkk.kkk.'];
+/** What you see after a knock on the head. */
+export const star = (): Texture => keep('star', () => new Pix(9, 9).bitmap(0, 0, STAR, C.ink, { k: C.ink, y: C.gold, c: C.cream }));
+
 /** Points up. */
 export const arrow = (): Texture => keep('arrow', () => {
   const p = new Pix(17, 11).shape(0, 0, 17, 11, C.ink, (x, y) => Math.abs(x - 8.5) < y && y < 11);
