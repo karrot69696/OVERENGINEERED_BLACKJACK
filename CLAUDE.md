@@ -1,173 +1,48 @@
-# CLAUDE.md
+# LastDeal
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Four-player Xì Dách (Vietnamese blackjack) with skills, played in the browser. TypeScript everywhere, on Cloudflare's free
+plan: one Durable Object per room runs the rules, the browser draws what it is told.
 
-## Build Commands
+## Before you change anything
 
-```bash
-# Configure + build (MinGW, debug)
-cmake --preset debug
-cmake --build --preset debug -j
+1. **[REGISTRY.md](REGISTRY.md)** turns the request into the names the code uses. Requests come in Vietnamese, slang and
+   old names ("quay xe", "quắc", "the bouncy card"), so look the words up before you search.
+2. **[wiki/wikiIndex.md](wiki/wikiIndex.md)** says which page explains the part you are about to touch. Read that page.
+   Decisions marked **Owner** were made by the owner: ask before changing them.
 
-# Configure + build (MinGW, release)
-cmake --preset release
-cmake --build --preset release -j
+## Updating the wiki is part of the change
 
-# MSVC variants
-cmake --preset windows-msvc-debug
-cmake --build --preset windows-msvc-debug
-```
+A heavy change is not finished until the wiki says the same as the code, **in the same commit**. A change is heavy when:
 
-Output: `build/<preset>/bin/LastDeal.exe`. Assets are copied to `build/<preset>/assets/` automatically.
+- a player would notice it: rules, points, times, skills, what is shown or heard and when, screens, controls,
+- it adds, removes or gives a new meaning to an event, question, message, setting or table in the database,
+- it touches how matches are saved, who may see a card, what happens when someone leaves, sign-in or hosting,
+- or a decision in the wiki no longer holds.
 
-**When creating new files, always add them to CMakeLists.txt** in the appropriate source/header list (e.g., `LOW_LEVEL_HEADERS`, `GAME_ENGINE_SOURCES`, etc.).
+A fix that makes the code do what the wiki already says needs no change there.
 
-**SFML 3.0.2** is the only external dependency, path hardcoded in CMakeLists.txt. No vcpkg/conan. No test framework.
+- Behaviour and decisions only, in the present tense. No code retold, no line numbers. Delete what stopped being true.
+- When the owner decides something, write it down as a decision marked **Owner**.
+- A new skill, event, sound or word people will use gets a row in REGISTRY.md.
+- The registry refreshes its own line numbers after every edit. When it reports a problem, fix the row or the page it
+  names. `npm run registry` runs it by hand.
 
-## Architecture
+## Commands
 
-**Overengineered Blackjack** — a multiplayer blackjack game (1 human + up to 6 bots) with a phase-based state machine, skill system, and sprite animation framework. C++17, SFML 3.
+| | |
+|---|---|
+| `npm run typecheck` | After adding an event, skill or question, it names the places that must handle it. The optional ones are in [new-skill.md](wiki/engine/new-skill.md) |
+| `npm test` | Rules, skills, rooms, simulated matches, registry. Seconds. |
+| `npm run test:e2e` | After changing the server or the messages |
+| `npm run test:browser` | After changing the screen or controls. Needs Chrome. |
 
-### Module hierarchy (each is a static library):
+The last two start their own server, and Vite allows one per folder. If `npm run dev` is running, do not stop it: copy the
+folder without `.wrangler` and `.dev.vars`, run `npm run setup` there, and test in the copy.
 
-```
-Game (entry point, game loop)
-├── RoundManager         — owns phases, manages transitions and turn order
-│   ├── Phase subclasses — state machine (onEnter/onUpdate/onExit lifecycle)
-│   └── SkillManager     — creates and executes skills via SkillContext
-├── UIManager            — renders UI, captures player input (menus, buttons)
-├── AnimationManager     — functional animation system (lambda-based tweening)
-└── VisualState / GameState — visual layout vs pure game logic (separated)
-```
+## Always
 
-### Phase flow (state machine)
-
-```
-GAME_START → BLACKJACK_CHECK → PLAYER_HIT (per player) → HOST_HIT → BATTLE → ROUND_END → repeat
-```
-
-Each phase is a subclass of `Phase`. RoundManager calls `createPhase()` to transition. Phases access players, deck, animation, UI, and skills through base class references.
-
-### Animation system (`AnimationManager.h`)
-
-Animations are lambda functions driven by normalized progress (0.0–1.0):
-
-```cpp
-struct Animation {
-    std::function<void(float)> update;  // called each frame with progress
-    std::function<void()> onFinish;     // called once when complete
-    float time, duration;
-};
-```
-
-`playSpriteAnimation()` is the reusable helper for spritesheet frame animations. Sprite-specific methods (explosion, shock, holy) set up the sprite then delegate to it.
-
-`PlayerVisual` lives in `VisualState.h` (alongside `CardVisual`). UIManager owns the vector but AnimationManager can "borrow" a player visual for effects (e.g., shake during explosion). While borrowed, UIManager skips setting position/scale/draw for that visual — AnimationManager has full control and renders it via `renderBorrowedPlayerVisual()`.
-
-### Card visibility — see `docs/card_visibility.md`
-
-Three systems with strict lanes: `enforceVisibility` (local player only), `reconcile` (no faceUp), events (non-local face state). Pin system prevents races. CLIENT pre-pins `CARDS_REVEALED` cards on arrival. Full details in the doc.
-
-### Skill system (`skillEngine/`)
-
-Skills inherit from `Skill` base class. Each skill is fully self-contained in its own `Skill_Name.h`.
-
-- `canUse(const SkillContext&)` returns `std::string` — empty = allowed, non-empty = error message shown to player
-- `execute(SkillContext&)` — pure logic, modifies game state only, never pushes events
-- Skills stored as `std::vector<std::unique_ptr<Skill>>` in `SkillManager`
-
-**Execution flow** (`Phase::skillHandler` → `Phase.cpp`):
-1. `skillManager.processSkill(context)` → returns `SkillExecutionResult { SkillName name, string errorMsg }`
-2. On failure: push `SKILL_ERROR` event with the error message
-3. On success: call `skillProcessAftermath(context, result)` — a free function in `Phase.cpp` that emits skill-specific presentation events (one `case` per skill name)
-
-`skillProcessAftermath` is defined after `skillHandler` in Phase.cpp — it needs a forward declaration at the top of the file if the order changes.
-
-### Event system (`GameEvent.h`, `EventQueue.h`)
-
-Events are the only communication channel between game logic and presentation. **Payloads carry IDs only — never pointers, screen positions, or `Card*`/`Player*`.** PresentationLayer resolves IDs to local objects at render time. This is what makes client-side replaying of server events safe.
-
-`SKILL_ERROR` is pushed by `skillHandler` (not by `processSkill` or `canUse`). `REQUEST_ACTION_INPUT` is re-pushed after every HIT or skill use to re-show the action menu.
-
-### UIManager NeuralGambit targeting (`NgStep`)
-
-NeuralGambit uses a 4-step UI state machine stored in `UIManager`:
-
-```
-PICK_PLAYER → FIRST_PLAYER_PICK → SECOND_PLAYER_PICK → PICK_BOOST_CARD → confirmTargeting()
-```
-
-- `ngTargetPlayerIds`: sorted vector of 2 chosen player IDs
-- `ngTargetCardIds`: vector of 2 chosen card IDs (index 0 = first player's, index 1 = second player's)
-- Bots auto-pick randomly at their step; remote human targets are a known gap (currently no net message to request a remote pick)
-- `confirmTargeting()` packages everything into `PlayerTargeting` and fires `onTargetChosen`
-
-### Key constants
-
-- `GameConfig::BLACKJACK_VALUE = 21`, `DEALER_STAND_VALUE = 17` (in `GameState.h`)
-- `UILayout::CARD_SIZE`, `CARD_SPACING` (in `GameState.h`)
-- `AnimConfig::PHASE_TEXT_DURATION`, `CARD_DRAW_DURATION` (in `AnimationManager.h`)
-
-### Networking (`networking/`, ENet-based)
-
-Three modes: `LOCAL` (no networking), `HOST` (server + local player), `CLIENT` (remote player).
-
-**Server-authoritative model**: HOST runs all game logic (RoundManager/phases). CLIENT receives state + events, never runs phases.
-
-#### Message types (`NetMessage.h`)
-- Client → Server: `CLIENT_JOIN`, `CLIENT_ACTION`, `CLIENT_TARGET`, `CLIENT_DISCONNECT`
-- Server → Client: `SERVER_WELCOME`, `SERVER_GAMESTATE`, `SERVER_EVENT_BATCH`, `SERVER_GAME_START`, etc.
-
-#### Game loop order (per frame)
-```
-1. window.pollEvent()        — SFML events
-2. networkManager.poll()     — ENet receive
-3. clientReceive()           — CLIENT only: apply GameState, sync Card*/Player, reconcile (no faceUp), pre-pin CARDS_REVEALED cards, push events into local EventQueue
-4. roundManager.update()     — HOST/LOCAL only, gated on !animationManager.playing()
-5. serverBroadcast()         — HOST only, called right after roundManager.update() with snapshot index
-6. presentationLayer.processEvents() — pops events from EventQueue, triggers animations (blocks on cutscene events)
-7. animationManager.update() — tick animations
-8. visualState.enforceVisibility() — local player face-up, skips pinned cards
-9. render
-```
-
-#### Event broadcast (the critical path)
-```
-Before roundManager.update(): snapshot = eventQueue.size()
-After  roundManager.update(): broadcast only events[snapshot..size) to clients
-```
-Events stay in the queue for the local PresentationLayer — **no drain/re-push**. This prevents duplicate events when PresentationLayer is blocked on a cutscene animation.
-
-#### Client state sync (`Game::clientReceive`)
-1. Apply `GameState` from server (phase, players, deck, cards)
-2. `syncLocalFromGameState()` — match local `Card*` and `Player` objects to server state by card ID
-3. First frame: `visualState.rebuildFromState()`. Every subsequent frame: `visualState.reconcile()` (metadata-only update, safe during animations)
-4. Push received events into local EventQueue for PresentationLayer
-
-#### Input flow (remote players)
-- CLIENT: `UIManager` callbacks → `networkManager.sendAction()`/`sendTarget()` → server
-- HOST: `Phase::turnHandler()` checks `networkManager.hasRemoteAction(playerId)` for non-local players
-
-#### Lobby flow
-1. Host starts server, shows lobby screen with live player count
-2. Client connects, receives `SERVER_WELCOME` with assigned player ID
-3. Host clicks "Start Game" → `broadcastGameStart()` sends `SERVER_GAME_START`
-4. Client receives signal → exits waiting screen → enters game loop
-
-#### Key debugging patterns
-- **Hard crash (instant close, no error message)**: suspect uninitialized pointers and memory issues FIRST. Check raw pointers for `= nullptr` initialization, out-of-bounds vector access, and dangling references. Memory layout changes (e.g. adding/removing class members) can expose latent uninitialized pointer bugs elsewhere.
-- **Event duplication**: check if events are being broadcast more than once per logic tick
-- **Desync**: compare `[Server]` and `[Client]` console logs for phase/turn/card count
-- **Animation stalls**: PresentationLayer blocks on cutscene events — if an event is pushed but animation never starts, the queue stalls
-- **reconcile vs rebuildFromState**: reconcile only updates metadata (ownerId, cardIndex, rankBonus, location) — never faceUp or sprite positions. rebuildFromState is destructive — only used once on initial connect
-- **Card visibility race**: if a flip animation isn't playing on CLIENT, check that CARDS_REVEALED cards are being pre-pinned in `clientReceive()` before `enforceVisibility` gets to them
-
-## Adding new features
-
-| Feature | Where to add |
-|---------|-------------|
-| New phase | `phaseEngine/` + register in `RoundManager::createPhase()` |
-| New skill | Create `skillEngine/Skill_Name.h` (canUse returns string, execute is pure logic) + `case` in `SkillManager::createSkills()` + `case` in `skillProcessAftermath()` in Phase.cpp |
-| New animation effect | Load texture in `AnimationManager` constructor, use `playSpriteAnimation()` |
-| UI changes | `UIManager.h/cpp` + `VisualState.h` for layout |
-| Game rules | `Player.h/cpp` or relevant phase in `phaseEngine/` |
+- Never send a browser a card its player may not see.
+- Every word the player reads is Vietnamese. New ones go into `src/client/i18n/`.
+- Hosting stays free, and the server stays TypeScript.
+- Raise `ENGINE_VERSION` when old answers would play out differently.
+- `npm run deploy` publishes the game to everyone. Only when the owner asks.

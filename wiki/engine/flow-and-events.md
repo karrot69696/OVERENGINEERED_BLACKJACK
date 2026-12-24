@@ -1,0 +1,60 @@
+# Flow and events
+
+The rules are one function you can read from top to bottom, in [Match](../../src/engine/match.ts). When a player must
+decide something it stops and hands out a question. When the answer comes it goes on. People, bots and time running out
+all answer the same way, so there are no phases to keep in step and no "waiting for…" flags.
+
+```mermaid
+flowchart LR
+  flow["The round, as one function"] -- question --> who{"Who answers?"}
+  who -- person --> submit["Only a legal answer counts"]
+  who -- bot --> submit
+  who -- "time is up" --> submit
+  submit --> flow
+  flow -- event --> apply["The table changes"]
+  apply --> skills{"Does a skill react?"}
+  skills -- "yes: more events, maybe a question" --> apply
+  skills -- no --> flow
+```
+
+## Events
+
+- Everything that happens is an event, from [TableEvent](../../src/engine/table.ts), and nothing else changes the table.
+- The server and every browser run the same [applyEvent](../../src/engine/table.ts). A browser that has played every
+  event is up to date, and is never sent a second copy.
+
+## When skills react
+
+After every action, the engine repeats this until nothing is left to do ([#settle](../../src/engine/match.ts)):
+
+1. Take the next event and run the skills listening for it, in seat order from whoever's turn it is. Free effects go
+   before questions.
+2. Pay any new Xì dách or Ngũ linh.
+3. Compare every watched value with the last time, and run the skills whose value is different now.
+
+So a card that is drawn, swapped and deflected in one go is **one** change to each hand, not three.
+
+| A skill can listen for | Meaning | Example |
+|---|---|---|
+| [onEvent](../../src/engine/skill.ts) | Something happened | Lật Kèo: someone hit |
+| [onChange](../../src/engine/skill.ts) | Something is different now, whatever caused it | Quay Xe: my total changed |
+
+- The condition is checked before the question **and** again before the effect. If something else changed it in between,
+  the reaction is dropped and costs nothing.
+- Two skills that keep setting each other off stop the match with an error after 500 steps, instead of hanging it.
+
+## Saving a match
+
+- A room can be put to sleep at any moment. It keeps the start of the round and every answer since, and plays those back
+  when it wakes. Chance comes from the saved state too, so the result is identical.
+- [ENGINE_VERSION](../../src/engine/match.ts) must go up when a change would make old answers play out differently.
+  Rounds in progress are then dealt again, and points are kept. Forget it, and matches running while you publish break.
+- A match keeps the points and times it started with, so new values count from the next match. A rule that did not exist
+  yet gets its default.
+
+## Decisions
+
+- **One function instead of a state machine.** The original asked "are we there yet?" every frame, and every skill with a
+  question needed its own waiting steps, spread over several files.
+- **Skills watch values instead of causes.** The original checked "did this hand change?" in four places, and every new
+  effect had to remember to do it too. Here a skill says what it watches, and no other code knows it exists.

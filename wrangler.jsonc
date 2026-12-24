@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "lastdeal",
+  "main": "src/server/index.ts",
+  "compatibility_date": "2026-12-01",
+  "observability": { "enabled": true },
+  "assets": {
+    // Pages and files are served for free, without running the Worker.
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": { "bindings": [{ "name": "ROOMS", "class_name": "Room" }] },
+  // The free plan only has SQLite-backed Durable Objects.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "d1_databases": [{ "binding": "DB", "database_name": "lastdeal" }]
+}

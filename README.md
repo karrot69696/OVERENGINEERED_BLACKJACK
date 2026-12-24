@@ -1,107 +1,99 @@
-# LastDeal — A gambling game where luck is optional
-## What Is This
+# LastDeal
 
-Blackjack. But every player has a superpower, the dealer rotates, and someone will definitely rewind time to undo your winning hand. First to **15 points** wins. Good luck.
+**Xì Dách Dị Năng.** Four-player blackjack where everyone has a superpower and the dealer rotates. Runs in the browser,
+in Vietnamese, on computers and phones held sideways.
 
----
+It is a TypeScript rebuild of the C++ game that used to live here, which is still in the history as
+[v1.0.0](https://github.com/karrot69696/OVERENGINEERED_BLACKJACK/tree/v1.0.0).
 
-## The Basics
+**Changing something?** [REGISTRY.md](REGISTRY.md) turns everyday words into names to search for, and the
+[wiki](wiki/wikiIndex.md) says how everything behaves and why.
 
-- Everyone gets **2 cards**. Get as close to **21** as possible without going over.
-- One player is the **Host** (dealer) each round. The Host role rotates after every round.
-- Non-Host players take turns: **Hit** (draw a card), **Stand** (stop), or **Use a Skill**.
-- After everyone's done, the Host hits against each player one-on-one.
-- Then **Battle**: your hand vs the Host's. Higher hand wins. Bust = you lose.
-- Aces count as 11, 10, or 1 — whichever keeps you alive.
+## Play it on your computer
 
----
+Needs [Node.js](https://nodejs.org) 22.19 or newer.
 
-## Scoring
+```sh
+npm install
+npm run setup     # once: a local database, a secret for sign-in, and the git hook
+npm run dev       # then open http://localhost:5173
+```
 
-| What happened | Points |
-|---|---|
-| Win a battle | **+2** |
-| Tie a battle | **+1** |
-| Blackjack (21 with 2 cards) | **+3** |
-| Host Blackjack | **+3 + (players + 2)** — round ends instantly, nobody else plays |
-| Quintet (5 cards, still under 21) | **+5** |
+Bots fill empty seats, so you can play alone. Phones and other computers on the same wifi can join: open the "Network"
+address it prints there, or send them the link from the room. Google sign-in only works on `localhost`, so they play as
+guests.
 
-Reach **15 points** and the game ends. You win. Everyone else copes.
+## Add your art and music
 
----
+Drop files into these folders. Nothing else to change.
 
-## The Skills
+- `src/client/assets/portraits/` for player and bot portraits ([details](src/client/assets/portraits/README.md))
+- `src/client/assets/music/` for background music ([details](src/client/assets/music/README.md))
 
-Every round, each player is randomly assigned one of five skills. Yes, your skill changes every round. Yes, this is chaos by design.
+## Put it online for free
 
-### Deliverance (Active) — 3 uses/round
-Return a card from your hand to the bottom of the deck. Simple, clean, effective.
-- **Passive:** Gain +1 use at the start of your turn. Hoard responsibly.
+Needs a free [Cloudflare](https://dash.cloudflare.com/sign-up) account.
 
-### Neural Gambit (Active) — 2 uses/round
-Pick 2 players. Each reveals a card. The rank difference gets added as a **permanent boost** to whichever card you choose.
-- Example: revealed a 3 and a 9? That's a +6 boost to one of them. A 3 becomes a 9. A 9 becomes a 15-value card. There is no cap.
-- Cards flip back face-down after the reveal. Only you saw the carnage.
+```sh
+npx wrangler login
+npm run deploy
+node -p "require('crypto').randomBytes(32).toString('hex')" | npx wrangler secret put SESSION_SECRET
+```
 
-### Fatal Deal (Reactive) — 3 uses/round
-When **anyone else** draws a card, you see its rank. Then you can **swap** one of your cards with it. The drawer gets your reject, you get their fresh pull.
-- Triggers automatically on every opponent draw. You choose whether to strike.
-- **Passive:** You always see what was drawn, even if you don't swap.
+- The first deploy creates the database and asks before adding its tables: answer yes. If you have never used Workers, it
+  also asks you to pick a name for your `workers.dev` address.
+- The last line is needed once. It protects sign-in, and the game shows an error until it is set. Changing it later signs
+  everyone out.
+- The game is then at `https://lastdeal.<your-name>.workers.dev`. To publish changes, run `npm run deploy` again.
+- The deploy adds the new database's id to `wrangler.jsonc`. Keeping or discarding that change both work.
 
-### ChronoSphere (Fusion) — 3 uses/round
-Take a **Snapshot** of your current hand (free). Later, **Rewind** to restore it (costs 1 use). The deck coughs up matching cards and your current hand goes back.
-- Snapshots are free and unlimited. Rewinds cost uses.
-- **Reactive:** If your hand value changes (e.g., someone Neural Gambits your card), you get a prompt to Rewind immediately.
-- **Reactive:** At the start of any player's hit phase, you can proactively Snapshot.
+The free plan covers roughly 400 full matches a day. See [what the free plan allows](wiki/server/hosting.md#what-the-free-plan-allows).
 
-### Destiny Deflect (Reactive) — 3 uses/round
-When **anyone** draws a card, intercept it and **redirect** it to a different player. The drawer gets nothing. The target gets a surprise.
-- **Passive — Clairvoyance:** At the start of the round, peek at the top 3 cards of the deck. Plan your interceptions.
+### Google sign-in (optional)
 
----
+Without it everyone plays as a guest: no statistics or leaderboard, and the Google button is hidden.
 
-## Reactive Skills — How They Work
+1. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), create a project, then a client of type
+   **Web application**.
+2. Add these **Authorized redirect URIs**, with your own address in the first:
+   - `https://lastdeal.<your-name>.workers.dev/api/auth/google/callback`
+   - `http://localhost:5173/api/auth/google/callback`
+3. On the **Audience** page, press **Publish app**. Until then only test users you list can sign in.
+4. Give the game the id and secret:
+   ```sh
+   npx wrangler secret put GOOGLE_CLIENT_ID
+   npx wrangler secret put GOOGLE_CLIENT_SECRET
+   ```
+   To use it locally as well, put both in `.dev.vars` and restart `npm run dev`.
 
-Some skills trigger when something happens (a card draw, a phase start). When triggered:
-1. You get a **Yes/No prompt** with a countdown timer (12 seconds default).
-2. Say Yes → pick your target/card → skill fires.
-3. Say No or run out of time → nothing happens.
-4. If multiple players have reactive skills, they're prompted **one at a time** in turn order.
+The game asks Google only for a name and an account number, never an email address. Google blocks sign-in inside the
+browsers built into Zalo, Messenger and similar apps, so people there play as guests or open the link in a normal browser.
 
----
+## Tests
 
-## Special Events
+| Command | What it checks | Time |
+|---|---|---|
+| `npm run typecheck` | Types, including "did every new event and skill get handled everywhere?" | seconds |
+| `npm test` | Rules, skills, rooms, and hundreds of simulated matches: no leaked cards, none lost, identical after a restart | 6 s |
+| `npm run test:e2e` | The real server: sign-in, sockets, a full match, the database | 15 s |
+| `npm run test:browser` | Four real Chrome windows, one of them a phone, playing a full match. Needs Google Chrome. | 1 to 2 min |
 
-**Blackjack** — 21 with exactly 2 cards. You get 3 points, skip the rest of the round, and watch everyone else suffer. If the **Host** gets it, the round ends immediately and they get a fat bonus.
+The last two start their own server, and Vite allows only one per folder. So run them one at a time, and not next to
+`npm run dev`.
 
-**Quintet** — Somehow survive to 5 cards without busting. +5 points. Extremely risky, extremely rewarding.
+`npm test` also checks that the registry and the wiki still match the code.
 
----
+## Later
 
-## Multiplayer
+Wrangler and Cloudflare's Vite plugin are kept on their current major versions. The next ones replace `wrangler.jsonc`
+with a new format, and `npx cf migrate` converts it when you want to move.
 
-- **Local:** You + bots. Classic.
-- **Host Online:** You run the server. Friends connect. You are the authority.
-- **Join Online:** Enter the host's IP. Wait in the lobby. The host starts when ready.
+## Credits
 
-The host's machine runs all game logic. Clients send actions, receive state. No cheating (in theory).
+- Game design, rules, skills and the spirit of the announcer's lines come from
+  [the C++ game](https://github.com/karrot69696/OVERENGINEERED_BLACKJACK/tree/v1.0.0). The code and art are new. All of
+  it is under the [MIT licence](LICENSE), Copyright (c) 2026 karrot, except the fonts:
+- Fonts: *LastDeal Pixel*, made for this game from [Jersey 10](https://fonts.google.com/specimen/Jersey+10) with the
+  Vietnamese letters added, and [VT323](https://fonts.google.com/specimen/VT323). Both use the SIL Open Font License.
 
----
-
-## Bot Behavior
-
-Bots follow simple rules:
-- Under 17? Always hit.
-- 17-20? Calculate bust risk, factor in opponent pressure, maybe hit.
-- 21? Stand (they're not *that* dumb).
-- Reactive skills? Bots always accept. Always.
-
----
-
-## The Chaos, Summarized
-
-You draw a card. Someone with Fatal Deal sees it and swaps it with their garbage. Someone else with Destiny Deflect intercepts your next draw and sends it to the Host. The ChronoSphere player rewinds their hand back to before you existed. The Neural Gambit player boosts a 2 into a 14. The Deliverance player calmly returns a card to the deck and gains another charge.
-
-You bust. The Host gets Blackjack. Round over. Skills shuffle. It happens again.
-
-Welcome to LastDeal.
+All licence texts are in `public/licenses/`.

@@ -1,1 +1,2 @@
-include/enet-1.3.18/* linguist-vendored
+# The same line endings everywhere, or the git hook would not run on Windows.
+* text=auto eol=lf

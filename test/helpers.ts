@@ -1,0 +1,113 @@
+import { expect } from 'vitest';
+import {
+  faceKey,
+  freshDeck,
+  Match,
+  newMatchState,
+  type Answer,
+  type Ask,
+  type Face,
+  type Mode,
+  type Rank,
+  type Rules,
+  type Seat,
+  type SkillId,
+  type Suit,
+  type TableEvent,
+} from '../src/engine/index.ts';
+import { SKILLS } from '../src/engine/skills/index.ts';
+
+const LETTERS: Record<string, Rank> = { A: 1, T: 10, J: 11, Q: 12, K: 13 };
+
+/** 'AS TH 7D' → faces. T is ten. */
+export function cards(text: string): Face[] {
+  return text
+    .split(' ')
+    .filter(Boolean)
+    .map((c) => ({ rank: LETTERS[c[0]!] ?? (Number(c[0]) as Rank), suit: c[1] as Suit }));
+}
+
+export const show = (faces: readonly (Face | null)[]): string =>
+  faces.map((f) => (f ? ('?A23456789TJQK'[f.rank] ?? '') + f.suit : '--')).join(' ');
+
+export const KEY = [1, 2, 3, 4, 5, 6, 7, 8];
+
+/**
+ * A match whose cards are known. Seat 3 hosts, so play goes 0, 1, 2, 3.
+ * The default skills never interrupt, so a rules test only sees turns.
+ */
+export function rig(options: {
+  hands: [string, string, string, string];
+  next?: string;
+  bottom?: string;
+  skills?: [SkillId, SkillId, SkillId, SkillId];
+  host?: Seat;
+  points?: number[];
+  rules?: Partial<Rules>;
+}): Match {
+  const host = options.host ?? 3;
+  const hands = options.hands.map(cards);
+  const next = cards(options.next ?? '');
+  const bottom = cards(options.bottom ?? '');
+  const placed = new Set([...hands.flat(), ...next, ...bottom].map(faceKey));
+  const deals: Face[] = [];
+  for (let i = 0; i < 2; i++) for (let s = 1; s <= 4; s++) deals.push(hands[(host + s) % 4]![i]!);
+  const rest = freshDeck().filter((f) => !placed.has(faceKey(f)));
+
+  const state = newMatchState({ key: KEY, ...(options.rules && { rules: options.rules }) });
+  state.deck = [...bottom, ...rest, ...next.reverse(), ...deals.reverse()];
+  expect(new Set(state.deck.map(faceKey)).size).toBe(52);
+  state.table.host = host;
+  state.table.seats.forEach((seat, i) => {
+    seat.skill = (options.skills ?? ['traHang', 'hackNao', 'traHang', 'traHang'])[i]!;
+    seat.uses = SKILLS[seat.skill].uses;
+    seat.points = options.points?.[i] ?? 0;
+  });
+  return new Match(state);
+}
+
+export const askFor = (m: Match, seat: Seat): Ask => {
+  const ask = m.asks.find((a) => a.seat === seat);
+  if (!ask) throw new Error(`seat ${seat} was not asked. Waiting on: ${JSON.stringify(m.asks)}`);
+  return ask;
+};
+
+export function say(m: Match, seat: Seat, answer: Answer): void {
+  const ask = askFor(m, seat);
+  if (!m.submit(ask.id, answer)) throw new Error(`illegal: ${JSON.stringify(answer)} for ${JSON.stringify(ask)}`);
+}
+
+export const hit: Answer = { do: 'hit' };
+export const stand: Answer = { do: 'stand' };
+export const pass: Answer = { do: 'pass' };
+export const battle = (seat: Seat): Answer => ({ do: 'battle', seat });
+export const pickCard = (card: number): Answer => ({ do: 'pick', choice: { kind: 'card', card } });
+export const pickSeat = (...seats: Seat[]): Answer => ({ do: 'pick', choice: { kind: 'seats', seats } });
+export const pickMode = (mode: Mode): Answer => ({ do: 'pick', choice: { kind: 'mode', mode } });
+
+/** Your own skill, on your own turn: a card id, a list of seats, or a mode. */
+export function skill(target: number | Seat[] | Mode): Answer {
+  if (Array.isArray(target)) return { do: 'skill', choice: { kind: 'seats', seats: target } };
+  if (typeof target === 'string') return { do: 'skill', choice: { kind: 'mode', mode: target } };
+  return { do: 'skill', choice: { kind: 'card', card: target } };
+}
+
+export const hand = (m: Match, seat: Seat): string => show(m.table.seats[seat]!.hand.map((c) => c.face));
+export const points = (m: Match): number[] => m.table.seats.map((s) => s.points);
+/** Points gained so far, up to the end of the round. The next round's deal may pay out again. */
+export function gains(m: Match): number[] {
+  const total = [0, 0, 0, 0];
+  for (const e of events(m)) {
+    if (e.t === 'roundEnded') break;
+    if (e.t === 'pointsGained') total[e.seat]! += e.amount;
+  }
+  return total;
+}
+export const cardId = (m: Match, seat: Seat, text: string): number => {
+  const [want] = cards(text);
+  const found = m.table.seats[seat]!.hand.find((c) => c.face && faceKey(c.face) === faceKey(want!));
+  if (!found) throw new Error(`seat ${seat} does not hold ${text}: ${hand(m, seat)}`);
+  return found.id;
+};
+export const events = (m: Match): TableEvent[] => m.takeOutput().map((o) => o.event);
+export const kinds = (m: Match): string[] => events(m).map((e) => e.t);

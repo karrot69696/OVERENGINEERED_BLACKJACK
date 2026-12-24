@@ -1,0 +1,41 @@
+{
+  "name": "lastdeal",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "LastDeal: Xì Dách with superpowers. A 4-player browser game.",
+  "engines": {
+    "node": ">=22.19"
+  },
+  "scripts": {
+    "setup": "node tools/setup.mjs",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "registry": "node tools/registry.ts",
+    "typecheck": "tsc -p tsconfig.shared.json && tsc -p tsconfig.server.json && tsc -p tsconfig.client.json && tsc -p tsconfig.test.json",
+    "test": "vitest run",
+    "test:e2e": "node test/e2e/rooms.ts",
+    "test:browser": "node test/e2e/browser.ts",
+    "deploy": "vite build && wrangler deploy && wrangler d1 migrations apply lastdeal --remote"
+  },
+  "dependencies": {
+    "pixi.js": "^8.24.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "valibot": "^1.6.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.72.4",
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.177.0"
+  }
+}

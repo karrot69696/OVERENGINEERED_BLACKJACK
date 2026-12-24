@@ -1,0 +1,48 @@
+# Messages and time
+
+## Messages
+
+The browser sends choices. The server sends what happened. All of them are in
+[messages.ts](../../src/protocol/messages.ts).
+
+| From the browser | |
+|---|---|
+| `answer` | Answers one question by its number. Late or illegal answers are ignored. |
+| `autoPass` | "Don't ask me until the next turn" |
+| `start` `options` | Room leader only, between matches |
+| `emote` `leave` | |
+| `sync` | "Send me the whole table again" |
+
+| From the server | |
+|---|---|
+| `room` | Who is here, who leads, the options, the last results |
+| `sync` | The whole table as you may see it, when you join, come back or ask for it |
+| `events` | What happened, then who the table is waiting for |
+| `emote` | |
+| `bye` | Why the connection is about to close. A browser may take ten seconds to notice the closing itself. |
+
+- What is legal is decided in one place, [isLegal](../../src/engine/asks.ts). The browser uses it to enable buttons, the
+  server to refuse bad answers.
+- Anything from a browser is checked before use, and limited to 1 KB and 20 messages a second.
+
+## Time
+
+Animations must never eat into anyone's thinking time, and the server does not sit waiting for them either.
+
+- Every event has a length, in [durationOf](../../src/protocol/pacing.ts), known to both sides. **Changing how long an
+  animation takes means changing it there**, or clocks start too early.
+- The server adds up the lengths of what it has sent. A question's clock starts when those animations are over, and the
+  server waits 1.5 seconds longer than the clock shows, for slow connections.
+- Bots answer at once. Their "thinking" is one more event with a length.
+- Clocks are sent as "time left", so devices never need to agree on the time.
+- The browser plays events one by one and shows a question when everything before it has been seen. If it falls behind,
+  say after a locked phone, it speeds up, and skips ahead when the question should already be open.
+
+## A bad connection
+
+- The browser reconnects by itself, quickly at first, then every 6 seconds. It also looks as soon as you return to the
+  page.
+- It checks every 25 seconds that the line is alive. Cloudflare answers that without waking the room.
+- If an answer gets no reaction within 3 seconds, the browser asks for the whole table again.
+- When the server says why it closes the line (`bye`), the browser shows the reason and does not reconnect.
+- What happens to your seat meanwhile: [rooms](../server/rooms.md).

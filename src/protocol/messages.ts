@@ -1,0 +1,126 @@
+/**
+ * What travels over the WebSocket.
+ *
+ * Client messages come from the internet, so they are parsed with valibot
+ * before anything reads them. Server messages are only typed.
+ */
+import * as v from 'valibot';
+import type { Ask, Seat, SkillId, Table, TableEvent, Tally } from '../engine/index.ts';
+
+export const SEATS = 4;
+export const NAME_MAX = 12;
+export const MESSAGE_MAX_BYTES = 1024;
+
+/** Letters that cannot be mistaken for one another when read out loud. */
+export const CODE_ALPHABET = 'ABCDEFGHKLMNPQRSTUVXY';
+export const CODE_LENGTH = 5;
+export const CODE_PATTERN = new RegExp(`^[${CODE_ALPHABET}]{${CODE_LENGTH}}$`);
+
+export const EMOTES = ['lendi', 'runtay', 'ngon', 'thoixong', 'bao', 'cay', 'tinhqua', 'hehe'] as const;
+export type EmoteId = (typeof EMOTES)[number];
+
+const seat = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(SEATS - 1));
+const id = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
+
+const Choice = v.variant('kind', [
+  v.strictObject({ kind: v.literal('card'), card: id }),
+  v.strictObject({ kind: v.literal('seats'), seats: v.pipe(v.array(seat), v.maxLength(SEATS)) }),
+  v.strictObject({ kind: v.literal('mode'), mode: v.picklist(['snapshot', 'rewind']) }),
+]);
+
+const Answer = v.variant('do', [
+  v.strictObject({ do: v.literal('hit') }),
+  v.strictObject({ do: v.literal('stand') }),
+  v.strictObject({ do: v.literal('battle'), seat }),
+  v.strictObject({ do: v.literal('skill'), choice: Choice }),
+  v.strictObject({ do: v.literal('pick'), choice: Choice }),
+  v.strictObject({ do: v.literal('pass') }),
+]);
+
+export const ClientMessage = v.variant('t', [
+  v.strictObject({ t: v.literal('answer'), ask: id, answer: Answer }),
+  /** "Stop asking me until the next turn." */
+  v.strictObject({ t: v.literal('autoPass'), on: v.boolean() }),
+  v.strictObject({ t: v.literal('options'), shuffleSkills: v.boolean() }),
+  v.strictObject({ t: v.literal('start') }),
+  v.strictObject({ t: v.literal('leave') }),
+  v.strictObject({ t: v.literal('emote'), id: v.picklist(EMOTES) }),
+  /** The client lost its place, for instance after a long time in the background. */
+  v.strictObject({ t: v.literal('sync') }),
+]);
+export type ClientMessage = v.InferOutput<typeof ClientMessage>;
+
+export function parseClientMessage(raw: unknown): ClientMessage | null {
+  if (typeof raw !== 'string' || raw.length > MESSAGE_MAX_BYTES) return null;
+  let json: unknown;
+  try {
+    json = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  const result = v.safeParse(ClientMessage, json);
+  return result.success ? result.output : null;
+}
+
+export interface SeatView {
+  kind: 'human' | 'bot' | 'empty';
+  name: string;
+  portrait: string;
+  /** false while a bot stands in for someone who dropped. */
+  online: boolean;
+}
+
+export interface Result {
+  seat: Seat;
+  name: string;
+  portrait: string;
+  bot: boolean;
+  points: number;
+  tally: Tally;
+}
+
+export interface RoomView {
+  code: string;
+  playing: boolean;
+  /** Your seat, or null when you are watching. */
+  you: Seat | null;
+  /** The person who can start the match and change options. */
+  leader: Seat | null;
+  seats: SeatView[];
+  watching: number;
+  shuffleSkills: boolean;
+  /** The last finished match, best first. */
+  results: Result[] | null;
+  /** Whether that match counted towards statistics. */
+  ranked: boolean;
+}
+
+/** Who the table is waiting for. Everyone sees the clocks; only you see your questions. */
+export interface Waiting {
+  asks: Ask[];
+  clocks: Clock[];
+  /** You asked not to be offered reactions until the next turn. */
+  autoPass: boolean;
+}
+
+export interface Clock {
+  seat: Seat;
+  kind: Ask['kind'];
+  skill: SkillId | null;
+  /** Time left from when the message was sent, so clocks never need to agree. */
+  endsIn: number;
+  /** Full length of the timer. */
+  ms: number;
+}
+
+export type ServerMessage =
+  | { t: 'room'; room: RoomView }
+  /** The whole table as you may see it. Sent on joining and reconnecting. */
+  | { t: 'sync'; table: Table; waiting: Waiting }
+  | { t: 'events'; events: TableEvent[]; waiting: Waiting }
+  | { t: 'emote'; seat: Seat; id: EmoteId }
+  /** Said just before closing. The runtime can keep a closed line up for ten seconds, and browsers report nothing until it is gone. */
+  | { t: 'bye'; code: number };
+
+/** WebSocket close codes the client reacts to. Anything else means "try again". */
+export const CLOSE = { noRoom: 4404, full: 4409, elsewhere: 4410, left: 4411, signedOut: 4401 } as const;

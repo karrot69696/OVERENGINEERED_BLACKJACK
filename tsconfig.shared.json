@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": { "lib": ["ES2024"], "types": ["./src/engine/globals.d.ts"] },
+  "include": ["src/engine", "src/protocol"]
+}

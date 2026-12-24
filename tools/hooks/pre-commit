@@ -1,0 +1,9 @@
+#!/bin/sh
+# Refreshes the line numbers in REGISTRY.md, and stops the commit when the registry
+# or the wiki names something that no longer exists. `npm run setup` switches this on.
+
+if ! command -v node >/dev/null 2>&1; then
+  echo "Node was not found, so REGISTRY.md was not refreshed." >&2 # some git apps do not know where node is
+  exit 0
+fi
+node tools/registry.ts && git add REGISTRY.md

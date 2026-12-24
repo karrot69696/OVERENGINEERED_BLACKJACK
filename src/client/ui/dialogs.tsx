@@ -1,0 +1,160 @@
+/** Everything that opens on top of a screen: profile, rules, settings, leaderboard, hero details. */
+import { useEffect, useState } from 'react';
+import type { SkillId } from '../../engine/index.ts';
+import { SKILL_IDS } from '../../engine/table.ts';
+import type { HistoryRow, LeaderboardRow, Stats } from '../../protocol/api.ts';
+import { NAME_MAX } from '../../protocol/messages.ts';
+import { hasMusic } from '../audio/music.ts';
+import { SKILL_COLOUR } from '../game/art/icons.ts';
+import { PORTRAIT_IDS } from '../game/art/portraits.ts';
+import { RULES } from '../i18n/rules.ts';
+import { vi } from '../i18n/vi.ts';
+import { googleUrl, inAppBrowser, loadBoard, loadStats, saveProfile, session, signOut } from '../net/api.ts';
+import { changeSettings, settings, type Settings } from '../settings.ts';
+import { useStore } from '../store.ts';
+import { Btn, Dialog, Icon, Portrait } from './parts.tsx';
+
+export function ProfileDialog({ onDone, onClose }: { onDone: () => void; onClose?: () => void }) {
+  const { me, google } = useStore(session);
+  const [name, setName] = useState(me?.name ?? '');
+  const [face, setFace] = useState(() => me?.portrait ?? PORTRAIT_IDS[Math.floor(Math.random() * PORTRAIT_IDS.length)]!);
+  const [error, setError] = useState('');
+
+  const save = (): void => {
+    if (!name.trim()) return setError(vi.menu.badName);
+    saveProfile(name, face).then(onDone, (e: Error) => setError(e.message === 'badName' ? vi.menu.badName : vi.menu.offline));
+  };
+
+  return (
+    <Dialog title={vi.menu.editProfile} onClose={onClose} wide>
+      <form className="profile" onSubmit={(e) => (e.preventDefault(), save())}>
+        <div className="faces" role="radiogroup" aria-label={vi.menu.editProfile}>
+          {PORTRAIT_IDS.map((id) => (
+            <button key={id} type="button" role="radio" aria-checked={id === face} className="face" onClick={() => setFace(id)}>
+              <Portrait id={id} width={48} />
+            </button>
+          ))}
+        </div>
+        <label>
+          {vi.menu.yourName}
+          <input data-id="name" value={name} maxLength={NAME_MAX} placeholder={vi.menu.namePlaceholder} autoComplete="nickname" spellCheck={false} onChange={(e) => (setName(e.target.value), setError(''))} />
+        </label>
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="row">
+          <Btn tone="hit" big id="save-profile" onClick={save}>{vi.menu.save}</Btn>
+          {google && (!me || me.guest) && !inAppBrowser && <Btn tone="blue" href={googleUrl()}>{vi.menu.google}</Btn>}
+          {me && !me.guest && <Btn onClick={() => void signOut().then(onDone)}>{vi.menu.logout}</Btn>}
+        </div>
+        {google && (!me || me.guest) && <p className="note">{inAppBrowser ? vi.menu.inApp : vi.menu.guestNote}</p>}
+      </form>
+    </Dialog>
+  );
+}
+
+export function SkillInfo({ id, uses }: { id: SkillId; uses?: number }) {
+  const text = vi.skills[id];
+  return (
+    <article className="ability" style={{ '--tone': SKILL_COLOUR[id] } as React.CSSProperties}>
+      <div className="crest"><Icon id={id} size={32} /></div>
+      <div>
+        <h3>{text.name}{uses !== undefined && <small> {vi.rules.usesLeft(uses)}</small>}</h3>
+        <p>{text.use}</p>
+        {text.passive && <p className="passive">{text.passive}</p>}
+      </div>
+    </article>
+  );
+}
+
+export function RulesDialog({ onClose }: { onClose: () => void }) {
+  const [page, setPage] = useState<'rules' | 'skills'>('rules');
+  return (
+    <Dialog title={vi.menu.rules} onClose={onClose} wide>
+      <nav className="tabs">
+        <Btn tone={page === 'rules' ? 'gold' : 'quiet'} onClick={() => setPage('rules')}>{vi.rules.howTo}</Btn>
+        <Btn tone={page === 'skills' ? 'gold' : 'quiet'} onClick={() => setPage('skills')}>{vi.rules.skills(SKILL_IDS.length)}</Btn>
+      </nav>
+      {page === 'rules'
+        ? RULES.map((r) => (
+            <section key={r.title} className="rule">
+              <h3>{r.title}</h3>
+              {r.lines.map((l) => <p key={l}>{l}</p>)}
+            </section>
+          ))
+        : SKILL_IDS.map((id) => <SkillInfo key={id} id={id} />)}
+    </Dialog>
+  );
+}
+
+export function SettingsDialog({ onClose }: { onClose: () => void }) {
+  const s = useStore(settings);
+  const slider = (key: 'music' | 'sfx') => (
+    <label className="setting">
+      {vi.settings[key]}
+      <input type="range" min={0} max={1} step={0.1} value={s[key]} onChange={(e) => changeSettings({ [key]: Number(e.target.value) })} />
+    </label>
+  );
+  const toggle = (label: string, on: boolean, change: (on: boolean) => Partial<Settings>) => (
+    <label className="setting">
+      {label}
+      <input type="checkbox" role="switch" checked={on} onChange={(e) => changeSettings(change(e.target.checked))} />
+    </label>
+  );
+  return (
+    <Dialog title={vi.menu.settings} onClose={onClose}>
+      {hasMusic && slider('music')}
+      {slider('sfx')}
+      {toggle(vi.settings.fast, s.pace > 1, (on) => ({ pace: on ? 2 : 1 }))}
+      {toggle(vi.settings.shake, s.shake, (shake) => ({ shake }))}
+      {toggle(vi.settings.crt, s.crt, (crt) => ({ crt }))}
+    </Dialog>
+  );
+}
+
+export function BoardDialog({ onClose }: { onClose: () => void }) {
+  const { me } = useStore(session);
+  const [rows, setRows] = useState<LeaderboardRow[] | null>(null);
+  const [mine, setMine] = useState<{ stats: Stats | null; history: HistoryRow[] } | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    Promise.all([loadBoard(), loadStats()]).then(([r, m]) => (setRows(r), setMine(m)), () => setFailed(true));
+  }, []);
+  const stats = mine?.stats;
+  return (
+    <Dialog title={vi.menu.board} onClose={onClose} wide>
+      {failed && <p className="error">{vi.menu.offline}</p>}
+      {!rows && !failed && <p>{vi.misc.loading}</p>}
+      {rows && (
+        <div className="board">
+          {rows.length === 0 ? <p>{vi.board.empty}</p> : (
+            <ol>
+              {rows.map((r, i) => (
+                <li key={i}>
+                  <b>{i + 1}</b><Portrait id={r.portrait} width={24} /><span>{r.name}</span>
+                  <em>{r.wins} {vi.board.wins}</em><small>{r.matches} {vi.board.matches}</small>
+                </li>
+              ))}
+            </ol>
+          )}
+          <aside>
+            <h3>{vi.board.yours}</h3>
+            {!stats && <p>{me && !me.guest ? vi.board.none : vi.board.signIn}</p>}
+            {stats && (
+              <dl>
+                <dt>{vi.board.matches}</dt><dd>{stats.matches}</dd>
+                <dt>{vi.board.wins}</dt><dd>{stats.wins}</dd>
+                <dt>{vi.results.blackjacks}</dt><dd>{stats.blackjacks}</dd>
+                <dt>{vi.results.fiveCards}</dt><dd>{stats.five_cards}</dd>
+                <dt>{vi.results.record}</dt><dd>{stats.battles_won} / {stats.battles_tied} / {stats.battles_lost}</dd>
+                <dt>{vi.results.busts}</dt><dd>{stats.busts}</dd>
+              </dl>
+            )}
+            {mine && mine.history.length > 0 && <h3>{vi.board.recent}</h3>}
+            {mine?.history.slice(0, 5).map((h) => (
+              <p key={h.ended_at} className="past"><b>{vi.board.place(h.place)}</b> {h.points} {vi.results.points} {vi.board.with(h.rivals)}</p>
+            ))}
+          </aside>
+        </div>
+      )}
+    </Dialog>
+  );
+}

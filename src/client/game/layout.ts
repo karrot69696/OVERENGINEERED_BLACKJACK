@@ -1,0 +1,102 @@
+/** Where everything goes, in art pixels. Works for any size from 640 by 360 up. */
+import type { Seat } from '../../engine/index.ts';
+import { CARD } from './art/cards.ts';
+import type { Spot } from './cardView.ts';
+import type { Point } from './fx.ts';
+import { FRAME } from './seatView.ts';
+import { clamp } from './spring.ts';
+
+export const MIN = { w: 640, h: 360 } as const;
+
+/** Seen from your chair: the next player sits on your right, as in Sanguosha. */
+export type Place = 'me' | 'right' | 'top' | 'left';
+const PLACES: readonly Place[] = ['me', 'right', 'top', 'left'];
+export const placeOf = (seat: Seat, you: Seat | null, count = 4): Place => PLACES[(seat - (you ?? 0) + count) % count]!;
+
+export interface Bounds {
+  w: number;
+  h: number;
+  /** Room taken by a notch on either side. */
+  left: number;
+  right: number;
+}
+
+/**
+ * Screen pixels per art pixel. Whole numbers are sharpest, but on a small or
+ * low-density screen that would waste space, so halves and quarters are allowed.
+ */
+export function pickScale(deviceW: number, deviceH: number): number {
+  const fit = Math.min(deviceW / MIN.w, deviceH / MIN.h);
+  const step = fit >= 4 ? 1 : fit >= 1.5 ? 0.5 : 0.25;
+  return Math.max(0.5, Math.floor(fit / step) * step);
+}
+
+export function seatSpot(place: Place, b: Bounds): Point {
+  const edge = FRAME.w / 2 + 8;
+  const middle = clamp(b.h * 0.4, 130, b.h - 210);
+  switch (place) {
+    case 'me':
+      return { x: b.w - b.right - edge, y: b.h - FRAME.h / 2 - 20 };
+    case 'right':
+      return { x: b.w - b.right - edge, y: middle };
+    case 'left':
+      return { x: b.left + edge, y: middle };
+    case 'top':
+      return { x: b.w / 2 - 66, y: FRAME.h / 2 + 12 };
+  }
+}
+
+export const deckSpot = (b: Bounds): Point => ({ x: b.w - b.right - 26, y: 34 });
+
+/** Your hand: big, slightly fanned, along the bottom. */
+export const handZone = (b: Bounds): { x: number; w: number; y: number } => {
+  const x = b.left + 52;
+  return { x, w: b.w - b.right - 186 - x, y: b.h - CARD.big.h / 2 - 5 };
+};
+
+export function mySpots(count: number, b: Bounds): Spot[] {
+  const zone = handZone(b);
+  const gap = count > 1 ? Math.min(CARD.big.w + 3, (zone.w - CARD.big.w) / (count - 1)) : 0;
+  const start = zone.x + (zone.w - gap * (count - 1)) / 2;
+  return Array.from({ length: count }, (_, i) => {
+    const off = i - (count - 1) / 2;
+    return { x: start + gap * i, y: zone.y + off * off * 0.9, angle: off * 0.028, size: 'big' };
+  });
+}
+
+/** Someone else's hand: small cards growing from their portrait towards the middle. */
+export function theirSpots(place: Exclude<Place, 'me'>, count: number, open: boolean, b: Bounds): Spot[] {
+  const seat = seatSpot(place, b);
+  const room = place === 'top' ? b.w / 2 - 130 - b.right : clamp(b.w * 0.24, 120, 240);
+  const gap = count > 1 ? Math.min(open ? 30 : 19, (room - CARD.small.w) / (count - 1)) : 0;
+  const reach = FRAME.w / 2 + CARD.small.w / 2 + 8;
+  const from = place === 'right' ? seat.x - reach - gap * (count - 1) : seat.x + reach;
+  return Array.from({ length: count }, (_, i) => {
+    const off = i - (count - 1) / 2;
+    return { x: from + gap * i, y: seat.y + 6 + Math.abs(off) * 0.8, angle: off * 0.03, size: 'small' };
+  });
+}
+
+/** Two hands face to face in the middle of the table. */
+export function battleSpots(side: -1 | 1, count: number, b: Bounds): Spot[] {
+  const room = Math.min(210, b.w / 2 - 100);
+  const gap = count > 1 ? Math.min(44, (room - CARD.big.w) / (count - 1)) : 0;
+  const middle = b.w / 2 + side * (34 + room / 2);
+  return Array.from({ length: count }, (_, i) => {
+    const off = i - (count - 1) / 2;
+    return { x: middle + gap * off, y: arena(b).y + 10 + Math.abs(off) * 1.5, angle: off * 0.035, size: 'big', lift: 12 };
+  });
+}
+
+export const battleTitle = (side: -1 | 1, b: Bounds): Point => ({
+  x: b.w / 2 + side * (34 + Math.min(210, b.w / 2 - 100) / 2),
+  y: arena(b).y - 66,
+});
+
+/** The middle of the table, where things worth watching happen. */
+export const arena = (b: Bounds): Point => ({ x: b.w / 2, y: clamp(b.h * 0.46, 150, 230) });
+
+export function showSpots(count: number, b: Bounds): Spot[] {
+  const { x, y } = arena(b);
+  return Array.from({ length: count }, (_, i) => ({ x: x + (i - (count - 1) / 2) * 84, y, size: 'big', lift: 16, scale: 1.08 }));
+}

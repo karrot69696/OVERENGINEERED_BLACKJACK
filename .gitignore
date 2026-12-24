@@ -1,19 +1,8 @@
-# Build output
-build/
-
-# IDE
-.vscode/
-.idea/
-*.swp
-*.swo
-downloads/
-# OS
-Thumbs.db
+node_modules/
+dist/
+.wrangler/
+.dev.vars
+*.log
 .DS_Store
-
-# Archives
-*.rar
-*.zip
-
-# Build scripts
-b.bat
+coverage/
+.claude/settings.local.json

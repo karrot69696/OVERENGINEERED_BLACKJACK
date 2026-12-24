@@ -1,0 +1,52 @@
+# Adding a skill
+
+A skill says what it listens for, when it applies, what its owner may choose, and what happens. The engine takes care of
+order, questions, uses, and checking the condition again at the last moment.
+
+This one, which is not in the game, saves its owner from going over 21, whatever the reason:
+
+```ts
+// src/engine/skills/cuu-net.ts
+import { BUST_OVER } from '../cards.ts';
+import { cardIds, cardIn, onChange, type Skill } from '../skill.ts';
+
+export const cuuNet: Skill = {
+  id: 'cuuNet',
+  uses: 1,
+  triggers: [
+    onChange((g) => g.value() > BUST_OVER, {
+      id: 'cuuNet.save',
+      when: (g) => g.value() > BUST_OVER,
+      ask: (g) => ({ kind: 'card', cards: cardIds(g.hand()) }),
+      run: (g, _change, choice) => g.returnToDeck(cardIn(choice)),
+    }),
+  ],
+};
+```
+
+1. Write the file, and add its id to [SKILL_IDS](../../src/engine/table.ts).
+2. Run `npm run typecheck` until it is clean. It names every other place: the list of skills, words, icon, colours, sound.
+3. Bots play it legally from the start, but not cleverly: they aim it at an enemy, or try to improve their own hand.
+   Teach them in [Mind](../../src/engine/bot.ts).
+4. Give it a test in `test/skills.test.ts`, a row in [skills.md](../game/skills.md) and a row in
+   [REGISTRY.md](../../REGISTRY.md).
+
+A skill used on your own turn has an `active` part instead of a trigger. [hackNao](../../src/engine/skills/hack-nao.ts)
+is the example, and also shows how to ask questions halfway.
+
+To ask **yes or no**, offer a single option. It is already selected, so the player confirms or skips.
+
+## When it needs something the game cannot do yet
+
+| It needs | Add | `npm run typecheck` then asks for |
+|---|---|---|
+| Something new to happen or to be shown | An event in [TableEvent](../../src/engine/table.ts) | What it does to the table, who may see it, how long it takes, what it looks like |
+| A new power, such as giving points | A method in [Ctx](../../src/engine/skill.ts) that sends an event | The effect itself |
+| Another kind of thing to choose | A kind in [ChoiceSpec](../../src/engine/asks.ts) | What is legal, a random choice, how bots choose, the message format, the buttons |
+| Another question halfway | A step in [PickAsk](../../src/engine/asks.ts) | The text on its button |
+
+- [askEach](../../src/engine/skill.ts) asks several players at the same time and goes on when all have answered.
+- No skill gives points yet. A new power for it also needs its own [PointReason](../../src/engine/table.ts).
+- A reaction can be skipped. A question halfway cannot: when time runs out, chance decides.
+- Not checked by the compiler, because not everything needs one: a line in the log
+  ([describe](../../src/client/game/log.ts)) and a hint above the buttons ([#hint](../../src/client/game/controls.ts)).

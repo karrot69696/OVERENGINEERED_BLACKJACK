@@ -1,0 +1,28 @@
+import { onEvent, seatsIn, type Ctx, type Skill } from '../skill.ts';
+import type { Seat } from '../table.ts';
+
+const targets = (g: Ctx, cardId: number): Seat[] => {
+  const holder = g.holderOf(cardId);
+  return holder === null ? [] : g.seats().filter((s) => s !== g.me && s !== holder);
+};
+
+/** Bẻ Lái (Destiny Deflect): when anyone draws, even you, send that card to someone else. */
+export const beLai: Skill = {
+  id: 'beLai',
+  uses: 3,
+  triggers: [
+    // Passive: see the top three cards before the first turn.
+    onEvent('playStarted', {
+      id: 'beLai.foresee',
+      when: () => true,
+      run: (g) => g.peekDeck(3),
+    }),
+    onEvent('cardDrawn', {
+      id: 'beLai.deflect',
+      when: (g, e) => e.reason === 'hit' && targets(g, e.cardId).length > 0,
+      about: (e) => e.cardId,
+      ask: (g, e) => ({ kind: 'seats', seats: targets(g, e.cardId), count: 1 }),
+      run: (g, e, choice) => g.move(e.cardId, seatsIn(choice)[0]!),
+    }),
+  ],
+};

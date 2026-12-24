@@ -1,0 +1,32 @@
+# Rooms
+
+One room is one small server of its own (a Durable Object) that handles one message at a time, so two players can never
+get in each other's way. The logic is in [RoomCore](../../src/server/room-core.ts) and knows nothing of Cloudflare.
+[Room](../../src/server/room.ts) adds the connections, the storage and the alarm clock.
+
+## What happens when
+
+| Situation | What happens |
+|---|---|
+| You lose connection during a match | A bot takes over after 7 seconds. Come back at any time to take your seat again. |
+| You leave on purpose | The bot takes over at once. You can still come back. |
+| You open the room in a second tab | The newest tab wins. The old one offers to take it back. |
+| You join during a match | You watch, seeing face-up cards only, and get a free seat after the match. |
+| Everyone playing is gone | The match stops. When someone returns, questions get their full time again. |
+| Only spectators are left | The match is called off after 90 seconds. |
+| You are away in the lobby | Your seat is free after 45 seconds. |
+| Nobody is connected | The room is deleted after 10 minutes, once its results are saved. |
+
+- A room holds 16 people: four seats, the rest watch. Seats go to whoever has waited longest.
+- The **room leader** is the person with a seat who has been there longest and is connected. They start the match and
+  choose the options, between matches only. Do not confuse them with the host (nhà cái), who changes every round.
+- Room codes are five letters without the ones that sound or look alike.
+- The result belongs to whoever sat there when the match started, even if a bot finished it.
+
+## Decisions
+
+- **Owner:** joining is by code or link only. There is no list of open rooms.
+- **Owner:** one to four people can start. Bots fill the rest.
+- The room uses no timers, only one alarm for the next thing due. That is what lets it sleep, which keeps it
+  [free](hosting.md).
+- Rooms run in South-East Asia, close to the players.
