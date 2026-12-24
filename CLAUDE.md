@@ -41,7 +41,7 @@ folder without `.wrangler` and `.dev.vars`, run `npm run setup` there, and test 
 
 ## Always
 
-- Never send a browser a card its player may not see.
+- Never send a browser a card its player may not see, or a skill that is still in disguise.
 - Every word the player reads is Vietnamese. New ones go into `src/client/i18n/`.
 - Hosting stays free, and the server stays TypeScript.
 - Raise `ENGINE_VERSION` when old answers would play out differently.

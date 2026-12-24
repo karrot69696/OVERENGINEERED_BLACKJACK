@@ -2,16 +2,19 @@
  * The computer player. It fills empty seats and stands in for anyone who drops.
  *
  * It is given the same table a person in that seat would see, so it cannot
- * peek: cards it has not seen arrive with `face: null`.
+ * peek: cards it has not seen arrive with `face: null`, and a skill in disguise
+ * looks like the false one to it.
  */
 import { randomChoice, type ActionAsk, type Answer, type Ask, type Choice, type ChoiceSpec, type PickAsk, type ReactAsk } from './asks.ts';
-import { BUST_OVER, handValue, type Face, type Rank } from './cards.ts';
-import type { Seat, Table, TableCard } from './table.ts';
+import { battleValue, BUST_OVER, HALF_LIMIT, handValue, type Face, type Rank } from './cards.ts';
+import { DEFAULT_RULES } from './rules.ts';
+import type { Seat, Table, TableCard, TableSeat } from './table.ts';
 
 type Known = { face: Face; bonus: number };
 type SeatSpec = Extract<ChoiceSpec, { kind: 'seats' }>;
 
 const UNSEEN_CARD = 7; // about what a card you cannot see is worth
+const { loan: LOAN } = DEFAULT_RULES;
 const card = (id: number): Choice => ({ kind: 'card', card: id });
 const pick = (choice: Choice): Answer => ({ do: 'pick', choice });
 const use = (choice: Choice): Answer => ({ do: 'skill', choice });
@@ -34,6 +37,7 @@ class Mind {
   readonly #me: Seat;
   readonly #table: Table;
   readonly #random: () => number;
+  readonly #seat: TableSeat;
   readonly #hand: TableCard[];
   readonly #value: number;
 
@@ -41,8 +45,9 @@ class Mind {
     this.#me = me;
     this.#table = table;
     this.#random = random;
-    this.#hand = table.seats[me]!.hand;
-    this.#value = handValue(this.#hand.map(known));
+    this.#seat = table.seats[me]!;
+    this.#hand = this.#seat.hand;
+    this.#value = this.#worth(this.#hand.map(known));
   }
 
   act(ask: ActionAsk): Answer {
@@ -50,46 +55,82 @@ class Mind {
     if (skill) return use(skill);
     if (ask.hit && this.#wantsCard()) return { do: 'hit' };
     if (ask.stand) return { do: 'stand' };
-    // Weakest looking first: a long hand has probably bust.
-    const cards = (s: Seat): number => this.#table.seats[s]!.hand.length;
+    // Weakest looking first: a long hand has probably bust, unless only half of it counts.
+    const cards = (s: Seat): number => {
+      const { hand, halved } = this.#table.seats[s]!;
+      return halved ? hand.length / 2 : hand.length;
+    };
     const seat = ask.battle.toSorted((a, b) => cards(b) - cards(a))[0]!;
     return { do: 'battle', seat };
   }
 
-  react({ choices, about }: ReactAsk): Answer {
+  react({ choices, about, against, decoy }: ReactAsk): Answer {
     const drawn = this.#find(about?.cardId);
     let choice: Choice | null;
-    if (choices.kind === 'card' && drawn?.face) choice = this.#swap(choices.cards, { face: drawn.face, bonus: drawn.bonus });
+    if (decoy && choices.kind !== 'mode') choice = null; // a disguise has nothing to offer here
+    else if (against && choices.kind === 'card') choice = this.#counter(choices.cards, against.seat);
+    else if (choices.kind === 'card' && drawn?.face) choice = this.#swap(choices.cards, { face: drawn.face, bonus: drawn.bonus });
     else if (choices.kind === 'seats' && about) choice = this.#deflect(choices, about.seat);
     else choice = this.#skill(choices); // no card to judge by, so think as on our own turn
     return choice ? pick(choice) : { do: 'pass' };
   }
 
   pick(ask: PickAsk): Answer {
-    const { choices } = ask;
-    if (choices.kind !== 'card' || (ask.step !== 'reveal' && ask.step !== 'boost')) {
-      return pick(randomChoice(choices, this.#random)); // a question nobody has taught it yet
-    }
-    if (ask.step === 'reveal') {
-      // The boost is the gap between two cards: go extreme for our own trick, stay in the middle for others'.
-      const gap = (id: number): number => Math.abs(strength(this.#find(id)!) - UNSEEN_CARD);
-      const sorted = choices.cards.toSorted((a, b) => gap(a) - gap(b));
-      return pick(card(ask.by === this.#me ? sorted.at(-1)! : sorted[0]!));
-    }
-    const [a, b] = choices.cards.map((id) => this.#find(id)!) as [TableCard, TableCard];
-    const amount = Math.abs(strength(a) - strength(b));
-    const worth = (id: number): number => {
-      const owner = this.#table.seats.findIndex((s) => s.hand.some((c) => c.id === id));
-      if (owner === this.#me) return score(this.#value + amount) - score(this.#value);
-      const before = this.#guess(owner);
-      return this.#isEnemy(owner) ? score(before) - score(before + amount) : 0;
+    const { choices, step } = ask;
+    if (choices.kind !== 'card') return pick(randomChoice(choices, this.#random)); // a question nobody has taught it yet
+    const best = (rate: (id: number) => number): Answer => pick(card(choices.cards.reduce((x, y) => (rate(y) > rate(x) ? y : x))));
+    const changed = (id: number, by: number): number => {
+      const total = this.#worth(this.#hand.map((c) => ({ ...known(c), bonus: c.bonus + (c.id === id ? by : 0) })));
+      return score(total) + (this.#find(id)!.faceUp ? 0.5 : 0); // all the same? Then show one they have seen
     };
-    return pick(card(choices.cards.reduce((x, y) => (worth(y) > worth(x) ? y : x))));
+    switch (step) {
+      case 'reveal': {
+        // The boost is the gap between two cards: go extreme for our own trick, stay in the middle for others'.
+        const gap = (id: number): number => Math.abs(strength(this.#find(id)!) - UNSEEN_CARD);
+        return best((id) => (ask.by === this.#me ? gap(id) : -gap(id)));
+      }
+      case 'boost': {
+        const [a, b] = choices.cards.map((id) => this.#find(id)!) as [TableCard, TableCard];
+        const amount = Math.abs(strength(a) - strength(b));
+        return best((id) => {
+          const owner = this.#table.seats.findIndex((s) => s.hand.some((c) => c.id === id));
+          if (owner === this.#me) return score(this.#value + amount) - score(this.#value);
+          const before = this.#guess(owner);
+          return this.#isEnemy(owner) ? score(before) - score(before + amount) : 0;
+        });
+      }
+      case 'lend':
+        return best((id) => changed(id, -LOAN));
+      case 'borrow':
+        return best((id) => changed(id, LOAN));
+      case 'pool':
+        // Something else comes back. Keep what goes well with a middling card.
+        return best((id) => {
+          const total = this.#without(id) + UNSEEN_CARD;
+          return total > BUST_OVER ? -total : total;
+        });
+      case 'take':
+        return best((id) => {
+          const total = this.#worth([...this.#hand, this.#find(id)!].map(known));
+          return total > BUST_OVER ? -total : total;
+        });
+      case 'drop':
+        // Two good cards, or else two that leave room for a third.
+        return best((id) => {
+          const left = this.#without(id);
+          return left >= 17 ? 40 + left : openness(left);
+        });
+    }
   }
 
   // ------------------------------------------------------------ judgement
 
   #wantsCard(): boolean {
+    if (this.#seat.halved) {
+      // The host's cards lie open by now, so we know what there is to beat.
+      const total = handValue(this.#hand.map(known), HALF_LIMIT);
+      return total + 10 <= HALF_LIMIT || this.#value < score(this.#guess(this.#table.host));
+    }
     if (this.#value >= BUST_OVER) return false;
     if (this.#hand.length >= 5) return false;
     if (this.#hand.length === 4) return this.#value <= 18; // Ngũ linh pays 5
@@ -114,6 +155,8 @@ class Mind {
       );
       return card(best.id);
     }
+    if (this.#seat.skill === 'choVay') return this.#lend(choices);
+    if (this.#seat.skill === 'daoLua') return this.#dig(choices);
     // Hack Não: worth it against an enemy still to be battled.
     const targets = choices.seats.filter((s) => this.#isEnemy(s));
     if (targets.length === 0 || this.#random() < 0.35) return null;
@@ -126,6 +169,33 @@ class Mind {
     const rest = seats.filter((s) => !chosen.includes(s));
     while (chosen.length < count) chosen.push(rest.splice(Math.floor(this.#random() * rest.length), 1)[0]!);
     return { kind: 'seats', seats: chosen };
+  }
+
+  /** Cho Vay: the points we lose can save us, and the points they get can finish them. */
+  #lend(choices: SeatSpec): Choice | null {
+    const enemies = choices.seats.filter((s) => this.#isEnemy(s));
+    const target = this.#strongest(enemies.length > 0 ? enemies : choices.seats);
+    const [mine, theirs] = [this.#value, this.#guess(target)];
+    const saved = mine > BUST_OVER && mine - LOAN <= BUST_OVER;
+    const finished = enemies.length > 0 && theirs <= BUST_OVER && theirs + LOAN > BUST_OVER && mine <= BUST_OVER;
+    return saved || finished ? this.#aim(target, choices) : null;
+  }
+
+  /** Đào Lửa: we choose first out of everyone's cards, so only a good hand has nothing to gain. */
+  #dig({ seats, count }: SeatSpec): Choice | null {
+    if ((this.#value >= 18 && this.#value <= BUST_OVER) || this.#random() < 0.2) return null;
+    const left = [...seats];
+    const chosen = Array.from({ length: count }, () => left.splice(Math.floor(this.#random() * left.length), 1)[0]!);
+    return { kind: 'seats', seats: chosen };
+  }
+
+  /** Bắt Bài: worth a card if that card was in the way, or if it stops somebody we have to beat. */
+  #counter(cards: readonly number[], user: Seat): Choice | null {
+    const best = cards.reduce((a, b) => (score(this.#without(b)) > score(this.#without(a)) ? b : a));
+    const change = score(this.#without(best)) - score(this.#value);
+    // Vua Lì Đòn has been battled already, and only the host has anything to fear from another one.
+    const threat = this.#isEnemy(user) || (this.#me === this.#table.host && this.#table.seats[user]!.skill === 'liDon');
+    return change > 0 || (threat && change >= -LOAN && this.#random() < 0.6) ? card(best) : null;
   }
 
   /** Give one of our cards for the one just drawn, if that leaves a better hand. */
@@ -166,24 +236,28 @@ class Mind {
 
   /** What another hand is probably worth. Someone who stood most likely has 17 or more. */
   #guess(seat: Seat): number {
-    const { hand, status } = this.#table.seats[seat]!;
+    const { hand, status, halved } = this.#table.seats[seat]!;
     const seen = hand.filter((c) => c.face);
     const unseen = hand.length - seen.length;
-    const total = handValue(seen.map(known)) + unseen * UNSEEN_CARD + hand.reduce((n, c) => n + (c.face ? 0 : c.bonus), 0);
+    const face = battleValue(seen.map(known), halved).total;
+    const all = face + unseen * UNSEEN_CARD + hand.reduce((n, c) => n + (c.face ? 0 : c.bonus), 0);
+    const total = halved ? Math.floor(all / 2) : all;
     return status === 'stood' && unseen > 0 ? Math.max(total, 17) : total;
   }
 
+  /** What a hand of ours would count for. */
+  #worth(cards: readonly Known[]): number {
+    return battleValue(cards, this.#seat.halved).value;
+  }
+
   #find(id: number | undefined): TableCard | undefined {
-    for (const seat of this.#table.seats) {
-      const found = seat.hand.find((c) => c.id === id);
-      if (found) return found;
-    }
-    return undefined;
+    const { seats, pool } = this.#table;
+    return [...seats.flatMap((s) => s.hand), ...(pool?.cards ?? [])].find((c) => c.id === id);
   }
 
   #without(id: number, instead?: Known): number {
     const rest = this.#hand.filter((c) => c.id !== id).map(known);
-    return handValue(instead ? [...rest, instead] : rest);
+    return this.#worth(instead ? [...rest, instead] : rest);
   }
 }
 

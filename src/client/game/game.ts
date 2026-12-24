@@ -6,7 +6,7 @@
  * on screen. They wait in a queue and play one at a time, and a question only
  * appears once everything before it has been shown.
  */
-import { applyEvent, DEFAULT_RULES, type Answer, type Ask, type Face, type Seat, type Table, type TableEvent } from '../../engine/index.ts';
+import { applyEvent, DEFAULT_RULES, findCard, type Answer, type Ask, type Face, type Seat, type Table, type TableEvent } from '../../engine/index.ts';
 import type { ClientMessage, EmoteId, RoomView, ServerMessage, Waiting } from '../../protocol/messages.ts';
 import { durationOf, NETWORK_GRACE } from '../../protocol/pacing.ts';
 import { sfx } from '../audio/sfx.ts';
@@ -37,8 +37,8 @@ export interface Snapshot {
   showing: TableEvent['t'] | null;
   /** Skills are left out, see `Game.plain`. */
   plain: boolean;
-  /** Bẻ Lái's glimpse of the deck: the cards still to come, next one first. */
-  foresight: readonly Face[];
+  /** Bẻ Lái's glimpse of the deck: the cards still to come, next one first. null is one you know nothing about. */
+  foresight: readonly (Face | null)[];
   log: readonly { id: number; text: string; strong: boolean }[];
 }
 
@@ -65,9 +65,9 @@ export class Game {
   #clocks: Clock[] = [];
   #ask: Ask | null = null;
   #autoPass = false;
-  #foresight: readonly Face[] = [];
+  #foresight: readonly (Face | null)[] = [];
   /** The cards you are being shown right now. They go away once you have seen enough. */
-  #peek: readonly Face[] | null = null;
+  #peek: readonly (Face | null)[] | null = null;
   #log: Snapshot['log'] = [];
   #nextId = 1;
   #watchdog = 0;
@@ -220,19 +220,23 @@ export class Game {
   #perform(event: TableEvent): void {
     const table = this.#table;
     if (!table) return;
+    const foresight = this.#recall(event, table);
     applyEvent(table, event);
     this.#showing = event.t;
-    this.#foresight = this.#recall(event);
+    this.#foresight = foresight.slice(0, table.deckCount);
     this.#peek = event.t === 'deckPeeked' ? event.faces : null;
     this.#publish();
     this.#stage.play(event, this.name);
   }
 
-  /** Keeps the glimpse honest: draws use it up, and a rewind may have taken a card out of it. */
-  #recall(e: TableEvent): readonly Face[] {
-    if (e.t === 'deckPeeked' && e.faces) return e.faces;
-    if (e.t === 'roundStarted' || (e.t === 'cardDrawn' && e.reason === 'rewind')) return [];
-    return e.t === 'cardDrawn' ? this.#foresight.slice(1) : this.#foresight;
+  /** Keeps the glimpse honest: draws use it up, a new card can go on top, and a rewind may have dug up any of them. */
+  #recall(e: TableEvent, before: Table): readonly (Face | null)[] {
+    const known = this.#foresight;
+    if (e.t === 'deckPeeked') return e.faces ?? known;
+    if (e.t === 'roundStarted' || (e.t === 'cardDrawn' && e.from === null)) return [];
+    if (e.t === 'cardDrawn' && e.from === 'top') return known.slice(1);
+    if (e.t === 'cardReturned' && e.to === 'top' && known.length > 0) return [findCard(before, e.cardId)?.card.face ?? null, ...known];
+    return known;
   }
 
   /** Everything before this question has been shown, so now it can be asked. */

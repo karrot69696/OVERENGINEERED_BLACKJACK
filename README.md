@@ -74,7 +74,7 @@ browsers built into Zalo, Messenger and similar apps, so people there play as gu
 | Command | What it checks | Time |
 |---|---|---|
 | `npm run typecheck` | Types, including "did every new event and skill get handled everywhere?" | seconds |
-| `npm test` | Rules, skills, rooms, and hundreds of simulated matches: no leaked cards, none lost, identical after a restart | 6 s |
+| `npm test` | Rules, skills, rooms, and hundreds of simulated matches: no leaked cards, none lost, identical after a restart | 10 s |
 | `npm run test:e2e` | The real server: sign-in, sockets, a full match, the database | 15 s |
 | `npm run test:browser` | Six real Chrome windows, two of them phones: four people in a match, one person against bots, one in the tutorial. Needs Google Chrome. | 1 to 2 min |
 

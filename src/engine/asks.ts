@@ -5,7 +5,8 @@ import type { Mode, Seat, SkillId } from './table.ts';
 /** What a player has to choose from. The engine lists every legal option up front. */
 export type ChoiceSpec =
   | { kind: 'card'; cards: number[] }
-  | { kind: 'seats'; seats: Seat[]; count: number }
+  /** Exactly `count` players, or anything from `atLeast` up to that. */
+  | { kind: 'seats'; seats: Seat[]; count: number; atLeast?: number }
   | { kind: 'mode'; modes: Mode[] };
 
 export type Choice =
@@ -13,7 +14,7 @@ export type Choice =
   | { kind: 'seats'; seats: Seat[] }
   | { kind: 'mode'; mode: Mode };
 
-export type SkillBlock = 'reactiveOnly' | 'noUses' | 'noTarget';
+export type SkillBlock = 'reactiveOnly' | 'automatic' | 'noUses' | 'noTarget';
 
 /** Your turn: skill, hit, then stand (players) or battle (host). */
 export interface ActionAsk {
@@ -37,6 +38,10 @@ export interface ReactAsk {
   choices: ChoiceSpec;
   /** The card that set this off, if there was one, and whoever holds it now. */
   about: { seat: Seat; cardId: number } | null;
+  /** The skill that could be cancelled, and whose it is. */
+  against?: { seat: Seat; skill: SkillId };
+  /** Only for show, see `Disguise`. The choices are what the disguise can really do, which may be nothing. */
+  decoy?: true;
 }
 
 /** A skill already in progress needs a decision. No passing. */
@@ -46,10 +51,21 @@ export interface PickAsk {
   seat: Seat;
   ms: number;
   skill: SkillId;
-  step: 'reveal' | 'boost';
+  step: PickStep;
   by: Seat;
   choices: ChoiceSpec;
+  /** What the rules pick when the clock runs out. Without it, chance decides. */
+  fallback?: Choice;
 }
+
+export type PickStep =
+  | 'reveal' // Hack Não: a card to show
+  | 'boost' // Hack Não: which of the two gets stronger
+  | 'lend' // Cho Vay: the card that gives
+  | 'borrow' // Cho Vay: the card that gets
+  | 'pool' // Đào Lửa: a card to put in
+  | 'take' // Đào Lửa: the card to take out
+  | 'drop'; // Bắt Bài: one of three to give up
 
 /** Cards only you may see. The table waits until you pass, which here means "seen enough". */
 export interface LookAsk {
@@ -59,7 +75,9 @@ export interface LookAsk {
   ms: number;
   skill: SkillId;
   /** The next card comes first. */
-  faces: Face[];
+  faces: (Face | null)[];
+  /** Only for show, see `Disguise`. The faces are all null. */
+  decoy?: true;
 }
 
 export type Ask = ActionAsk | ReactAsk | PickAsk | LookAsk;
@@ -80,13 +98,13 @@ export function choiceFits(spec: ChoiceSpec, choice: Choice): boolean {
     case 'mode':
       return choice.kind === 'mode' && spec.modes.includes(choice.mode);
     case 'seats':
-      return (
-        choice.kind === 'seats' &&
-        choice.seats.length === spec.count &&
-        new Set(choice.seats).size === spec.count &&
-        choice.seats.every((s) => spec.seats.includes(s))
-      );
+      return choice.kind === 'seats' && enough(spec, choice.seats) && choice.seats.every((s) => spec.seats.includes(s));
   }
+}
+
+/** As many different players as the question wants. */
+export function enough({ count, atLeast = count }: Extract<ChoiceSpec, { kind: 'seats' }>, seats: readonly Seat[]): boolean {
+  return seats.length >= atLeast && seats.length <= count && new Set(seats).size === seats.length;
 }
 
 /** The one place legality is decided. The client uses it to enable buttons, the server to enforce. */
@@ -110,13 +128,13 @@ export function isLegal(ask: Ask, answer: Answer): boolean {
   return answer.do === 'pick' && choiceFits(ask.choices, answer.choice);
 }
 
-/** What happens when the clock runs out: stand, battle the next player in line, pass, or pick at random. */
+/** What happens when the clock runs out: stand, battle the next player in line, pass, or pick what the rules say. */
 export function timeoutAnswer(ask: Ask, random: () => number): Answer {
   if (ask.kind === 'react' || ask.kind === 'look') return { do: 'pass' };
   if (ask.kind === 'action') {
     return ask.stand ? { do: 'stand' } : { do: 'battle', seat: ask.battle[0]! };
   }
-  return { do: 'pick', choice: randomChoice(ask.choices, random) };
+  return { do: 'pick', choice: ask.fallback ?? randomChoice(ask.choices, random) };
 }
 
 export function randomChoice(spec: ChoiceSpec, random: () => number): Choice {
@@ -129,7 +147,9 @@ export function randomChoice(spec: ChoiceSpec, random: () => number): Choice {
     case 'seats': {
       const left = spec.seats.slice();
       const seats: Seat[] = [];
-      while (seats.length < spec.count) {
+      const { count, atLeast = count } = spec;
+      const wanted = atLeast + Math.floor(random() * (count - atLeast + 1));
+      while (seats.length < wanted) {
         seats.push(left.splice(Math.floor(random() * left.length), 1)[0]!);
       }
       return { kind: 'seats', seats };

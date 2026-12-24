@@ -15,7 +15,6 @@ import {
   type Suit,
   type TableEvent,
 } from '../src/engine/index.ts';
-import { SKILLS } from '../src/engine/skills/index.ts';
 
 const LETTERS: Record<string, Rank> = { A: 1, T: 10, J: 11, Q: 12, K: 13 };
 
@@ -35,13 +34,15 @@ export const KEY = [1, 2, 3, 4, 5, 6, 7, 8];
 /**
  * A match whose cards are known. Seat 3 hosts, so play goes 0, 1, 2, 3.
  * The default skills never interrupt, so a rules test only sees turns. Bẻ Lái's look at the deck
- * is over when this returns, unless the test wants to be there for it.
+ * is over when this returns, unless the test wants to be there for it. Vua Lì Đòn only hides
+ * behind something if the test says what.
  */
 export function rig(options: {
   hands: [string, string, string, string];
   next?: string;
   bottom?: string;
   skills?: [SkillId, SkillId, SkillId, SkillId];
+  disguise?: SkillId;
   host?: Seat;
   points?: number[];
   rules?: Partial<Rules>;
@@ -62,7 +63,8 @@ export function rig(options: {
   state.table.host = host;
   state.table.seats.forEach((seat, i) => {
     seat.skill = (options.skills ?? ['traHang', 'hackNao', 'traHang', 'traHang'])[i]!;
-    seat.uses = SKILLS[seat.skill].uses;
+    seat.uses = state.rules.uses[seat.skill];
+    seat.disguise = seat.skill === 'liDon' && options.disguise ? { skill: options.disguise, uses: state.rules.uses[options.disguise] } : null;
     seat.points = options.points?.[i] ?? 0;
   });
   const match = new Match(state);

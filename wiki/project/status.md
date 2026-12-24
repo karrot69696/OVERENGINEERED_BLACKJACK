@@ -2,8 +2,8 @@
 
 ## Done
 
-The whole game: rooms by link, four players or bots, every skill of the original, a tutorial, sound, statistics, and a
-phone layout.
+The whole game: rooms by link, four players or bots, every skill of the original and five more, a tutorial, sound,
+statistics, and a phone layout.
 
 ## Never tried for real
 
@@ -29,5 +29,5 @@ phone layout.
 
 It is a rebuild of a C++ game that lived in this repository before. That game is still in the history, with its own
 [last version](https://github.com/karrot69696/OVERENGINEERED_BLACKJACK/tree/v1.0.0) and
-[download](https://github.com/karrot69696/OVERENGINEERED_BLACKJACK/releases/tag/v1.0.0). The rules and the five skills
-are the same, under [new names](../game/skills.md). No code or art was carried over.
+[download](https://github.com/karrot69696/OVERENGINEERED_BLACKJACK/releases/tag/v1.0.0). The rules and its five skills
+are the same, under [new names](../game/skills.md). The other five skills are new. No code or art was carried over.

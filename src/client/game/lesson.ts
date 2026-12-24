@@ -4,7 +4,7 @@
  * move being taught is the only one allowed. So the story always ends the same way.
  */
 import {
-  emptyTable, freshDeck, isLegal, Match, newMatchState, SKILLS,
+  DEFAULT_RULES, emptyTable, freshDeck, isLegal, Match, newMatchState,
   type ActionAsk, type Answer, type Face, type Rank, type Seat, type SkillId, type Suit, type TableEvent,
 } from '../../engine/index.ts';
 import type { ClientMessage, ServerMessage } from '../../protocol/messages.ts';
@@ -83,7 +83,7 @@ function deal(scene: Scene, round: number): Match {
   const state = newMatchState({ seats: 2, key: [1, 2, 3, 4, 5, 6, 7, 8] });
   const { table } = state;
   Object.assign(table, { round, host: scene.host });
-  table.seats.forEach((seat, i) => Object.assign(seat, { skill: scene.skills[i], uses: SKILLS[scene.skills[i]!].uses }));
+  table.seats.forEach((seat, i) => Object.assign(seat, { skill: scene.skills[i], uses: DEFAULT_RULES.uses[scene.skills[i]!], disguise: null }));
   table.seats[YOU]!.points = scene.points;
   // The deck is dealt from its end: one card each, starting after the host, twice over, then the draws.
   const [first, second] = [scene.hands[1 - scene.host]!, scene.hands[scene.host]!];

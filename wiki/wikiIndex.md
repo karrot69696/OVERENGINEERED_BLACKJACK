@@ -38,7 +38,7 @@ flowchart LR
 | To find out | Read |
 |---|---|
 | How a round is played as code, what an event is, when skills get to react, how a match is saved | [flow-and-events.md](engine/flow-and-events.md) |
-| Who may know which card, and how that is kept | [hidden-cards.md](engine/hidden-cards.md) |
+| Who may know which card or hidden skill, and how that is kept | [hidden-cards.md](engine/hidden-cards.md) |
 | How to add a skill, an effect, an event or a new kind of question | [new-skill.md](engine/new-skill.md) |
 
 ## protocol/ — what browser and server share

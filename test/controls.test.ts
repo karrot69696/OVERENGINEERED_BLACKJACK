@@ -1,0 +1,146 @@
+import { describe, expect, it } from 'vitest';
+import {
+  isLegal, randomChoice, viewOf, type Answer, type Ask, type Choice, type ChoiceSpec, type Match, type Seat, type SkillId, type Table,
+} from '../src/engine/index.ts';
+import { Controls, type Panel } from '../src/client/game/controls.ts';
+import { describe as logLine } from '../src/client/game/log.ts';
+import { vi } from '../src/client/i18n/vi.ts';
+import { askFor, cardId, hit, pass, rig, say, skill, stand } from './helpers.ts';
+import { dice, playMatch } from './simulate.ts';
+
+const nameOf = (seat: Seat): string => ['An', 'Bình', 'Chi', 'Dung'][seat]!;
+const BROKEN = /undefined|null|NaN|\[object|^\s*$/;
+
+/** One player's buttons, and what they sent. */
+function buttons(ask: Ask, table: Table) {
+  const sent: Answer[] = [];
+  const controls = new Controls(() => {}, (_, answer) => sent.push(answer));
+  controls.ask(ask, table, nameOf);
+  const panel = (): Panel => controls.panel!;
+  const press = (id: string): void => panel().buttons.find((b) => b.id === id)!.press();
+  const open = (): string[] => panel().buttons.filter((b) => b.blocked === undefined).map((b) => b.id);
+  return { controls, sent, panel, press, open };
+}
+const at = (m: Match, seat: Seat) => buttons(askFor(m, seat), viewOf(m.state, seat));
+
+/** Taps a choice together on the table and confirms it, the way fingers do. */
+function make({ controls, press }: ReturnType<typeof buttons>, choice: Choice): void {
+  if (choice.kind === 'mode') return press(choice.mode);
+  if (choice.kind === 'card' && !controls.cards.includes(choice.card)) controls.tapCard(choice.card);
+  if (choice.kind === 'seats') {
+    for (const seat of [...controls.seats]) if (!choice.seats.includes(seat)) controls.tapSeat(seat);
+    for (const seat of choice.seats) if (!controls.seats.includes(seat)) controls.tapSeat(seat);
+  }
+  press('confirm');
+}
+
+it('in whole matches, every question has words and every choice can be made by tapping', () => {
+  const random = dice(77);
+  const met = new Set<string>();
+  for (let seed = 100; seed < 130; seed++) {
+    for (const { match, output } of playMatch(seed, { wild: 0.7 })) {
+      for (const { event } of output) {
+        const line = logLine(event, nameOf);
+        if (line) expect(line.text).not.toMatch(BROKEN);
+      }
+      for (const ask of match.asks) {
+        const table = viewOf(match.state, ask.seat);
+        const words = ({ panel }: ReturnType<typeof buttons>): void => {
+          expect(panel().hint).not.toMatch(BROKEN);
+          for (const b of panel().buttons) expect(b.label).not.toMatch(BROKEN);
+        };
+        const mine = buttons(ask, table);
+        words(mine);
+        let spec: ChoiceSpec | null = null;
+        if (ask.kind === 'action') {
+          if (!('choices' in ask.skill)) continue;
+          spec = ask.skill.choices;
+          mine.press('skill');
+          words(mine);
+          met.add(`turn ${table.seats[ask.seat]!.skill}`);
+        } else if (ask.kind !== 'look') {
+          spec = ask.choices;
+          met.add(ask.kind === 'pick' ? ask.step : `react ${ask.skill}`);
+        }
+        const choice = spec && randomChoice(spec, random);
+        const answer: Answer | null = choice && { do: ask.kind === 'action' ? 'skill' : 'pick', choice };
+        if (!answer || !isLegal(ask, answer)) continue; // somebody in disguise has nothing to choose
+        make(mine, choice!);
+        expect(mine.sent).toHaveLength(1);
+        const [sent] = mine.sent as [Extract<Answer, { choice: Choice }>];
+        if (sent.choice.kind === 'seats') sent.choice.seats.sort();
+        if (choice!.kind === 'seats') choice!.seats.sort();
+        expect(sent).toEqual(answer);
+      }
+    }
+  }
+  expect([...met].sort()).toEqual([
+    'boost', 'borrow', 'drop', 'lend', 'pool',
+    'react batBai', 'react beLai', 'react latKeo', 'react quayXe', 'reveal', 'take',
+    'turn choVay', 'turn daoLua', 'turn gatGio', 'turn hackNao', 'turn liDon', 'turn quayXe', 'turn traHang',
+  ]);
+});
+
+const rest: [SkillId, SkillId, SkillId] = ['hackNao', 'traHang', 'gatGio'];
+const hands: [string, string, string, string] = ['TS 8S', '5H 6H', 'TD 4D', 'TC 9C'];
+
+describe('Đào Lửa', () => {
+  it('takes one player or more, up to the uses that are left', () => {
+    const mine = at(rig({ hands, skills: ['daoLua', ...rest] }), 0);
+    mine.press('skill');
+    expect(mine.panel().hint).toBe('Rủ ai góp vốn? Tối đa 3 người.');
+    expect(mine.open()).toEqual(['cancel']);
+    mine.controls.tapSeat(2);
+    expect(mine.open()).toEqual(['confirm', 'cancel']);
+    mine.controls.tapSeat(1);
+    mine.controls.tapSeat(2); // changed their mind
+    mine.controls.tapSeat(0); // not themselves
+    mine.press('confirm');
+    expect(mine.sent).toEqual([skill([1])]);
+  });
+});
+
+describe('somebody in disguise', () => {
+  const dressed = (disguise: SkillId, next = '7S KS'): Match => rig({ hands, next, skills: ['liDon', ...rest], disguise, stopAtLook: true });
+
+  it.each(['latKeo', 'beLai'] as const)('as %s gets buttons that do nothing, and can only pass', (disguise) => {
+    const m = dressed(disguise);
+    if (disguise === 'beLai') say(m, 0, pass);
+    say(m, 0, stand);
+    say(m, 1, hit);
+    const mine = at(m, 0);
+    expect(mine.panel()).toMatchObject({ hint: vi.disguise.react(vi.skills[disguise].name), canMute: true });
+    expect(mine.panel().buttons.map((b) => [b.id, b.blocked])).toEqual([['confirm', vi.disguise.blocked], ['pass', undefined]]);
+    mine.press('confirm');
+    mine.controls.tapCard(cardId(m, 0, 'TS'));
+    for (const seat of [1, 2, 3]) mine.controls.tapSeat(seat);
+    mine.press('confirm');
+    expect(mine.sent).toEqual([]);
+    mine.press('pass');
+    expect(mine.sent).toEqual([pass]);
+  });
+
+  it('as Quay Xe can press save, but the rewind next to it is dead', () => {
+    const m = dressed('quayXe');
+    const mine = at(m, 0);
+    expect(mine.panel().buttons[0]).toMatchObject({ id: 'skill', skill: 'quayXe', uses: 3 });
+    mine.press('skill');
+    expect(mine.panel().hint).toBe(vi.disguise.save);
+    expect(mine.open()).toEqual(['snapshot', 'cancel']);
+    mine.press('rewind');
+    expect(mine.sent).toEqual([]);
+    mine.press('snapshot');
+    expect(mine.sent).toEqual([skill('snapshot')]);
+  });
+
+  it('as Bẻ Lái is told that there is nothing to see', () => {
+    const mine = at(dressed('beLai'), 0);
+    expect(mine.panel().hint).toBe(vi.disguise.look);
+    expect(mine.open()).toEqual(['pass']);
+  });
+
+  it('sees the real skill on the button otherwise, which goes off by itself', () => {
+    const [button] = at(dressed('latKeo'), 0).panel().buttons;
+    expect(button).toMatchObject({ skill: 'liDon', uses: 1, blocked: vi.blocked.automatic });
+  });
+});

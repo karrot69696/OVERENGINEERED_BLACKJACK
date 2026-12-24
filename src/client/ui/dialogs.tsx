@@ -52,13 +52,14 @@ export function ProfileDialog({ onDone, onClose }: { onDone: () => void; onClose
   );
 }
 
+/** What a skill does. Without `uses` it is about the skill as such, and says how many a round starts with. */
 export function SkillInfo({ id, uses }: { id: SkillId; uses?: number }) {
   const text = vi.skills[id];
   return (
     <article className="ability" style={{ '--tone': SKILL_COLOUR[id] } as React.CSSProperties}>
       <div className="crest"><Icon id={id} size={32} /></div>
       <div>
-        <h3>{text.name}{uses !== undefined && <small> {vi.rules.usesLeft(uses)}</small>}</h3>
+        <h3>{text.name} <small>{uses === undefined ? vi.rules.usesInRound(DEFAULT_RULES.uses[id]) : vi.rules.usesLeft(uses)}</small></h3>
         <p>{text.use}</p>
         {text.passive && <p className="passive">{text.passive}</p>}
       </div>

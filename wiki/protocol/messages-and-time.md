@@ -36,6 +36,8 @@ Animations must never eat into anyone's thinking time, and the server does not s
 - The rules say how long each kind of question lasts, and the room's waiting time multiplies that. When the leader changes
   it, whoever is being asked at that moment gets the whole new time.
 - Bots answer at once. Their "thinking" is one more event with a length.
+- A false question to [somebody in disguise](../game/skills.md#the-disguise) has two clocks: the real one, 3 to 5 seconds and
+  sent to that player only, and the one everybody else sees, which is that of a real question.
 - Clocks are sent as "time left", so devices never need to agree on the time.
 - The browser plays events one by one and shows a question when everything before it has been seen. If it falls behind,
   say after a locked phone, it speeds up, and skips ahead when the question should already be open.

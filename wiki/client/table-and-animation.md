@@ -30,11 +30,19 @@ flowchart LR
 | A bar under a name, burning from green to red | They are being asked something, and this is their time. A bot's bar is only for show: it answers at once. |
 | A twisted gold frame with a crown and rubies | The host |
 | The number on a player card | Their points. The closer to 15, the harder it glows and beats and the more sparks it throws. From 15 on it is red. |
+| +3 or −3 in the lower left corner of a card | Points a skill added or took. That corner is never covered by the next card. A card that gained shimmers as well. |
+| 27 → 13, or TÍNH NỬA over hidden cards | Only half of this hand counts, see [Vua Lì Đòn](../game/skills.md#vua-lì-đòn) |
 
 - **A new round** begins with its host. Their portrait comes to the middle, grows, is crowned, gets a joke, and goes back to
   its seat in the gold frame. Only then does everyone see their skills, so nobody misses either.
 - **Bẻ Lái's three cards** are held up in the middle for their owner, over a darkened table, until they press BỎ QUA. After
-  that the ranks stay as small numbers next to the deck.
+  that the ranks stay as small numbers next to the deck, with a question mark for a card that went on top since.
+- **Đào Lửa's cards** lie face-down in the middle of the table. Whoever chooses sees them large, open and with names. The one
+  they take is held up for everyone, and the rest is mixed as a pile before it is dealt back.
+- **Vua Lì Đòn** shows itself the way a host is crowned: the portrait steps forward with the false skill, somebody smells a
+  rat, and it turns into the real one. Buttons, totals and panels stay out of the way until it is over.
+- **Where a card comes from** can be seen: a hit from the bottom slides out from under the deck, and a card put on top lands on
+  it instead of burning up.
 
 ## Numbers and words come after the picture
 
@@ -55,6 +63,9 @@ landed, however slow the device. A log line appears when its event is over, and 
 | ĐANG CÓ LƯỢT | [TurnTag](../../src/client/game/turnTag.ts) |
 | The host's entrance | [#enthrone](../../src/client/game/stage.ts) |
 | Bẻ Lái's three cards | [#holdUp](../../src/client/game/stage.ts) |
+| Đào Lửa's pool | [#chooseFromPool](../../src/client/game/stage.ts), [#shuffle](../../src/client/game/stage.ts), [poolSpots](../../src/client/game/layout.ts) |
+| Points moving from card to card | [#lend](../../src/client/game/stage.ts) |
+| Vua Lì Đòn showing itself | [#unmask](../../src/client/game/stage.ts) |
 | Where things are placed | [layout.ts](../../src/client/game/layout.ts) |
 | The swirling background and its colours | [MOODS](../../src/client/game/background.ts) |
 
@@ -65,3 +76,5 @@ landed, however slow the device. A log line appears when its event is over, and 
 - **Owner:** 8-bit pixel art, bouncy, and cards that move as if they were 3D.
 - **Owner:** everyone's time bar is visible, the points glow harder the higher they get, the host comes to the middle of the
   table and has a gilded frame, and a floating tag points at whoever's turn it is.
+- **Owner:** altered cards keep their number while face-down, Vua Lì Đòn shows itself with a big banner, and a halved hand
+  always shows both numbers.

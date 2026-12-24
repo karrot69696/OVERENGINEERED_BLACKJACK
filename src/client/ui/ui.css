@@ -895,7 +895,14 @@ dd {
   padding: 1px 0 2px;
   color: inherit;
   font: inherit;
+  text-align: center;
   cursor: pointer;
+}
+.my-skill small {
+  /* So that "đang giả dạng:" fits on one line. */
+  margin-inline: -3px;
+  letter-spacing: -0.5px;
+  line-height: 0.85;
 }
 
 .bubble {

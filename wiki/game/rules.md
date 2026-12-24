@@ -9,7 +9,7 @@ flowchart TD
   deal["Deal two cards each. New host, new skills"] --> bj{"Host dealt 21?"}
   bj -- yes --> nine["Host gets 9"] --> over
   bj -- no --> players["Each player in turn: skill or hit as often as they like, then stand"]
-  players --> host["Host: skill, hit or battle, until everyone has been battled once"]
+  players --> host["Host: skill, hit or battle, until everyone has been battled"]
   host --> over["Round over"]
   over --> top{"One leader with 15 or more?"}
   top -- no --> deal
@@ -18,15 +18,17 @@ flowchart TD
 
 - **Host:** random in round 1, then the next seat every round. The seat after the host starts, and the host goes last.
 - **Skills:** everyone gets a different one every round. If the room leader switches that off, everyone keeps the skill
-  from round 1.
+  from round 1, and [Vua Lì Đòn](skills.md#vua-lì-đòn) is not among them.
 - **A turn** is any number of skills and hits, then a stand.
 - **The host** never stands. They battle every player once, in any order, and may hit or use a skill in between. The
-  last battle ends the round.
+  last battle ends the round. Only Vua Lì Đòn makes the host battle somebody a second time.
 
 ## Hand value
 
 - J, Q and K count 10. An ace counts 11, 10 or 1, whichever gives the best total that is not over 21. So two aces make 21.
-- Boosts from [Hack Não](skills.md#boosts) are added on top.
+- Points that a skill [added to a card or took from it](skills.md#boosts-and-loans) count as well.
+- In the second battle of a Vua Lì Đòn only half of the hand counts, rounded down, and an ace is worth whatever gives the
+  best half. So 42 and 43 are 21, and 44 is over. Everything else goes by the whole hand.
 
 ## Battles
 
@@ -44,8 +46,10 @@ flowchart TD
 | A host who is dealt a Xì dách | 9, and the round ends there |
 
 - **Dealt** a Xì dách: the cards turn up, the points come at once, and that player has no turn and no battle this round.
-- **Made later**, on anyone's turn and by any means: paid on the spot, cards face-up, but still battled.
-- Every new set of cards pays again. The same cards never pay the same player twice in a round.
+- **Made later**, on anyone's turn and by any means: paid on the spot, cards face-up, but still battled. That includes one
+  made by choosing two of [Bắt Bài](skills.md#bắt-bài)'s three cards. A host gets 3 for it like everyone else, and the round
+  goes on.
+- Every new set of cards pays again. The same cards never pay the same player twice in a round, however their points change.
 
 ## Going over 21 (quắc)
 
@@ -65,11 +69,16 @@ until someone leads alone.
 |---|---|---|
 | Your turn | 60 s | Stand. A host battles the next player in line. |
 | A chance to react | 16 s | Pass |
-| Choosing a card for a Hack Não | 40 s | A random card |
+| Choosing a card for a Hack Não or a loan | 40 s | A random card, out of those allowed |
+| Taking a card out of Đào Lửa's pool | 40 s | The one that makes your best hand |
+| Dropping one of Bắt Bài's three cards | 16 s | You keep the two that are worth most |
 | Looking at the next three cards with Bẻ Lái | 10 s | The round goes on |
+| Putting a card into Đào Lửa's pool | 6 s | Your highest card, an ace being 11 |
+| A false question to [somebody in disguise](skills.md#the-disguise) | 3 to 5 s, by chance | Pass. The others see the time of a real one |
 
-The room leader can make all of them shorter or longer together: half, one and a half, two or three times these. On screen
-the setting goes by the length of a turn, from 30 to 180 seconds. See [rooms](../server/rooms.md).
+The room leader can make all of them shorter or longer together: half, one and a half, two or three times these. Only the
+false questions stay as they are. On screen the setting goes by the length of a turn, from 30 to 180 seconds. See
+[rooms](../server/rooms.md).
 
 ## Decisions
 
@@ -77,9 +86,13 @@ the setting goes by the length of a turn, from 30 to 180 seconds. See [rooms](..
 - **Owner:** a host dealt a Xì dách gets 9 and the round ends.
 - **Owner:** every new Xì dách or Ngũ linh pays, not only the first.
 - **Owner:** 60 seconds for a turn and 16 per reaction, twice as long as in the first version, with a setting to change it.
-- The same cards never pay twice, so going back in time with Quay Xe cannot farm points.
+- **Owner:** the times of the five newer skills, and what happens when they run out. The waiting time also stretches Đào
+  Lửa's 6 seconds, to anything from 3 to 18, but never the 3 to 5 seconds of a false question.
+- **Owner:** the same cards never pay twice, so neither going back in time nor changing a card's points can farm a bonus.
+- **Owner:** a Xì dách made by choosing out of three cards pays the normal 3, for a host too, and does not spare anyone the
+  battle.
 - Players dealt a Xì dách are paid even when the host has one too.
 - The highest score wins, not the first to pass 15.
-- All points and times sit together in [DEFAULT_RULES](../../src/engine/match.ts). The rules screen repeats them in
-  words, so change [RULES](../../src/client/i18n/rules.ts) as well. A match that is already running
+- **Owner:** all points, uses and times sit together in [DEFAULT_RULES](../../src/engine/rules.ts). The rules screen and the
+  skill texts take their numbers from there. A match that is already running
   [keeps its own](../engine/flow-and-events.md#saving-a-match).

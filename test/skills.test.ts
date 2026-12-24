@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { viewOf, type SkillId } from '../src/engine/index.ts';
+import { timeoutAnswer, viewOf, type SkillId } from '../src/engine/index.ts';
 import {
-  askFor, battle, cardId, events, hand, hit, kinds, pass, pickCard, pickMode, pickSeat, points, rig, say, show, skill, stand,
+  askFor, battle, cardId, events, gains, hand, hit, kinds, pass, pickCard, pickMode, pickSeat, points, rig, say, show, skill, stand,
 } from './helpers.ts';
 
 const uses = (m: ReturnType<typeof rig>, seat: number): number => m.table.seats[seat]!.uses;
@@ -202,6 +202,360 @@ describe('Quay Xe', () => {
     say(m, 3, pass);
     const ask = askFor(m, 1);
     expect(ask).toMatchObject({ skill: { choices: { modes: ['snapshot'] } } });
+  });
+});
+
+describe('Gạt Giò', () => {
+  const skills: [SkillId, SkillId, SkillId, SkillId] = ['gatGio', 'traHang', 'hackNao', 'hackNao'];
+
+  it('leaves a card on top for whoever draws next, and tells nobody which', () => {
+    const m = rig({ hands: ['TS 6S', 'TH 6H', 'TD 4D', 'TC 9C'], next: '2H', skills });
+    m.takeOutput();
+    say(m, 0, skill(cardId(m, 0, 'TS')));
+    expect(uses(m, 0)).toBe(2);
+    const placed = m.takeOutput().find((o) => o.event.t === 'cardReturned')!;
+    for (const view of placed.views) expect(view).toEqual({ t: 'cardReturned', seat: 0, cardId: expect.any(Number), to: 'top', reason: 'skill' });
+    say(m, 0, stand);
+    m.takeOutput();
+    say(m, 1, hit);
+    expect(hand(m, 1)).toBe('TH 6H TS');
+    // Whoever put it there knows what it is. The others only see a card being drawn.
+    const drawn = m.takeOutput().find((o) => o.event.t === 'cardDrawn')!;
+    expect(drawn.views.map((v) => show([(v as { face: null }).face]))).toEqual(['TS', 'TS', '--', '--', '--']);
+    say(m, 1, hit);
+    expect(hand(m, 1)).toBe('TH 6H TS 2H');
+  });
+
+  it('always draws from the bottom, even a card that Trả Hàng just returned', () => {
+    const m = rig({ hands: ['TS 6S', 'TH 6H', 'TD 4D', 'TC 9C'], next: '2H 3H', bottom: '7D 8D', skills: ['traHang', 'gatGio', 'hackNao', 'hackNao'] });
+    say(m, 0, skill(cardId(m, 0, 'TS')));
+    say(m, 0, hit); // from the top, like everybody else
+    expect(hand(m, 0)).toBe('6S 2H');
+    say(m, 0, stand);
+    m.takeOutput();
+    say(m, 1, hit);
+    expect(hand(m, 1)).toBe('TH 6H TS');
+    expect(events(m).find((e) => e.t === 'cardDrawn')).toMatchObject({ from: 'bottom' });
+    say(m, 1, hit);
+    expect(hand(m, 1)).toBe('TH 6H TS 7D');
+    expect(show(m.state.deck.slice(-1))).toBe('3H'); // the top is untouched
+  });
+
+  it('never gets back what it placed', () => {
+    const m = rig({ hands: ['TS 6S', 'TH 6H', 'TD 4D', 'TC 9C'], bottom: '7D', skills });
+    say(m, 0, skill(cardId(m, 0, 'TS')));
+    say(m, 0, hit);
+    expect(hand(m, 0)).toBe('6S 7D');
+  });
+});
+
+describe('Cho Vay Nặng Lãi', () => {
+  const skills: [SkillId, SkillId, SkillId, SkillId] = ['choVay', 'hackNao', 'traHang', 'hackNao'];
+  const setup = (mine = 'KS 6S', theirs = '8H TH') => rig({ hands: [mine, theirs, 'TD 4D', 'TC 9C'], skills });
+  const lend = (m: ReturnType<typeof rig>, to: number, mine: string, theirs: string): void => {
+    say(m, 0, skill([to]));
+    say(m, to, pickCard(cardId(m, to, theirs)));
+    say(m, 0, pickCard(cardId(m, 0, mine)));
+  };
+  const targets = (m: ReturnType<typeof rig>) => (askFor(m, 0) as { skill: { choices?: { seats: number[] } } }).skill.choices?.seats;
+
+  it('shows a card of each to the table, then moves 3 points over', () => {
+    const m = setup('KS 6S', '7H TH');
+    say(m, 0, skill([1]));
+    expect(m.asks.map((a) => [a.seat, a.kind === 'pick' && a.step])).toEqual([[0, 'lend'], [1, 'borrow']]);
+    m.takeOutput();
+    say(m, 0, pickCard(cardId(m, 0, 'KS')));
+    expect(kinds(m)).toEqual([]); // nothing is shown until both have chosen
+    say(m, 1, pickCard(cardId(m, 1, 'TH')));
+    expect(kinds(m)).toEqual(['cardsRevealed', 'pointsLent', 'cardsHidden']);
+    expect(m.table.seats[0]!.hand[0]).toMatchObject({ bonus: -3, faceUp: false });
+    expect(m.table.seats[1]!.hand[1]).toMatchObject({ bonus: 3, faceUp: false });
+    expect(uses(m, 0)).toBe(2);
+  });
+
+  it('never lends to the same player twice in a row, until the next round', () => {
+    const m = setup();
+    expect(targets(m)).toEqual([1, 2, 3]);
+    lend(m, 1, 'KS', '8H');
+    expect(targets(m)).toEqual([2, 3]);
+    expect(m.submit(askFor(m, 0).id, skill([1]))).toBe(false);
+    lend(m, 2, 'KS', '4D');
+    expect(targets(m)).toEqual([1, 3]);
+    lend(m, 1, '6S', '8H');
+    expect(m.table.seats[0]!.hand.map((c) => c.bonus)).toEqual([-6, -3]);
+    expect(askFor(m, 0)).toMatchObject({ skill: { blocked: 'noUses' } });
+    for (const s of [0, 1, 2]) say(m, s, stand);
+    for (const s of [0, 1, 2]) say(m, 3, battle(s));
+    expect(m.table.seats.map((s) => s.lentTo)).toEqual([null, null, null, null]);
+  });
+
+  it('only takes cards worth 4 or more: J Q K are 10, and an ace is 1', () => {
+    const lendable = (m: ReturnType<typeof rig>) => {
+      const ask = askFor(m, 0);
+      if (ask.kind === 'pick' && ask.choices.kind === 'card') return ask.choices.cards.map((id) => m.table.seats[0]!.hand.find((c) => c.id === id)!);
+      return null;
+    };
+    expect(askFor(setup('AS 3S'), 0)).toMatchObject({ skill: { blocked: 'noTarget' } });
+    const m = setup('AS 4S');
+    say(m, 0, skill([1]));
+    expect(show(lendable(m)!.map((c) => c.face))).toBe('4S');
+
+    const king = setup('KS 2S');
+    king.table.seats[0]!.uses = 9;
+    for (const to of [1, 2, 1]) lend(king, to, 'KS', to === 1 ? '8H' : '4D');
+    expect(king.table.seats[0]!.hand[0]!.bonus).toBe(-9); // 10, 7, 4, and now 1
+    expect(askFor(king, 0)).toMatchObject({ skill: { blocked: 'noTarget' } });
+
+    const ace = setup('AS 2S');
+    ace.table.seats[0]!.hand[0]!.bonus = 3; // Hack Não made it a 4
+    say(ace, 0, hit);
+    say(ace, 0, skill([1]));
+    expect(lendable(ace)!.some((c) => c.face!.rank === 1)).toBe(true);
+  });
+
+  it('pays a hand it lifts to 21 once, never again for the same cards', () => {
+    const m = setup('KS 9S', '8H TH');
+    m.table.seats[0]!.uses = 9;
+    m.takeOutput();
+    lend(m, 1, 'KS', '8H'); // 18 becomes 21
+    expect(gains(m)).toEqual([0, 3, 0, 0]);
+    lend(m, 2, 'KS', '4D');
+    m.table.seats[1]!.hand[0]!.bonus = 0; // back to 18
+    lend(m, 1, 'KS', '8H'); // and to 21 again
+    expect(m.table.seats[1]!.hand[0]!.bonus).toBe(3);
+    expect(gains(m)).toEqual([0, 0, 0, 0]);
+  });
+
+  it('picks an allowed card for whoever is too slow', () => {
+    const m = setup('AS 9S');
+    say(m, 0, skill([1]));
+    for (const seat of [0, 1]) say(m, seat, timeoutAnswer(askFor(m, seat), () => 0.99));
+    expect(m.table.seats[0]!.hand.map((c) => c.bonus)).toEqual([0, -3]);
+    expect(askFor(m, 0).kind).toBe('action');
+  });
+});
+
+describe('Đào Lửa', () => {
+  const skills: [SkillId, SkillId, SkillId, SkillId] = ['daoLua', 'hackNao', 'hackNao', 'hackNao'];
+  const setup = () => rig({ hands: ['5S 6S', 'TH 7H', 'KD 4D', 'AC 9C'], skills });
+  const sizes = (m: ReturnType<typeof rig>) => m.table.seats.map((s) => s.hand.length);
+  const putIn = (m: ReturnType<typeof rig>, picks: Record<number, string>): void => {
+    for (const [seat, card] of Object.entries(picks)) say(m, Number(seat), pickCard(cardId(m, Number(seat), card)));
+  };
+  const inPool = (m: ReturnType<typeof rig>, text: string): number => m.table.pool!.cards.find((c) => show([c.face]) === text)!.id;
+
+  it('invites as many as it has uses before paying: 3, then 2, then 1', () => {
+    const m = setup();
+    for (const count of [3, 2, 1]) {
+      expect(askFor(m, 0)).toMatchObject({ skill: { choices: { kind: 'seats', seats: [1, 2, 3], count, atLeast: 1 } } });
+      expect(m.submit(askFor(m, 0).id, skill([]))).toBe(false);
+      if (count < 3) expect(m.submit(askFor(m, 0).id, skill([1, 2, 3].slice(0, count + 1)))).toBe(false);
+      say(m, 0, skill([1]));
+      for (const seat of [0, 1, 0]) say(m, seat, timeoutAnswer(askFor(m, seat), Math.random));
+      expect(uses(m, 0)).toBe(count - 1);
+    }
+    expect(askFor(m, 0)).toMatchObject({ skill: { blocked: 'noUses' } });
+  });
+
+  it('collects one card each, all at once, and only its owner sees them', () => {
+    const m = setup();
+    say(m, 0, skill([1, 3]));
+    expect(m.asks.map((a) => [a.seat, a.ms])).toEqual([[0, 6000], [1, 6000], [3, 6000]]);
+    m.takeOutput();
+    putIn(m, { 3: 'AC', 0: '5S' });
+    expect(kinds(m)).toEqual([]); // nobody can tell what the others chose, or whether they have
+    putIn(m, { 1: '7H' });
+    const [pooled] = m.takeOutput();
+    const faces = pooled!.views.map((v) => (v?.t === 'cardsPooled' ? show(v.cards.map((c) => c.face)) : null));
+    expect(faces).toEqual(['5S 7H AC', '-- 7H --', '-- -- --', '-- -- AC', '-- -- --']);
+    expect(show(viewOf(m.state, 2).pool!.cards.map((c) => c.face))).toBe('-- -- --');
+    expect(sizes(m)).toEqual([1, 1, 2, 1]);
+    expect(m.asks).toMatchObject([{ seat: 0, step: 'take', ms: 40_000 }]);
+  });
+
+  it('shows the table what it took, deals the rest back unseen, and leaves every hand as big as before', () => {
+    const m = setup();
+    say(m, 0, skill([1, 2, 3]));
+    putIn(m, { 0: '5S', 1: '7H', 2: '4D', 3: 'AC' });
+    const before = m.table.pool!.cards.map((c) => c.id);
+    m.takeOutput();
+    say(m, 0, pickCard(inPool(m, 'AC')));
+    expect(sizes(m)).toEqual([2, 2, 2, 2]);
+    expect(hand(m, 0)).toBe('6S AC');
+    expect(m.table.pool).toBeNull();
+    const [taken, dealt] = m.takeOutput();
+    for (const v of taken!.views) expect(v).toMatchObject({ t: 'poolTaken', face: { rank: 1, suit: 'C' } });
+    const now = [1, 2, 3].map((seat) => m.table.seats[seat]!.hand[1]!);
+    expect(show(now.map((c) => c.face)).split(' ').sort()).toEqual(['4D', '5S', '7H']);
+    // New ids, or a browser could follow a card through the shuffle. Even the owner no longer knows who has what.
+    expect(now.some((c) => before.includes(c.id))).toBe(false);
+    const known = dealt!.views.map((v) => (v?.t === 'poolDealt' ? v.cards.map((c) => c.face !== null) : null));
+    expect(known).toEqual([[false, false, false], [true, false, false], [false, true, false], [false, false, true], [false, false, false]]);
+  });
+
+  it('knows what the only other player got back', () => {
+    const m = setup();
+    say(m, 0, skill([1]));
+    putIn(m, { 0: '5S', 1: 'TH' });
+    say(m, 0, pickCard(inPool(m, 'TH')));
+    expect(show(viewOf(m.state, 0).seats[1]!.hand.map((c) => c.face))).toBe('-- 5S');
+    expect(show(viewOf(m.state, 2).seats[1]!.hand.map((c) => c.face))).toBe('-- --');
+  });
+
+  it('puts in the highest card for whoever is too slow, and then takes the best one', () => {
+    const m = setup();
+    say(m, 0, skill([1, 2, 3]));
+    m.takeOutput();
+    for (const seat of [0, 1, 2, 3]) say(m, seat, timeoutAnswer(askFor(m, seat), () => 0));
+    expect(show(m.table.pool!.cards.map((c) => c.face))).toBe('6S TH KD AC');
+    say(m, 0, timeoutAnswer(askFor(m, 0), () => 0)); // it holds a 5
+    expect(hand(m, 0)).toBe('5S AC');
+    expect(askFor(m, 0).kind).toBe('action');
+  });
+
+  it('counts altered points when it looks for the highest card', () => {
+    const m = setup();
+    m.table.seats[1]!.hand[1]!.bonus = 5; // a 7 worth 12 beats a ten
+    say(m, 0, skill([1]));
+    expect(timeoutAnswer(askFor(m, 1), () => 0)).toEqual(pickCard(cardId(m, 1, '7H')));
+  });
+
+  it('keeps the marker on an altered card while it lies face-down', () => {
+    const m = setup();
+    m.table.seats[1]!.hand[0]!.bonus = 2;
+    m.table.seats[2]!.hand[0]!.bonus = -3;
+    say(m, 0, skill([1, 2]));
+    putIn(m, { 0: '5S', 1: 'TH', 2: 'KD' });
+    const stranger = viewOf(m.state, 3).pool!.cards;
+    expect(stranger.map((c) => [c.face, c.bonus, c.faceUp])).toEqual([[null, 0, false], [null, 2, false], [null, -3, false]]);
+    say(m, 0, pickCard(inPool(m, '5S')));
+    const back = viewOf(m.state, 3).seats.flatMap((s) => s.hand).filter((c) => c.bonus !== 0);
+    expect(back.map((c) => c.bonus).sort()).toEqual([-3, 2]);
+    expect(back.every((c) => c.face === null)).toBe(true);
+    expect(m.table.seats.flatMap((s) => s.hand).filter((c) => c.bonus !== 0).map((c) => [show([c.face]), c.bonus]).sort()).toEqual([['KD', -3], ['TH', 2]]);
+  });
+});
+
+describe('Bắt Bài', () => {
+  const skills: [SkillId, SkillId, SkillId, SkillId] = ['hackNao', 'traHang', 'batBai', 'latKeo'];
+  /** `third` is what Bắt Bài is dealt on top of its two. */
+  const setup = (third = '2D', more: Partial<Parameters<typeof rig>[0]> = {}) =>
+    rig({ hands: ['TS 8S', 'KH 3H', 'TD 4D', 'TC 9C'], next: `${third} 7S 2S`, skills, ...more });
+  const kept = (m: ReturnType<typeof rig>, drop = '2D') => (say(m, 2, pickCard(cardId(m, 2, drop))), m);
+
+  it('is dealt a third card and drops one of the three to the bottom', () => {
+    const m = setup();
+    expect(m.asks).toMatchObject([{ seat: 2, kind: 'pick', step: 'drop', ms: 16_000 }]);
+    expect(hand(m, 2)).toBe('TD 4D 2D');
+    expect(kinds(m)).not.toContain('playStarted'); // everyone waits for it
+    say(m, 2, pickCard(cardId(m, 2, 'TD')));
+    expect(hand(m, 2)).toBe('4D 2D');
+    expect(show([m.state.deck[0]!])).toBe('TD');
+    expect(uses(m, 2)).toBe(3);
+    expect(askFor(m, 0).kind).toBe('action');
+  });
+
+  it('keeps the best two when the clock runs out', () => {
+    const m = setup('KD');
+    say(m, 2, timeoutAnswer(askFor(m, 2), () => 0));
+    expect(hand(m, 2)).toBe('TD KD');
+  });
+
+  it('cancels a skill for a use and a card. What was paid for it is gone', () => {
+    const m = kept(setup());
+    say(m, 0, skill([1, 3]));
+    expect(uses(m, 0)).toBe(1);
+    expect(m.asks).toMatchObject([{ seat: 2, kind: 'react', skill: 'batBai', ms: 16_000, against: { seat: 0, skill: 'hackNao' } }]);
+    m.takeOutput();
+    say(m, 2, pickCard(cardId(m, 2, '4D')));
+    expect(events(m)).toMatchObject([
+      { t: 'skillUsed', seat: 2, skill: 'batBai', uses: 2 },
+      { t: 'cardReturned', seat: 2, to: 'bottom' },
+      { t: 'skillCancelled', seat: 0, skill: 'hackNao', by: 2 },
+    ]);
+    expect(hand(m, 2)).toBe('TD');
+    expect(show([m.state.deck[0]!])).toBe('4D');
+    // Nobody is asked to show a card, and the turn goes on.
+    expect(m.asks).toMatchObject([{ seat: 0, kind: 'action' }]);
+    expect([uses(m, 0), uses(m, 2)]).toEqual([1, 2]);
+  });
+
+  it('can let it happen, and cannot do anything without uses or without a card', () => {
+    const m = kept(setup());
+    say(m, 0, skill([1, 3]));
+    say(m, 2, pass);
+    expect(m.asks.map((a) => [a.seat, a.kind])).toEqual([[1, 'pick'], [3, 'pick']]);
+
+    for (const without of [{ uses: 0 }, { hand: [] }]) {
+      const n = kept(setup());
+      Object.assign(n.table.seats[2]!, without);
+      say(n, 0, skill([1, 3]));
+      expect(n.asks.map((a) => [a.seat, a.kind])).toEqual([[1, 'pick'], [3, 'pick']]);
+    }
+  });
+
+  it('cancels a reaction too, but nothing that is free', () => {
+    const m = kept(setup());
+    m.takeOutput();
+    say(m, 0, hit);
+    expect(kinds(m)).toContain('cardPeeked'); // Lật Kèo's passive goes ahead
+    say(m, 3, pickCard(cardId(m, 3, '9C')));
+    say(m, 2, pickCard(cardId(m, 2, '4D')));
+    expect(hand(m, 0)).toBe('TS 8S 7S');
+    expect(uses(m, 3)).toBe(2);
+    say(m, 0, stand);
+    expect(kinds(m)).toContain('usesGained'); // Trả Hàng's as well
+    expect(m.asks).toMatchObject([{ seat: 1, kind: 'action' }]);
+
+    const saver = kept(setup('2D', { skills: ['quayXe', 'traHang', 'batBai', 'latKeo'] }));
+    say(saver, 0, skill('snapshot'));
+    expect(saver.asks).toMatchObject([{ seat: 0, kind: 'action' }]);
+    say(saver, 0, hit);
+    say(saver, 3, pass);
+    say(saver, 0, skill('rewind'));
+    say(saver, 2, pickCard(cardId(saver, 2, '4D')));
+    expect(hand(saver, 0)).toBe('TS 8S 7S');
+    expect(uses(saver, 0)).toBe(2);
+  });
+
+  it('does not count a cancelled loan as one', () => {
+    const m = kept(setup('2D', { skills: ['choVay', 'traHang', 'batBai', 'latKeo'] }));
+    say(m, 0, skill([1]));
+    say(m, 2, pickCard(cardId(m, 2, '4D')));
+    expect(askFor(m, 0)).toMatchObject({ skill: { choices: { seats: [1, 2, 3] } } });
+  });
+
+  it('as host, ends the round only with a xì dách in the first two cards', () => {
+    const dealt = setup('2D', { hands: ['TS 8S', 'KH 3H', 'AD KD', 'TC 9C'], host: 2, skills });
+    expect(gains(dealt)).toEqual([0, 0, 9, 0]);
+
+    const chosen = setup('AD', { host: 2 });
+    chosen.takeOutput();
+    say(chosen, 2, pickCard(cardId(chosen, 2, '4D')));
+    const seen = events(chosen);
+    expect(seen.filter((e) => e.t === 'pointsGained')).toEqual([{ t: 'pointsGained', seat: 2, amount: 3, points: 3, reason: 'blackjack' }]);
+    expect(seen.map((e) => e.t)).not.toContain('roundEnded');
+    expect(chosen.table.seats[2]!.status).toBe('waiting');
+    expect(askFor(chosen, 3).kind).toBe('action');
+  });
+
+  it('otherwise gets the normal +3 for one it chose, and is still battled', () => {
+    const m = setup('AD');
+    say(m, 2, pickCard(cardId(m, 2, '4D')));
+    expect(points(m)).toEqual([0, 0, 3, 0]);
+    for (const s of [0, 1, 2]) say(m, s, stand);
+    expect(askFor(m, 3)).toMatchObject({ battle: [0, 1, 2] });
+    // Dealt as the first two, it is out of the round and gets no third card.
+    const dealt = setup('2D', { hands: ['TS 8S', 'KH 3H', 'AD KD', 'TC 9C'] });
+    expect(dealt.table.seats[2]).toMatchObject({ status: 'out', points: 3 });
+    expect(askFor(dealt, 0).kind).toBe('action');
+  });
+
+  it('settles before Bẻ Lái looks at the deck', () => {
+    const m = rig({ hands: ['TS 8S', 'KH 3H', 'TD 4D', 'TC 9C'], next: 'AD 7S 2S 5S', skills: ['beLai', 'traHang', 'batBai', 'latKeo'], stopAtLook: true });
+    say(m, 2, pickCard(cardId(m, 2, '4D')));
+    expect(points(m)).toEqual([0, 0, 3, 0]);
+    expect(askFor(m, 0)).toMatchObject({ kind: 'look', faces: [{ rank: 7 }, { rank: 2 }, { rank: 5 }] });
   });
 });
 

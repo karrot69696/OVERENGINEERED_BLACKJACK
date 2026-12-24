@@ -1,0 +1,66 @@
+/**
+ * Every number of the game in one place: points, uses and times.
+ *
+ * A match keeps the rules it started with, so a change here only reaches new
+ * matches. The skill texts and the rules screen quote these numbers too.
+ */
+import type { SkillId } from './table.ts';
+
+export interface Rules {
+  // ---- points
+  /** Leading with this many after a round wins the match. */
+  winPoints: number;
+  battle: number;
+  tie: number;
+  blackjack: number;
+  hostBlackjack: number;
+  fiveCards: number;
+
+  // ---- skills
+  /** New skills every round. Otherwise everyone keeps the one they were dealt. */
+  shuffleSkills: boolean;
+  /** How often each skill can be used in a round. */
+  uses: Record<SkillId, number>;
+  /** Uses Trả Hàng gets back at the start of a turn. */
+  restock: { player: number; host: number };
+  /** Cards Bẻ Lái sees before the first turn. */
+  foresight: number;
+  /** Nút that Cho Vay Nặng Lãi moves from one card to another. */
+  loan: number;
+
+  // ---- how long people get to answer
+  // The room leader can stretch or shorten all of these together, except the last.
+  actionMs: number;
+  pickMs: number;
+  reactMs: number;
+  lookMs: number;
+  /** Bắt Bài: which of the three cards to drop. */
+  dropMs: number;
+  /** Đào Lửa: which card to put in. */
+  poolMs: number;
+  /** A disguise's prompts close by themselves after a random time between these two. */
+  decoyMs: readonly [number, number];
+}
+
+export const DEFAULT_RULES: Rules = {
+  winPoints: 15,
+  battle: 2,
+  tie: 1,
+  blackjack: 3,
+  hostBlackjack: 9,
+  fiveCards: 5,
+
+  shuffleSkills: true,
+  uses: { traHang: 3, hackNao: 2, latKeo: 3, quayXe: 3, beLai: 3, gatGio: 3, choVay: 3, daoLua: 3, batBai: 3, liDon: 1 },
+  restock: { player: 1, host: 3 },
+  foresight: 3,
+  loan: 3,
+
+  actionMs: 60_000,
+  pickMs: 40_000,
+  reactMs: 16_000,
+  lookMs: 10_000,
+  dropMs: 16_000,
+  poolMs: 6_000,
+  decoyMs: [3_000, 5_000],
+};

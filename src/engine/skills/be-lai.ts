@@ -9,13 +9,12 @@ const targets = (g: Ctx, cardId: number): Seat[] => {
 /** Bẻ Lái (Destiny Deflect): when anyone draws, even you, send that card to someone else. */
 export const beLai: Skill = {
   id: 'beLai',
-  uses: 3,
   triggers: [
-    // Passive: see the top three cards before the first turn.
+    // Passive: see the top of the deck before the first turn.
     onEvent('playStarted', {
       id: 'beLai.foresee',
       when: () => true,
-      run: (g) => g.peekDeck(3),
+      run: (g) => g.peekDeck(g.rules.foresight),
     }),
     onEvent('cardDrawn', {
       id: 'beLai.deflect',

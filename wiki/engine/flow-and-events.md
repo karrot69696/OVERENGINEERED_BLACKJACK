@@ -27,8 +27,8 @@ flowchart LR
 
 After every action, the engine repeats this until nothing is left to do ([#settle](../../src/engine/match.ts)):
 
-1. Take the next event and run the skills listening for it, in seat order from whoever's turn it is. Free effects go
-   before questions.
+1. Take the next event and run the skills listening for it, in seat order from whoever's turn it is. What happens by itself
+   goes before questions.
 2. Pay any new Xì dách or Ngũ linh.
 3. Compare every watched value with the last time, and run the skills whose value is different now.
 
@@ -41,6 +41,10 @@ So a card that is drawn, swapped and deflected in one go is **one** change to ea
 
 - The condition is checked before the question **and** again before the effect. If something else changed it in between,
   the reaction is dropped and costs nothing.
+- Paying for a skill and its effect are two steps, wherever it is used. In between, a skill with a
+  [counter](../../src/engine/skill.ts) may cancel it: Bắt Bài.
+- Somebody in disguise listens twice, for the real skill and for the false one, whose code runs without telling them
+  anything. See [a hidden skill](hidden-cards.md#a-hidden-skill).
 - Two skills that keep setting each other off stop the match with an error after 500 steps, instead of hanging it.
 
 ## Saving a match

@@ -6,7 +6,7 @@ import { askFor, hit, pass, points, rig, say, skill, stand } from './helpers.ts'
 /** Shows that a new skill with an awkward condition needs its own file and nothing else. */
 const original = SKILLS.traHang;
 const install = (skill: Partial<Skill>): void => {
-  SKILLS.traHang = { id: 'traHang', uses: 3, triggers: [], ...skill };
+  SKILLS.traHang = { id: 'traHang', triggers: [], ...skill };
 };
 afterEach(() => {
   SKILLS.traHang = original;

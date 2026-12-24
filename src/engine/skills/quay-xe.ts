@@ -1,7 +1,7 @@
 import type { Choice } from '../asks.ts';
 import { modeIn, onChange, onEvent, type Ctx, type Skill } from '../skill.ts';
 
-const cost = (choice: Choice): number => (modeIn(choice) === 'rewind' ? 1 : 0);
+const cost = (choice?: Choice): number => (modeIn(choice) === 'rewind' ? 1 : 0);
 const apply = (g: Ctx, choice?: Choice): void => (modeIn(choice) === 'rewind' ? g.rewind() : g.snapshot());
 
 /**
@@ -10,7 +10,6 @@ const apply = (g: Ctx, choice?: Choice): void => (modeIn(choice) === 'rewind' ? 
  */
 export const quayXe: Skill = {
   id: 'quayXe',
-  uses: 3,
   active: {
     choices: (g) => (g.timeModes().length > 0 ? { kind: 'mode', modes: g.timeModes() } : null),
     cost,

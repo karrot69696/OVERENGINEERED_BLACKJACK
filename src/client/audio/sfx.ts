@@ -134,6 +134,45 @@ const SOUNDS = {
     for (let i = 0; i < 6; i++) tone({ at: 0.05 + i * 0.07, from: note(9 - i * 2), for: 0.06, wave: 'triangle', gain: 0.12 });
   },
   beLai: () => (tone({ from: 900, to: 420, for: 0.16, wave: 'sawtooth', gain: 0.08 }), hiss({ at: 0.06, from: 1800, to: 4600, for: 0.24, sharp: 6, gain: 0.5 })),
+  /** Up, down, and flat on the floor. */
+  gatGio: () => {
+    tone({ from: 380, to: 1500, for: 0.2, wave: 'triangle', gain: 0.16 });
+    tone({ at: 0.2, from: 1500, to: 160, for: 0.3, wave: 'triangle', gain: 0.16 });
+    tone({ at: 0.5, from: 120, to: 50, for: 0.16, wave: 'sine', gain: 0.5 });
+    hiss({ at: 0.5, from: 500, for: 0.08, gain: 0.35 });
+  },
+  /** A till opening. */
+  choVay: () => {
+    hiss({ from: 5200, for: 0.04, gain: 0.35 });
+    hiss({ at: 0.09, from: 3600, for: 0.05 });
+    tone({ at: 0.16, from: 1320, for: 0.5, gain: 0.07 });
+    tone({ at: 0.17, from: 1980, for: 0.5, wave: 'triangle', gain: 0.12 });
+  },
+  /** Catches fire and crackles. */
+  daoLua: () => {
+    hiss({ from: 260, to: 1500, for: 0.55, sharp: 0.6, gain: 0.45 });
+    for (let i = 0; i < 8; i++) hiss({ at: 0.08 + i * 0.06 + Math.random() * 0.03, from: 2500 + Math.random() * 2500, for: 0.02, gain: 0.3 });
+    run([0, 2, 4, 5], 0.09, { at: 0.12, gain: 0.07 });
+  },
+  /** "Aha", and the cuffs click shut. */
+  batBai: () => {
+    run([9, 5], 0.09, { gain: 0.12 });
+    hiss({ at: 0.24, from: 4400, for: 0.03, gain: 0.45 });
+    hiss({ at: 0.32, from: 3000, for: 0.05, gain: 0.45 });
+  },
+  /** Knocked down, and up again. */
+  liDon: () => {
+    thud();
+    tone({ at: 0.16, from: 90, to: 330, for: 0.3, wave: 'sawtooth', gain: 0.1 });
+    run([2, 4, 7], 0.09, { at: 0.36, for: 0.2, gain: 0.12 });
+  },
+  /** The mask comes off. */
+  unmask: () => {
+    hiss({ from: 1200, to: 6000, for: 0.2, sharp: 0.7, gain: 0.45 });
+    thud();
+    [0, 3, 5].forEach((s) => tone({ at: 0.18, from: note(s, 196), to: note(s, 185), for: 0.8, wave: 'sawtooth', gain: 0.06 }));
+    run([10, 8, 5], 0.08, { at: 0.18, wave: 'triangle', gain: 0.12, for: 0.24 });
+  },
 } satisfies Record<SkillId, () => unknown> & Record<string, (n: number) => unknown>;
 
 export type SoundId = keyof typeof SOUNDS;

@@ -1,4 +1,6 @@
-import { botAnswer, Match, newMatchState, timeoutAnswer, viewOf, type Ask, type Answer, type Emission, type Rules } from '../src/engine/index.ts';
+import {
+  botAnswer, isLegal, Match, newMatchState, randomChoice, viewOf, type Ask, type Answer, type Emission, type Rules,
+} from '../src/engine/index.ts';
 
 /** A small repeatable generator for test choices. Not for dealing cards. */
 export function dice(seed: number): () => number {
@@ -14,19 +16,19 @@ export function dice(seed: number): () => number {
 /** Any legal answer at all, to reach corners a sensible player would not. */
 export function randomAnswer(ask: Ask, random: () => number): Answer {
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(random() * xs.length)]!;
-  if (ask.kind === 'pick' || ask.kind === 'look') return timeoutAnswer(ask, random);
-  if (ask.kind === 'react') {
-    if (random() < 0.3) return { do: 'pass' };
-    const picked = timeoutAnswer({ ...ask, kind: 'pick', step: 'reveal', by: 0 }, random);
-    return picked;
+  if (ask.kind === 'look') return { do: 'pass' };
+  if (ask.kind !== 'action') {
+    const picked: Answer = { do: 'pick', choice: randomChoice(ask.choices, random) };
+    // Somebody in disguise is asked without having anything to choose.
+    return ask.kind === 'react' && (random() < 0.3 || !isLegal(ask, picked)) ? { do: 'pass' } : picked;
   }
   const options: Answer[] = [];
   if (ask.hit) options.push({ do: 'hit' });
   if (ask.stand) options.push({ do: 'stand' });
   for (const seat of ask.battle) options.push({ do: 'battle', seat });
   if ('choices' in ask.skill) {
-    const picked = timeoutAnswer({ ...ask, kind: 'pick', step: 'reveal', by: 0, skill: 'traHang', choices: ask.skill.choices }, random);
-    if (picked.do === 'pick') options.push({ do: 'skill', choice: picked.choice }, { do: 'skill', choice: picked.choice });
+    const use: Answer = { do: 'skill', choice: randomChoice(ask.skill.choices, random) };
+    options.push(use, use);
   }
   return pick(options);
 }

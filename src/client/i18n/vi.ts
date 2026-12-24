@@ -1,6 +1,8 @@
-/** Every word the player reads. */
-import type { SkillBlock, SkillId } from '../../engine/index.ts';
+/** Every word the player reads. Numbers of the game come from its rules, so a text can never disagree with them. */
+import { DEFAULT_RULES, HALF_LIMIT, type SkillBlock, type SkillId } from '../../engine/index.ts';
 import type { EmoteId } from '../../protocol/messages.ts';
+
+const { blackjack, foresight, loan, restock } = DEFAULT_RULES;
 
 const any = (lines: readonly string[]): string => lines[Math.floor(Math.random() * lines.length)]!;
 
@@ -32,7 +34,7 @@ export const vi = {
     traHang: {
       name: 'Trả Hàng',
       use: 'Lượt của bạn, tốn 1 lần dùng: trả 1 lá trên tay về đáy bộ bài.',
-      passive: 'Đầu lượt được +1 lần dùng. Làm nhà cái thì +3.',
+      passive: `Đầu lượt được +${restock.player} lần dùng. Làm nhà cái thì +${restock.host}.`,
       shout: 'HÀNG LỖI, TRẢ LẠI!',
       ask: () => 'Chọn 1 lá để trả về đáy bộ bài',
       confirm: 'TRẢ LÁ NÀY',
@@ -64,18 +66,70 @@ export const vi = {
     beLai: {
       name: 'Bẻ Lái',
       use: 'Khi có người rút bài, kể cả bạn, tốn 1 lần dùng: đẩy lá đó sang tay người khác.',
-      passive: 'Đầu ván được xem trước 3 lá trên cùng.',
+      passive: `Đầu ván được xem trước ${foresight} lá trên cùng.`,
       shout: 'NÉ GẤP, NÉ GẤP!',
       ask: (a) => `${drew(a)}${a?.mine ? 'Đẩy cho ai không?' : 'Đẩy lá đó cho ai?'}`,
       confirm: 'ĐẨY QUA!',
+    },
+    gatGio: {
+      name: 'Gạt Giò',
+      use: 'Lượt của bạn, tốn 1 lần dùng: úp 1 lá trên tay lên đầu bộ bài, không ai biết là lá gì. Người rút kế tiếp lãnh đủ.',
+      passive: 'Bạn luôn rút bài từ dưới đáy, nên không tự vấp.',
+      shout: 'ỦA, VỎ CHUỐI AI ĐỂ?',
+      ask: () => 'Chọn 1 lá để úp lên đầu bộ bài',
+      confirm: 'GÀI LÁ NÀY',
+    },
+    choVay: {
+      name: 'Cho Vay Nặng Lãi',
+      use: `Lượt của bạn, tốn 1 lần dùng: bạn và 1 người khác, mỗi người lật 1 lá cho cả bàn xem. Lá của bạn bớt ${loan} nút, lá của họ cộng ${loan} nút. Lá cho vay phải từ ${loan + 1} nút trở lên, A tính 1, J Q K tính 10. Không cho 1 người vay 2 lần liền.`,
+      passive: null,
+      shout: 'VAY ĐI EM, LÃI THẤP LẮM!',
+      ask: () => 'Chọn 1 con nợ',
+      confirm: 'CHO VAY!',
+    },
+    daoLua: {
+      name: 'Đào Lửa',
+      use: 'Lượt của bạn, tốn 1 lần dùng: rủ người khác góp vốn, còn mấy lần dùng thì rủ được mấy người. Bạn và họ cùng úp 1 lá ra giữa bàn. Bạn xem hết rồi lấy 1 lá, lật cho cả bàn thấy. Mấy lá còn lại xào lên, chia lại cho mỗi người 1 lá.',
+      passive: null,
+      shout: 'GÓP VỐN ĐI, BAO UY TÍN!',
+      ask: () => 'Rủ ai góp vốn?',
+      confirm: 'GỌI VỐN!',
+    },
+    batBai: {
+      name: 'Bắt Bài',
+      use: 'Khi người khác tốn lần dùng để xài kỹ năng, tốn 1 lần dùng và bỏ 1 lá xuống đáy bộ bài: kỹ năng đó bị huỷ, còn lần dùng của họ mất luôn.',
+      passive: `Đầu ván được chia 3 lá, giữ lại 2. Làm cái mà nhờ chọn bài mới có xì dách thì chỉ được +${blackjack}, ván vẫn chơi tiếp.`,
+      shout: 'BIẾT TỎNG RỒI NHA!',
+      ask: () => 'Bỏ 1 lá để bắt bài không?',
+      confirm: 'BẮT BÀI!',
+    },
+    liDon: {
+      name: 'Vua Lì Đòn',
+      use: `Tự kích hoạt khi bạn thua nhà cái, tốn 1 lần dùng: bỏ hết bài cũ, nhận 2 lá mới, đi thêm 1 lượt, rồi nhà cái phải xét bạn lần nữa. Lần đó chỉ tính một nửa số nút của bạn, làm tròn xuống, nên tới ${HALF_LIMIT} nút vẫn chưa quắc.`,
+      passive: 'Giả dạng Lật Kèo, Bẻ Lái hoặc Quay Xe cho tới khi lộ mặt. Nhà cái không bao giờ có kỹ năng này.',
+      shout: 'ĐÁNH NỮA ĐI, CHƯA ĐÃ!',
+      ask: () => 'Kỹ năng này tự kích hoạt',
+      confirm: 'ĐÁNH TIẾP!',
     },
   } satisfies Record<SkillId, SkillText>,
 
   blocked: {
     reactiveOnly: 'Kỹ năng này tự hỏi bạn khi có cơ hội',
+    automatic: 'Kỹ năng này tự kích hoạt',
     noUses: 'Hết lần dùng rồi',
     noTarget: 'Chưa dùng được lúc này',
   } satisfies Record<SkillBlock, string>,
+
+  /** For whoever hides behind another skill. */
+  disguise: {
+    as: (skill: string) => `đang giả dạng: ${skill}`,
+    seen: 'Cả bàn đang tưởng bạn là:',
+    /** On a button that belongs to the false skill. */
+    blocked: 'Đồ giả mà, bấm không ăn thua đâu',
+    react: (skill: string) => `Đang giả dạng ${skill}. Làm bộ suy nghĩ rồi bỏ qua nha!`,
+    save: 'Lưu bài cho cả bàn tưởng thật. Quay xe thì chịu, đồ giả mà!',
+    look: `Làm bộ ngó trước ${foresight} lá đi. Đồ giả mà, có thấy gì đâu!`,
+  },
 
   table: {
     hostBadge: 'CÁI',
@@ -87,9 +141,15 @@ export const vi = {
     battled: 'ĐÃ XÉT',
     stood: 'DẰN',
     round: (n: number) => `VÁN ${n}`,
-    points: (n: number) => `${n} nút`,
-    deckTop: '3 LÁ TRÊN CÙNG',
-    peeking: 'ngó trước 3 lá',
+    points: (n: number | string) => `${n} nút`,
+    /** A hand of which only half counts. */
+    half: (total: number, value: number) => `${total} → ${value}`,
+    halved: 'TÍNH NỬA',
+    fromBottom: 'RÚT TỪ ĐÁY',
+    onTop: 'ÚP LÊN ĐẦU',
+    deckTop: 'MẤY LÁ TRÊN CÙNG',
+    peeking: `ngó trước ${foresight} lá`,
+    cancelled: 'HUỶ!',
     vs: 'VS',
     win: 'ĂN!',
     lose: 'THUA',
@@ -106,6 +166,11 @@ export const vi = {
     snapshot: 'LƯU BÀI',
     reveal: 'LẬT LÁ NÀY',
     boost: 'CỘNG LÁ NÀY',
+    lend: 'CHO VAY LÁ NÀY',
+    borrow: 'LẬT LÁ NÀY',
+    pool: 'GÓP LÁ NÀY',
+    take: 'LẤY LÁ NÀY',
+    drop: 'BỎ LÁ NÀY',
     mute: 'Đừng hỏi tới lượt sau',
   },
 
@@ -115,7 +180,14 @@ export const vi = {
     pickFoe: 'Chọn người để xét bài',
     reveal: (who: string) => `${who} hack não! Chọn 1 lá của bạn để lật`,
     boost: (n: number) => `Chọn lá được cộng +${n}`,
-    look: 'Ba lá sắp ra, từ trái qua phải. Nhớ kỹ nha!',
+    lend: `Chọn lá đem cho vay. Lá đó bớt ${loan} nút`,
+    borrow: (who: string) => `${who} cho bạn vay ${loan} nút! Chọn 1 lá để lật ra nhận`,
+    pool: (who: string | null) => (who ? `${who} gọi vốn! Lẹ lên, góp 1 lá` : 'Chọn 1 lá của bạn để góp chung'),
+    take: 'Vốn về đủ rồi! Lấy 1 lá, cả bàn sẽ thấy lá đó',
+    drop: 'Được chia 3 lá mà chỉ giữ 2. Bỏ lá nào xuống đáy?',
+    against: (who: string, skill: string) => `${who} dùng ${skill}! Bỏ 1 lá để bắt bài không?`,
+    upTo: (n: number) => `Tối đa ${n} người.`,
+    look: `${foresight} lá sắp ra, từ trái qua phải. Nhớ kỹ nha!`,
     waiting: (names: string) => `Chờ ${names}…`,
     watching: 'Bạn đang xem. Trận sau có ghế trống là được vào.',
   },
@@ -148,6 +220,12 @@ export const vi = {
     overtime: 'HÒA Ở ĐỈNH! THÊM VÁN NỮA!',
     champion: (name: string) => `${name} THẮNG TRẬN!`,
     boosted: (n: number) => `+${n} NÚT!`,
+    lent: (n: number) => `-${n} NÚT`,
+    cancelled: (skill: string) => `${skill} BỊ BẮT BÀI!`,
+    suspicious: 'KHOAN, CÓ GÌ ĐÓ SAI SAI...',
+    wasFake: (skill: string) => `${skill} GÌ ĐÂU, ĐỒ GIẢ ĐÓ!`,
+    rematch: (name: string) => `${name} ĐÒI ĐÁNH LẠI!`,
+    hostAgain: (name: string) => `NHÀ CÁI ${name} XÉT TIẾP`,
   },
 
   log: {
@@ -155,17 +233,26 @@ export const vi = {
     skill: (who: string, skill: string) => `${who} dùng ${skill}`,
     skillOn: (who: string, skill: string, whom: string) => `${who} dùng ${skill} lên ${whom}`,
     hit: (who: string) => `${who} rút 1 lá`,
+    hitBottom: (who: string) => `${who} rút 1 lá từ đáy`,
     stood: (who: string) => `${who} dằn`,
     blackjack: (who: string) => `${who} có xì dách!`,
     fiveCards: (who: string) => `${who} có ngũ linh!`,
     points: (who: string, n: number) => `${who} +${n} điểm`,
     saved: (who: string) => `${who} lưu tay bài`,
     returned: (who: string) => `${who} trả 1 lá về đáy`,
+    placed: (who: string) => `${who} úp 1 lá lên đầu bộ bài`,
     moved: (from: string, to: string) => `Lá của ${from} bay sang ${to}`,
     swapped: (a: string, b: string) => `${a} tráo bài với ${b}`,
     boosted: (who: string, n: number) => `1 lá của ${who} được +${n} nút`,
+    lent: (a: string, b: string, n: number) => `${a} cho ${b} vay ${n} nút`,
+    pooled: (who: string) => `${who} góp mỗi người 1 lá`,
+    took: (who: string, card: string) => `${who} lấy lá ${card}, còn lại chia đều`,
+    cancelled: (who: string, skill: string, by: string) => `${by} bắt bài, ${skill} của ${who} bị huỷ`,
+    unmasked: (who: string, skill: string, was: string) => `${who} lộ mặt: ${skill} chứ không phải ${was}!`,
+    rematch: (who: string) => `${who} nhận 2 lá mới, đánh lại với nhà cái`,
     battle: (a: string, av: number, b: string, bv: number) => `${a} ${av} : ${bv} ${b}`,
-    deck: (who: string) => `${who} ngó trước 3 lá`,
+    half: (total: number) => `, tính nửa của ${total}`,
+    deck: (who: string) => `${who} ngó trước ${foresight} lá`,
   },
 
   emotes: {
@@ -276,6 +363,7 @@ export const vi = {
     howTo: 'CÁCH CHƠI',
     skills: (n: number) => `${n} KỸ NĂNG`,
     usesLeft: (n: number) => `còn ${n} lần`,
+    usesInRound: (n: number) => `${n} lần mỗi ván`,
   },
 
   misc: {

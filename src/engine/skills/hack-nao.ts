@@ -9,7 +9,6 @@ const strength = (c: KnownCard): number => c.face.rank + c.bonus;
  */
 export const hackNao: Skill = {
   id: 'hackNao',
-  uses: 2,
   active: {
     choices: (g) => {
       const seats = g.seats().filter((s) => g.hand(s).length > 0);

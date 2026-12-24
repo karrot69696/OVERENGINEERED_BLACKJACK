@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import {
-  applyEvent, emptyTable, faceKey, Match, viewOf, type Face, type Table, type TableEvent,
+  applyEvent, emptyTable, faceKey, Match, viewOf, type Face, type Seat, type Table, type TableEvent,
 } from '../src/engine/index.ts';
 import { playMatch } from './simulate.ts';
 
@@ -16,9 +16,68 @@ function same(a: unknown, b: unknown): void {
 
 /** Every card face mentioned anywhere in an event, with the card it belongs to. */
 function facesIn(e: TableEvent): { cardId: number; face: Face }[] {
-  const refs =
-    e.t === 'cardsSwapped' ? [e.a, e.b] : e.t === 'cardsRevealed' ? e.cards : 'cardId' in e && 'face' in e ? [e] : [];
+  const refs = e.t === 'cardsSwapped' ? [e.a, e.b] : 'cards' in e ? e.cards : 'cardId' in e && 'face' in e ? [e] : [];
   return refs.flatMap((r) => (r.face ? [{ cardId: r.cardId, face: r.face }] : []));
+}
+
+/** Who has been shown what, worked out from the events alone, without trusting the engine's own bookkeeping. */
+class Witness {
+  readonly shown = Array.from({ length: 5 }, () => new Set<number>());
+  /** Cards in the deck whose place a viewer knows. */
+  readonly #foreseen = Array.from({ length: 5 }, () => new Set<string>());
+  readonly #faces = new Map<number, string>();
+  #pool: number[] = [];
+
+  see(e: TableEvent): void {
+    const { shown } = this;
+    const all = (cardId: number): void => shown.forEach((s) => s.add(cardId));
+    for (const { cardId, face } of facesIn(e)) this.#faces.set(cardId, faceKey(face));
+    switch (e.t) {
+      case 'roundStarted':
+        for (const s of [...shown, ...this.#foreseen]) s.clear();
+        break;
+      case 'deckPeeked':
+        for (const f of e.faces!) if (f) this.#foreseen[e.viewer]!.add(faceKey(f));
+        break;
+      case 'cardReturned':
+        shown.forEach((s, viewer) => s.has(e.cardId) && this.#foreseen[viewer]!.add(this.#faces.get(e.cardId)!));
+        break;
+      case 'cardDrawn': {
+        shown[e.seat]!.add(e.cardId);
+        const key = faceKey(e.face!);
+        for (const [viewer, faces] of this.#foreseen.entries()) {
+          if (e.reason === 'rewind') faces.clear();
+          if (faces.delete(key)) shown[viewer]!.add(e.cardId);
+        }
+        break;
+      }
+      case 'cardMoved':
+        shown[e.to]!.add(e.cardId);
+        break;
+      case 'cardPeeked':
+        if (e.face) shown[e.viewer]!.add(e.cardId);
+        break;
+      case 'cardsRevealed':
+        for (const c of e.cards) all(c.cardId);
+        break;
+      case 'cardsSwapped':
+        for (const c of [e.a, e.b]) shown[e.a.seat]!.add(c.cardId), shown[e.b.seat]!.add(c.cardId);
+        break;
+      case 'cardsPooled':
+        this.#pool = e.cards.map((c) => c.cardId);
+        for (const id of this.#pool) shown[e.by]!.add(id);
+        break;
+      case 'poolTaken':
+        this.#pool = this.#pool.filter((id) => id !== e.cardId);
+        all(e.cardId);
+        break;
+      case 'poolDealt':
+        for (const c of e.cards) shown[c.seat]!.add(c.cardId);
+        // Where one card is left there is nothing to mix it up with.
+        if (e.cards.length === 1) shown.forEach((s) => s.has(this.#pool[0]!) && s.add(e.cards[0]!.cardId));
+        break;
+    }
+  }
 }
 
 /** `wild` is the share of decisions made at random instead of by the bot. */
@@ -37,26 +96,11 @@ export function checkInvariants(wild: number): void {
 
   it('never tells a viewer about a card they have not been shown', () => {
     for (const seed of SEEDS) {
-      // Worked out from the events alone, without trusting the engine's own bookkeeping.
-      const shown = Array.from({ length: 5 }, () => new Set<number>());
-      const foreseen = Array.from({ length: 5 }, () => new Set<string>());
+      const witness = new Witness();
+      const { shown } = witness;
       for (const { match, output } of playMatch(seed, { wild })) {
         for (const { event: e, views } of output) {
-          if (e.t === 'roundStarted') [...shown, ...foreseen].forEach((s) => s.clear());
-          if (e.t === 'deckPeeked') for (const f of e.faces!) foreseen[e.viewer]!.add(faceKey(f));
-          if (e.t === 'cardDrawn') {
-            shown[e.seat]!.add(e.cardId);
-            for (const [viewer, faces] of foreseen.entries()) {
-              if (e.reason !== 'rewind' && faces.has(faceKey(e.face!))) shown[viewer]!.add(e.cardId);
-              faces.delete(faceKey(e.face!));
-            }
-          }
-          if (e.t === 'cardMoved') shown[e.to]!.add(e.cardId);
-          if (e.t === 'cardPeeked') shown[e.viewer]!.add(e.cardId);
-          if (e.t === 'cardsRevealed') for (const c of e.cards) shown.forEach((s) => s.add(c.cardId));
-          if (e.t === 'cardsSwapped') {
-            for (const c of [e.a, e.b]) shown[e.a.seat]!.add(c.cardId), shown[e.b.seat]!.add(c.cardId);
-          }
+          witness.see(e);
           views.forEach((view, viewer) => {
             if (!view) return;
             for (const { cardId } of facesIn(view)) check(shown[viewer]!.has(cardId), 'leaked a card in an event');
@@ -65,7 +109,9 @@ export function checkInvariants(wild: number): void {
           });
         }
         for (let viewer = 0; viewer < 5; viewer++) {
-          for (const [i, seat] of viewOf(match.state, viewer).seats.entries()) {
+          const { seats, pool } = viewOf(match.state, viewer);
+          for (const c of pool?.cards ?? []) check(!c.face || shown[viewer]!.has(c.id), 'leaked a card in the middle');
+          for (const [i, seat] of seats.entries()) {
             for (const c of seat.hand) check(!c.face || shown[viewer]!.has(c.id), 'leaked a card in a table view');
             check(i === viewer || !seat.snapshot?.ranks, 'leaked a snapshot in a table view');
           }
@@ -74,10 +120,44 @@ export function checkInvariants(wild: number): void {
     }
   });
 
+  it('never tells anyone else about a skill in disguise, until it is used or the round is over', () => {
+    let hidden = 0;
+    for (const seed of SEEDS) {
+      let liar: { seat: Seat; as: string } | null = null;
+      const silent = (viewer: number, what: unknown): void => {
+        if (liar && viewer !== liar.seat) check(!JSON.stringify(what).includes('liDon'), 'leaked a skill in disguise');
+      };
+      for (const { match, output } of playMatch(seed, { wild })) {
+        for (const { event: e, views } of output) {
+          if (e.t === 'roundStarted') {
+            const seat = e.skills.indexOf('liDon');
+            liar = seat < 0 ? null : { seat, as: e.disguises[seat]!.skill };
+            if (liar) {
+              hidden++;
+              const { as } = liar;
+              check(seat !== e.host, 'the host cannot be Vua Lì Đòn');
+              check(!e.skills.includes(as as never), 'the disguise belongs to somebody else');
+              views.forEach((v, viewer) => {
+                if (v?.t !== 'roundStarted' || viewer === seat) return;
+                check(v.skills[seat] === as && v.uses[seat] === match.state.rules.uses[as as 'quayXe'], 'the disguise does not look real');
+                check(v.disguises.every((d) => d === null), 'the disguise shows');
+              });
+            }
+          }
+          if (e.t === 'unmasked') liar = null;
+          views.forEach((v, viewer) => silent(viewer, v));
+        }
+        if (liar) for (let viewer = 0; viewer < 5; viewer++) silent(viewer, viewOf(match.state, viewer));
+      }
+    }
+    expect(hidden).toBeGreaterThan(SEEDS.length); // or this would prove nothing
+  });
+
   it('never loses or duplicates a card, and never goes below zero uses', () => {
     for (const seed of SEEDS) {
       for (const { match } of playMatch(seed, { wild })) {
-        const all = [...match.state.deck, ...match.table.seats.flatMap((s) => s.hand.map((c) => c.face!))];
+        const { seats, pool } = match.table;
+        const all = [...match.state.deck, ...[...seats.flatMap((s) => s.hand), ...(pool?.cards ?? [])].map((c) => c.face!)];
         check(new Set(all.map(faceKey)).size === 52, 'a card was lost or duplicated');
         check(match.table.deckCount === match.state.deck.length, 'deck count is off');
         check(match.table.seats.every((s) => s.uses >= 0), 'uses went below zero');

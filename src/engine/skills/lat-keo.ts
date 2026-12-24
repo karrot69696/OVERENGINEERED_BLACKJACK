@@ -6,7 +6,6 @@ const heldByOther = (g: Ctx, cardId: number): boolean => ![null, g.me].includes(
 /** Lật Kèo (Fatal Deal): when someone else draws, swap one of your cards for theirs. */
 export const latKeo: Skill = {
   id: 'latKeo',
-  uses: 3,
   triggers: [
     // Passive: you always see what others draw, even with no uses left.
     onEvent('cardDrawn', {

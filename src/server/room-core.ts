@@ -83,6 +83,11 @@ export interface RoomState {
   busyUntil: number;
   /** When each open question runs out, by ask id. */
   deadlines: Record<number, number>;
+  /**
+   * When a disguise's prompt really closes, by ask id, and how long it was open.
+   * Only its owner is told. The table sees the usual time, or the difference would give them away.
+   */
+  decoys?: Record<number, { ends: number; ms: number }>;
   results: Result[] | null;
   ranked: boolean;
   /** Since when nothing can happen here: nobody connected, or a match with no players connected. */
@@ -134,13 +139,13 @@ export function newRoomState(code: string, now: number, askTime: AskTime = 1): R
 }
 
 export class RoomCore {
-  readonly state: RoomState;
+  readonly state: RoomState & Required<Pick<RoomState, 'decoys'>>;
   readonly #ports: RoomPorts;
   #match: Match | null;
   #lastEmote = new Map<string, number>();
 
   constructor(state: RoomState, ports: RoomPorts) {
-    this.state = { ...state, askTime: state.askTime ?? 1 }; // rooms saved before this option existed lack it
+    this.state = { ...state, askTime: state.askTime ?? 1, decoys: state.decoys ?? {} }; // rooms saved before these existed lack them
     this.#ports = ports;
     this.#match = state.match && Match.restore(state.match.save);
   }
@@ -170,6 +175,7 @@ export class RoomCore {
     if (wasPaused && !this.#paused()) {
       state.busyUntil = now;
       state.deadlines = {};
+      state.decoys = {};
       this.#advance(now);
     }
   }
@@ -251,9 +257,14 @@ export class RoomCore {
       return;
     }
     for (const ask of match.asks) {
-      if (now >= this.state.deadlines[ask.id]!) match.submit(ask.id, timeoutAnswer(ask, this.#ports.random));
+      if (now >= this.#closes(ask)) match.submit(ask.id, timeoutAnswer(ask, this.#ports.random));
     }
     this.#advance(now);
+  }
+
+  /** When the server stops waiting for an answer. */
+  #closes(ask: Ask): number {
+    return Math.min(this.state.deadlines[ask.id]!, this.state.decoys[ask.id]?.ends ?? Infinity);
   }
 
   /** True once the room has been empty long enough to delete. */
@@ -267,7 +278,7 @@ export class RoomCore {
     const times = this.#match
       ? this.#match.asks.map((ask) => {
           const away = this.#playerAt(ask.seat)?.awaySince ?? Infinity;
-          return Math.min(state.deadlines[ask.id]!, away + AWAY_GRACE);
+          return Math.min(this.#closes(ask), away + AWAY_GRACE);
         })
       : state.members.flatMap((m) => (m.awaySince === null ? [] : m.awaySince + LOBBY_GRACE));
     return times.length > 0 ? Math.min(...times) : null;
@@ -313,7 +324,7 @@ export class RoomCore {
     const collect = (): void => {
       for (const emission of match.takeOutput()) {
         output.push(emission);
-        if (emission.event.t === 'turnStarted') for (const m of state.members) m.autoPass = false;
+        if (emission.event.t === 'turnStarted' || emission.event.t === 'turnResumed') for (const m of state.members) m.autoPass = false;
       }
     };
     collect();
@@ -333,6 +344,9 @@ export class RoomCore {
     state.deadlines = Object.fromEntries(
       match.asks.map((ask) => [ask.id, state.deadlines[ask.id] ?? state.busyUntil + this.#timeFor(ask) + NETWORK_GRACE]),
     );
+    state.decoys = Object.fromEntries(
+      match.asks.flatMap((ask) => ('decoy' in ask && ask.decoy ? [[ask.id, state.decoys[ask.id] ?? this.#pretend(match)]] : [])),
+    );
     for (const m of state.members) {
       if (m.awaySince !== null) continue;
       const events = output.flatMap(({ views }) => views[m.seat ?? SEATS] ?? []);
@@ -343,6 +357,13 @@ export class RoomCore {
 
   #timeFor(ask: Ask): number {
     return ask.ms * this.state.askTime;
+  }
+
+  /** How long somebody in disguise seems to think about it. Not stretched by the room's waiting time, because nobody really does. */
+  #pretend(match: Match): { ends: number; ms: number } {
+    const [from, to] = match.state.rules.decoyMs;
+    const ms = Math.round(from + (to - from) * this.#ports.random());
+    return { ends: this.state.busyUntil + ms, ms };
   }
 
   /** The next question that need not wait for a person, with its answer. */
@@ -396,6 +417,7 @@ export class RoomCore {
     this.#match = null;
     state.match = null;
     state.deadlines = {};
+    state.decoys = {};
     state.members = state.members.filter((m) => m.awaySince === null || now < m.awaySince + AWAY_GRACE);
     this.#fillSeats();
     this.#noteIdle(now);
@@ -488,13 +510,16 @@ export class RoomCore {
     return {
       autoPass: member.autoPass,
       asks: asks.filter((a) => a.seat === member.seat),
-      clocks: asks.map((a) => ({
-        seat: a.seat,
-        kind: a.kind,
-        skill: a.kind === 'action' ? null : a.skill,
-        endsIn: (this.state.deadlines[a.id] ?? now) - now,
-        ms: this.#timeFor(a),
-      })),
+      clocks: asks.map((a) => {
+        const decoy = a.seat === member.seat ? this.state.decoys[a.id] : undefined;
+        return {
+          seat: a.seat,
+          kind: a.kind,
+          skill: a.kind === 'action' ? null : a.skill,
+          endsIn: (decoy ? decoy.ends + NETWORK_GRACE : (this.state.deadlines[a.id] ?? now)) - now,
+          ms: decoy?.ms ?? this.#timeFor(a),
+        };
+      }),
     };
   }
 

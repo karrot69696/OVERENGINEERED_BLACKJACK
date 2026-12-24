@@ -1,6 +1,6 @@
 /** Everything around the table while a match is on. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { BUST_OVER, handValue, type Seat } from '../../engine/index.ts';
+import { battleValue, BUST_OVER, type Seat } from '../../engine/index.ts';
 import { EMOTES, type RoomView } from '../../protocol/messages.ts';
 import { sfx } from '../audio/sfx.ts';
 import { RANK_TEXT } from '../game/art/cards.ts';
@@ -35,9 +35,9 @@ export function Hud({ game, view, room, inspected, onLeave }: {
         </ul>
       </div>
 
-      {view.foresight.length > 0 && (
+      {view.foresight.some(Boolean) && (
         <div className="foresight" style={{ right: bounds.right + 54 }} title={vi.table.deckTop}>
-          {view.foresight.map((f, i) => <b key={i} className={f.suit}>{RANK_TEXT[f.rank]}</b>)}
+          {view.foresight.map((f, i) => <b key={i} className={f?.suit}>{f ? RANK_TEXT[f.rank] : '?'}</b>)}
         </div>
       )}
 
@@ -83,8 +83,8 @@ export function Console({ game, view, coach }: { game: Game; view: Snapshot; coa
   const zone = handZone(bounds);
   const { panel } = view;
   const you = view.room!.you;
-  const hand = you === null ? [] : view.table!.seats[you]!.hand;
-  const total = hand.length > 0 && hand.every((c) => c.face) ? handValue(hand.map((c) => ({ face: c.face!, bonus: c.bonus }))) : null;
+  const { hand, halved } = you === null ? { hand: [], halved: false } : view.table!.seats[you]!;
+  const sum = hand.length > 0 && hand.every((c) => c.face) ? battleValue(hand.map((c) => ({ face: c.face!, bonus: c.bonus })), halved) : null;
   const hint = panel ? (
     <p className="hint">{panel.hint}</p>
   ) : (
@@ -120,14 +120,17 @@ export function Console({ game, view, coach }: { game: Game; view: Snapshot; coa
         </div>
       )}
       <div className="fuse-row">
-        {total !== null && <Total value={total} landed={game.myCardsLanded} />}
+        {sum && !onStage(view) && <Total text={vi.table.points(halved ? vi.table.half(sum.total, sum.value) : sum.value)} bust={sum.value > BUST_OVER} landed={game.myCardsLanded} />}
         <Fuse clock={view.clock} />
       </div>
     </section>
   );
 }
 
-/** Your skill beside your portrait, and what anyone's does once you ask. A new round shows its host first, then the skills. */
+/** Somebody is being shown to the whole table: a new host, or whoever hid behind another skill. Nothing may lie over that. */
+const onStage = ({ showing }: Snapshot): boolean => showing === 'roundStarted' || showing === 'unmasked';
+
+/** Your skill beside your portrait, and what anyone's does once you ask. */
 export function Skills({ game, view, inspected }: { game: Game; view: Snapshot; inspected: Store<Seat | null> }) {
   const bounds = useStore(viewport);
   const inspect = useStore(inspected);
@@ -139,16 +142,18 @@ export function Skills({ game, view, inspected }: { game: Game; view: Snapshot; 
   const read = inspect === null ? null : seats[inspect];
   return (
     <>
-      {mine && view.showing !== 'roundStarted' && (
+      {mine && !onStage(view) && (
         <button type="button" className="my-skill panel" style={{ right: bounds.right + 90, '--tone': SKILL_COLOUR[mine.skill] } as React.CSSProperties} onClick={() => inspected.set(you)}>
           <span className="crest"><Icon id={mine.skill} size={32} /></span>
           <b>{vi.skills[mine.skill].name}</b>
-          <small>{vi.rules.usesLeft(mine.uses)}</small>
+          <small>{mine.disguise ? vi.disguise.as(vi.skills[mine.disguise.skill].name) : vi.rules.usesLeft(mine.uses)}</small>
         </button>
       )}
       {read && (
         <Dialog title={game.name(inspect!)} onClose={() => inspected.set(null)}>
           <SkillInfo id={read.skill} uses={read.uses} />
+          {read.disguise && <h3>{vi.disguise.seen}</h3>}
+          {read.disguise && <SkillInfo id={read.disguise.skill} uses={read.disguise.uses} />}
         </Dialog>
       )}
     </>
@@ -156,23 +161,23 @@ export function Skills({ game, view, inspected }: { game: Game; view: Snapshot; 
 }
 
 /** Your total. It changes once the cards have landed, however slow the device, so the number never gives a card away. */
-function Total({ value, landed }: { value: number; landed: () => boolean }) {
-  const [shown, setShown] = useState<number | null>(null);
+function Total({ text, bust, landed }: { text: string; bust: boolean; landed: () => boolean }) {
+  const [shown, setShown] = useState<{ text: string; bust: boolean } | null>(null);
   useEffect(() => {
     let timer = setTimeout(function look() {
-      if (landed()) setShown(value);
+      if (landed()) setShown({ text, bust });
       else timer = setTimeout(look, 30);
     }, 260);
     return () => clearTimeout(timer);
-  }, [value, landed]);
+  }, [text, bust, landed]);
   if (shown === null) return null;
-  return <b key={shown} className={shown > BUST_OVER ? 'total bust' : 'total'} data-id="total">{vi.table.points(shown)}</b>;
+  return <b key={shown.text} className={shown.bust ? 'total bust' : 'total'} data-id="total">{shown.text}</b>;
 }
 
-/** Your time, burning down. The last five seconds tick. */
+/** Your time, burning down. The last five seconds tick, unless there never were any more. */
 function Fuse({ clock }: { clock: Clock | null }) {
   useEffect(() => {
-    if (!clock) return;
+    if (!clock || clock.ms <= 5000) return;
     const timers = [5, 4, 3, 2, 1].map((s) => {
       const wait = clock.ends - performance.now() - s * 1000;
       return wait > 0 ? setTimeout(() => sfx.play('warn'), wait) : 0;

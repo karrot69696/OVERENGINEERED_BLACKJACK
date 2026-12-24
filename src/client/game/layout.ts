@@ -117,3 +117,14 @@ export function showSpots(count: number, b: Bounds): Spot[] {
   const { x, y } = arena(b);
   return Array.from({ length: count }, (_, i) => ({ x: x + (i - (count - 1) / 2) * 84, y, size: 'big', lift: 16, scale: 1.08 }));
 }
+
+/** Cards everyone put in the middle: a row while somebody chooses one, then a pile beside the one they took. */
+export function poolSpots(count: number, piled: boolean, b: Bounds): Spot[] {
+  const { x, y } = arena(b);
+  return Array.from({ length: count }, (_, i) => {
+    const off = i - (count - 1) / 2;
+    return piled
+      ? { x: x + 96 + i * 2, y: y + 8 - i * 2, angle: off * 0.1, size: 'small', lift: 4 }
+      : { x: x + off * 46, y: y + Math.abs(off) * 2, angle: off * 0.06, size: 'small', lift: 8, scale: 1.2 };
+  });
+}

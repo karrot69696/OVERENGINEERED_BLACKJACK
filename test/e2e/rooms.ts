@@ -193,7 +193,7 @@ try {
       await dung.connect(code);
       await until(() => an.room.seats[3]!.online === true, 'Dũng is back');
     }
-    if (answers >= 8 && second.room === undefined) {
+    if (answers >= 8 && players[2] === chi) {
       await second.connect(code);
       await until(() => chi.closed !== null, 'the first tab is told to stop', 3000);
       assert.equal(chi.closed, CLOSE.elsewhere);

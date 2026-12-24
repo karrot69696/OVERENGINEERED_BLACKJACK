@@ -12,12 +12,15 @@ export function durationOf(e: TableEvent): number {
     case 'roundStarted':
       return 5000;
     case 'cardDrawn':
-      return { deal: 150, rewind: 220, hit: 620 }[e.reason];
+      return { deal: 150, extra: 420, rewind: 220, hit: 620 }[e.reason];
     case 'dealtBlackjack':
       return 300;
+    case 'handsDealt':
+      return 0;
     case 'playStarted':
       return 200;
     case 'turnStarted':
+    case 'turnResumed':
       return 850;
     case 'stood':
       return 550;
@@ -32,7 +35,7 @@ export function durationOf(e: TableEvent): number {
     case 'matchEnded':
       return 1800;
     case 'cardReturned':
-      return e.reason === 'rewind' ? 180 : 650;
+      return e.reason === 'skill' ? 650 : 180;
     case 'cardMoved':
       return 800;
     case 'cardsSwapped':
@@ -43,14 +46,28 @@ export function durationOf(e: TableEvent): number {
       return 400;
     case 'cardBoosted':
       return 1100;
+    case 'pointsLent':
+      return 1300;
+    case 'cardsPooled':
+      return 950;
+    case 'poolTaken':
+      return 1500;
+    case 'poolDealt':
+      return 1200;
     case 'skillUsed':
       return e.mode === 'snapshot' ? 500 : 1000;
+    case 'skillCancelled':
+      return 1300;
+    case 'unmasked':
+      return 2800;
+    case 'rematch':
+      return 900;
     case 'usesGained':
       return 450;
     case 'snapshotTaken':
       return 500;
     case 'cardPeeked':
-      return 500;
+      return 500; // unseen by the others, who only notice the pause. So a false one takes as long
     case 'deckPeeked':
       return 900; // only until the cards lie open: looking at them is a question with its own clock
     case 'thinking':

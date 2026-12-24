@@ -10,17 +10,21 @@
  * the start of the round plus every answer since. `restore` plays them back. All
  * randomness comes from the saved state, so the result is exactly the same.
  */
-import { faceKey, freshDeck, handValue, sameRanks, countRanks, BUST_OVER, type Face } from './cards.ts';
-import { isLegal, type ActionAsk, type Answer, type Ask, type Choice } from './asks.ts';
+import { battleValue, faceKey, freshDeck, handValue, sameRanks, countRanks, BUST_OVER, type Face } from './cards.ts';
+import { isLegal, type ActionAsk, type Answer, type Ask, type Choice, type ChoiceSpec } from './asks.ts';
 import { randomInt, seedRng, shuffle, type RngState } from './rng.ts';
+import { DEFAULT_RULES, type Rules } from './rules.ts';
 import type { Ctx, Flow, KnownCard, Trigger, Watched } from './skill.ts';
-import { SKILLS } from './skills/index.ts';
+import { onHand, SKILLS } from './skills/index.ts';
 import {
   applyEvent,
   emptyTable,
   findCard,
   SKILL_IDS,
+  type DeckEnd,
+  type Disguise,
   type DrawReason,
+  type EventOf,
   type Mode,
   type PointReason,
   type RevealReason,
@@ -32,36 +36,7 @@ import {
 import { redact } from './view.ts';
 
 /** Bump when a change would make old answers replay differently. */
-export const ENGINE_VERSION = 2;
-
-export interface Rules {
-  winPoints: number;
-  battle: number;
-  tie: number;
-  blackjack: number;
-  hostBlackjack: number;
-  fiveCards: number;
-  shuffleSkills: boolean;
-  /** How long people get to answer. The room leader can stretch or shorten all of them together. */
-  actionMs: number;
-  pickMs: number;
-  reactMs: number;
-  lookMs: number;
-}
-
-export const DEFAULT_RULES: Rules = {
-  winPoints: 15,
-  battle: 2,
-  tie: 1,
-  blackjack: 3,
-  hostBlackjack: 9,
-  fiveCards: 5,
-  shuffleSkills: true,
-  actionMs: 60_000,
-  pickMs: 40_000,
-  reactMs: 16_000,
-  lookMs: 10_000,
-};
+export const ENGINE_VERSION = 3;
 
 /** Per-player counts for the end screen and saved statistics. */
 export interface Tally {
@@ -84,8 +59,8 @@ export interface MatchState {
   nextAskId: number;
   /** Who has seen each card in play. Index `seats.length` stands for spectators. */
   knownBy: Record<number, number[]>;
-  /** Who has looked at a card while it was still in the deck. They recognise it once it is drawn. */
-  foreseenBy: Record<string, Seat[]>;
+  /** Who knows where a card lies in the deck, by its face. They recognise it once it is drawn. */
+  foreseenBy: Record<string, number[]>;
   /** Last settled value of every `onChange` trigger. */
   watched: Record<string, Watched>;
   /** Bonus hands already paid this round, by the actual cards in them. */
@@ -108,6 +83,8 @@ export interface Emission {
 interface Hit {
   seat: Seat;
   trigger: Trigger;
+  /** Set when the trigger belongs to a skill the player only pretends to have. */
+  worn: Disguise | null;
   cause: unknown;
 }
 
@@ -146,10 +123,8 @@ function setUpRound(state: MatchState): void {
   const { table, rng, rules } = state;
   const first = table.round === 0;
   const count = table.seats.length;
-  const skills =
-    first || rules.shuffleSkills
-      ? shuffle(rng, SKILL_IDS).slice(0, count)
-      : table.seats.map((s) => s.skill);
+  const host = first ? randomInt(rng, count) : (table.host + 1) % count;
+  const skills = first || rules.shuffleSkills ? dealSkills(state, host) : table.seats.map((s) => s.skill);
   state.deck = shuffle(rng, freshDeck());
   state.knownBy = {};
   state.foreseenBy = {};
@@ -158,10 +133,26 @@ function setUpRound(state: MatchState): void {
   applyEvent(table, {
     t: 'roundStarted',
     round: table.round + 1,
-    host: first ? randomInt(rng, count) : (table.host + 1) % count,
+    host,
     skills,
-    uses: skills.map((id) => SKILLS[id].uses),
+    uses: skills.map((id) => rules.uses[id]),
+    disguises: skills.map((id) => {
+      const free = SKILLS[id].disguises?.filter((d) => !skills.includes(d));
+      if (!free) return null;
+      const skill = shuffle(rng, free)[0]!;
+      return { skill, uses: rules.uses[skill] };
+    }),
   });
+}
+
+/** Everyone gets a different skill. Whoever needs a disguise gets one that nobody else holds. */
+function dealSkills({ rng, rules, table }: MatchState, host: Seat): SkillId[] {
+  const inPlay = SKILL_IDS.filter((id) => rules.shuffleSkills || !SKILLS[id].neverHost);
+  for (;;) {
+    const skills = shuffle(rng, inPlay).slice(0, table.seats.length);
+    const taken = (id: SkillId): boolean => skills.includes(id);
+    if (!SKILLS[skills[host]!].neverHost && !skills.some((id) => SKILLS[id].disguises?.every(taken))) return skills;
+  }
 }
 
 /** Same round, host and points with fresh cards: players have already seen some of the old ones. */
@@ -194,7 +185,7 @@ export class Match {
   /** Picks up exactly where `save` left off. A round saved by an older engine is dealt again instead. */
   static restore(save: MatchSave): Match {
     const base = structuredClone(save.base);
-    base.rules = { ...DEFAULT_RULES, ...base.rules }; // a rule added since then gets its default
+    base.rules = { ...DEFAULT_RULES, ...base.rules, uses: { ...DEFAULT_RULES.uses, ...base.rules.uses } }; // a rule added since then gets its default
     if (save.version !== ENGINE_VERSION) return new Match(redeal(base));
     const match = new Match(base);
     for (const { ask, answer } of save.answers) {
@@ -263,6 +254,7 @@ export class Match {
       host,
       skills: table.seats.map((s) => s.skill),
       uses: table.seats.map((s) => s.uses),
+      disguises: table.seats.map((s) => s.disguise ?? null), // a round saved before there were disguises has none
     });
 
     const order = this.#seatsFrom(host + 1); // the host is last
@@ -274,6 +266,8 @@ export class Match {
       return;
     }
 
+    this.#emit({ t: 'handsDealt' });
+    yield* this.#settle();
     this.#emit({ t: 'playStarted' });
     yield* this.#settle();
     for (const seat of order) {
@@ -317,8 +311,16 @@ export class Match {
     yield* this.#settle();
     while (left().length > 0) {
       const answer = yield* this.#askAction(host, left());
-      if (answer.do === 'battle') yield* this.#battle(answer.seat);
-      else yield* this.#hitOrSkill(host, answer);
+      if (answer.do !== 'battle') {
+        yield* this.#hitOrSkill(host, answer);
+        continue;
+      }
+      yield* this.#battle(answer.seat);
+      if (seats[answer.seat]!.battled) continue;
+      // Beaten, and yet to be battled again. They play a whole turn first, and then the host goes on.
+      yield* this.#playerTurn(answer.seat);
+      this.#emit({ t: 'turnResumed', seat: host });
+      yield* this.#settle();
     }
   }
 
@@ -327,25 +329,28 @@ export class Match {
       this.#causes.add('hit');
       this.#draw(seat, 'hit');
     } else if (answer.do === 'skill') {
-      const skill = SKILLS[this.table.seats[seat]!.skill];
-      this.#pay(seat, skill.id, skill.active!.cost?.(answer.choice) ?? 1, answer.choice);
-      yield* skill.active!.run(this.#ctx(seat), answer.choice) ?? [];
+      const { skill, worn } = onHand(this.table.seats[seat]!);
+      const active = SKILLS[skill].active!;
+      if (yield* this.#use(seat, skill, active.cost?.(answer.choice) ?? 1, answer.choice)) {
+        yield* active.run(this.#ctx(seat, worn), answer.choice) ?? [];
+      }
     }
     yield* this.#settle();
   }
 
   *#battle(foe: Seat): Flow {
-    const { host } = this.table;
+    const { host, seats } = this.table;
     const { rules } = this.state;
+    const { halved } = seats[foe]!;
     this.#emit({ t: 'battleStarted', host, foe });
     this.#reveal([...this.#hand(host), ...this.#hand(foe)].map((c) => c.id), 'battle');
     const hostValue = this.#value(host);
-    const foeValue = this.#value(foe);
+    const { value: foeValue, total } = battleValue(this.#hand(foe), halved);
     // A bust hand is worth less than any other, and two busts tie.
     const score = (value: number): number => (value > BUST_OVER ? 0 : value);
     const diff = score(hostValue) - score(foeValue);
     const winner = diff === 0 ? null : diff > 0 ? host : foe;
-    this.#emit({ t: 'battleResolved', host, foe, hostValue, foeValue, winner });
+    this.#emit({ t: 'battleResolved', host, foe, hostValue, foeValue, halfOf: halved ? total : null, winner });
     if (winner === null) {
       this.#gain(host, rules.tie, 'tie');
       this.#gain(foe, rules.tie, 'tie');
@@ -361,6 +366,7 @@ export class Match {
     const leaders = this.#seatsFrom(0).filter((s) => points[s] === top);
     const reached = top >= this.state.rules.winPoints;
     this.#emit({ t: 'roundEnded', reason, overtime: reached && leaders.length > 1 });
+    for (const seat of this.#seatsFrom(0)) this.#unmask(seat); // whoever got away with it still gets found out
     if (reached && leaders.length === 1) this.#emit({ t: 'matchEnded', winner: leaders[0]! });
   }
 
@@ -388,52 +394,56 @@ export class Match {
 
   /** Matching triggers in seat order from whoever's turn it is, passives before prompts. */
   #listeners(match: (t: Trigger) => boolean): Omit<Hit, 'cause'>[] {
-    const all = this.#seatsFrom(this.table.turn ?? this.table.host + 1).flatMap((seat) =>
-      SKILLS[this.table.seats[seat]!.skill].triggers.filter(match).map((trigger) => ({ seat, trigger })),
-    );
+    const all = this.#seatsFrom(this.table.turn ?? this.table.host + 1).flatMap((seat) => {
+      const { skill, disguise } = this.table.seats[seat]!;
+      const of = (id: SkillId, worn: Disguise | null) => SKILLS[id].triggers.filter(match).map((trigger) => ({ seat, trigger, worn }));
+      return [...of(skill, null), ...(disguise ? of(disguise.skill, disguise) : [])];
+    });
     return [...all.filter((h) => !h.trigger.ask), ...all.filter((h) => h.trigger.ask)];
   }
 
   *#fire(hits: Hit[]): Flow {
-    for (const { seat, trigger, cause } of hits) {
-      const g = this.#ctx(seat);
+    for (const { seat, trigger, worn, cause } of hits) {
+      const g = this.#ctx(seat, worn);
       const ready = (): boolean => trigger.when(g, cause);
       // An earlier reaction in this same list may have changed the answer.
       if (!ready()) continue;
-      const { skill } = this.table.seats[seat]!;
+      const skill = worn?.skill ?? this.table.seats[seat]!.skill;
+      const cost = trigger.cost ?? ((): number => (trigger.ask ? 1 : 0));
       let choice: Choice | undefined;
       if (trigger.ask) {
-        const cost = trigger.cost ?? ((): number => 1);
         if (!trigger.cost && g.uses < 1) continue;
         const cardId = trigger.about?.(cause);
+        const choices = trigger.ask(g, cause);
         const [answer] = yield [
           {
             kind: 'react',
             seat,
             ms: this.state.rules.reactMs,
             skill,
-            choices: trigger.ask(g, cause),
+            choices: worn ? forFree(choices, cost) : choices,
             about: cardId === undefined ? null : { seat: g.holderOf(cardId)!, cardId },
+            ...(worn && { decoy: true }),
           },
         ];
         if (answer?.do !== 'pick' || !ready()) continue;
         choice = answer.choice;
-        this.#pay(seat, skill, cost(choice), choice);
       }
+      if ((trigger.ask || trigger.cost) && !(yield* this.#use(seat, skill, cost(choice), choice))) continue;
       yield* trigger.run(g, cause, choice) ?? [];
     }
   }
 
   #readWatches(): Hit[] {
     const changed: Hit[] = [];
-    for (const { seat, trigger } of this.#listeners((t) => 'watch' in t)) {
+    for (const { seat, trigger, worn } of this.#listeners((t) => 'watch' in t)) {
       if (!('watch' in trigger)) continue;
       const key = `${seat}:${trigger.id}`;
       const was = this.state.watched[key];
-      const now = trigger.watch(this.#ctx(seat));
+      const now = trigger.watch(this.#ctx(seat, worn));
       if (now === was) continue;
       this.state.watched[key] = now;
-      if (was !== undefined) changed.push({ seat, trigger, cause: { was, now, causes: this.#causes } });
+      if (was !== undefined) changed.push({ seat, trigger, worn, cause: { was, now, causes: this.#causes } });
     }
     this.#causes = new Set();
     return changed;
@@ -490,15 +500,41 @@ export class Match {
   }
 
   #skillOption(seat: Seat): ActionAsk['skill'] {
-    const g = this.#ctx(seat);
-    const { active } = SKILLS[this.table.seats[seat]!.skill];
-    if (!active) return { blocked: 'reactiveOnly' };
+    const { skill, worn } = onHand(this.table.seats[seat]!);
+    const { active, counter, triggers } = SKILLS[skill];
+    const g = this.#ctx(seat, worn);
+    if (!active) return { blocked: counter || triggers.some((t) => t.ask) ? 'reactiveOnly' : 'automatic' };
     if (!active.cost && g.uses < 1) return { blocked: 'noUses' };
-    const choices = active.choices(g);
-    return choices ? { choices } : { blocked: 'noTarget' };
+    const all = active.choices(g);
+    const choices = all && worn ? forFree(all, active.cost) : all;
+    return choices && !isEmpty(choices) ? { choices } : { blocked: 'noTarget' };
   }
 
-  #pay(seat: Seat, skill: SkillId, cost: number, choice: Choice): void {
+  /**
+   * Pays for a skill. Returns false when somebody cancels it: then it has no
+   * effect, and the use is gone all the same.
+   */
+  *#use(seat: Seat, skill: SkillId, cost: number, choice?: Choice): Flow<boolean> {
+    if (cost > 0) this.#unmask(seat);
+    this.#pay(seat, skill, cost, choice);
+    if (cost === 0) return true; // what is free cannot be cancelled
+    for (const other of this.#seatsFrom(seat + 1)) {
+      const { counter, id } = SKILLS[this.table.seats[other]!.skill];
+      const g = this.#ctx(other);
+      if (other === seat || !counter || g.uses < 1 || !counter.when(g)) continue;
+      const [answer] = yield [
+        { kind: 'react', seat: other, ms: this.state.rules.reactMs, skill: id, choices: counter.ask(g), about: null, against: { seat, skill } },
+      ];
+      if (answer?.do !== 'pick') continue;
+      this.#pay(other, id, 1, answer.choice);
+      counter.run(g, answer.choice);
+      this.#emit({ t: 'skillCancelled', seat, skill, by: other });
+      return false;
+    }
+    return true;
+  }
+
+  #pay(seat: Seat, skill: SkillId, cost: number, choice?: Choice): void {
     const uses = this.table.seats[seat]!.uses - cost;
     if (uses < 0) throw new Error(`seat ${seat} cannot afford ${skill}`);
     this.#causes.add(skill);
@@ -507,9 +543,15 @@ export class Match {
       seat,
       skill,
       uses,
-      seats: choice.kind === 'seats' ? choice.seats : [],
-      mode: choice.kind === 'mode' ? choice.mode : null,
+      seats: choice?.kind === 'seats' ? choice.seats : [],
+      mode: choice?.kind === 'mode' ? choice.mode : null,
     });
+  }
+
+  /** Tells the table what somebody in disguise really is. */
+  #unmask(seat: Seat): void {
+    const { skill, uses, disguise } = this.table.seats[seat]!;
+    if (disguise) this.#emit({ t: 'unmasked', seat, skill, uses, was: disguise.skill });
   }
 
   // --------------------------------------------------------------- effects
@@ -521,20 +563,25 @@ export class Match {
     const viewers = this.table.seats.length + 1;
     this.#output.push({
       event,
-      views: Array.from({ length: viewers }, (_, viewer) => redact(event, viewer, this.state.knownBy)),
+      views: Array.from({ length: viewers }, (_, viewer) => redact(event, viewer, this.state)),
     });
     this.#inbox.push(event);
   }
 
-  #draw(seat: Seat, reason: DrawReason, face: Face = this.state.deck.pop()!): void {
+  #draw(seat: Seat, reason: DrawReason): void {
+    const { deck } = this.state;
+    const from = (reason === 'hit' && SKILLS[this.table.seats[seat]!.skill].drawsFrom) || 'top';
+    this.#take(seat, from === 'top' ? deck.pop()! : deck.shift()!, reason, from);
+  }
+
+  /** A card that has just left the deck goes to somebody's hand. Whoever knew where it lay knows it now. */
+  #take(seat: Seat, face: Face, reason: DrawReason, from: DeckEnd | null): void {
     const { knownBy, foreseenBy } = this.state;
     const cardId = this.state.nextCardId++;
     const key = faceKey(face);
-    // A rewind digs through the deck, so nobody can tell which card came out of it.
-    const foreseen = reason === 'rewind' ? [] : (foreseenBy[key] ?? []);
-    knownBy[cardId] = [seat, ...foreseen.filter((s) => s !== seat)];
+    knownBy[cardId] = [...new Set([seat, ...(foreseenBy[key] ?? [])])];
     delete foreseenBy[key];
-    this.#emit({ t: 'cardDrawn', seat, cardId, face, reason });
+    this.#emit({ t: 'cardDrawn', seat, cardId, face, reason, from });
   }
 
   #reveal(ids: readonly number[], reason: RevealReason): void {
@@ -544,10 +591,13 @@ export class Match {
       .filter(({ card }) => reason === 'skill' || !card.faceUp)
       .map(({ seat, card }) => ({ seat, cardId: card.id, face: card.face }));
     if (cards.length === 0) return;
-    for (const { cardId } of cards) {
-      this.state.knownBy[cardId] = [...this.table.seats.keys(), this.table.seats.length];
-    }
+    for (const { cardId } of cards) this.state.knownBy[cardId] = this.#everyone();
     this.#emit({ t: 'cardsRevealed', cards, reason });
+  }
+
+  /** All seats, and the spectators. */
+  #everyone(): number[] {
+    return [...this.table.seats.keys(), this.table.seats.length];
   }
 
   #gain(seat: Seat, amount: number, reason: PointReason): void {
@@ -572,16 +622,25 @@ export class Match {
     return Array.from({ length: n }, (_, i) => (start + i) % n);
   }
 
-  #ctx(me: Seat): Ctx {
+  /**
+   * `worn` is the false skill this context is for. Its code runs as if it were
+   * real, down to the events the table sees, but its owner learns nothing from it.
+   */
+  #ctx(me: Seat, worn: Disguise | null = null): Ctx {
     const { state, table } = this;
+    const { rules, knownBy, foreseenBy } = state;
     const seatState = table.seats[me]!;
     const emit = (event: TableEvent): void => this.#emit(event);
+    const usesLeft = (): number => (worn ?? seatState).uses;
     const holderOf = (cardId: number): Seat | null => findCard(table, cardId)?.seat ?? null;
-    const returnToDeck = (cardId: number, reason: 'skill' | 'rewind'): void => {
+    const returnToDeck = (cardId: number, to: DeckEnd, reason: EventOf<'cardReturned'>['reason']): void => {
       const { seat, card } = findCard(table, cardId)!;
-      state.deck.unshift(card.face!);
-      delete state.knownBy[cardId];
-      this.#emit({ t: 'cardReturned', seat, cardId, reason });
+      const face = card.face!;
+      if (to === 'top') state.deck.push(face);
+      else state.deck.unshift(face);
+      foreseenBy[faceKey(face)] = knownBy[cardId]!;
+      delete knownBy[cardId];
+      this.#emit({ t: 'cardReturned', seat, cardId, to, reason });
     };
     const timeModes = (): Mode[] => {
       const hand = this.#hand(me);
@@ -589,7 +648,7 @@ export class Match {
       const saved = seatState.snapshot?.ranks ?? null;
       const modes: Mode[] = [];
       if (hand.length > 0 && !(saved && sameRanks(saved, ranks))) modes.push('snapshot');
-      if (saved && seatState.uses > 0 && (!sameRanks(saved, ranks) || hand.some((c) => c.bonus > 0))) {
+      if (saved && usesLeft() > 0 && (!sameRanks(saved, ranks) || hand.some((c) => c.bonus !== 0))) {
         // Your current hand goes back first, so its cards are available too.
         const pool = countRanks([...ranks, ...state.deck.map((f) => f.rank)]);
         if ([...countRanks(saved)].every(([rank, n]) => (pool.get(rank) ?? 0) >= n)) modes.push('rewind');
@@ -600,8 +659,9 @@ export class Match {
     return {
       me,
       table,
+      rules,
       get uses() {
-        return seatState.uses;
+        return usesLeft();
       },
       hand: (seat = me) => this.#hand(seat),
       value: (seat = me) => this.#value(seat),
@@ -610,7 +670,10 @@ export class Match {
       seats: () => [...table.seats.keys()],
       timeModes,
 
-      returnToDeck: (cardId) => returnToDeck(cardId, 'skill'),
+      returnToDeck: (cardId, to = 'bottom') => returnToDeck(cardId, to, 'skill'),
+      draw: (count) => {
+        for (let i = 0; i < count && state.deck.length > 0; i++) this.#draw(me, 'extra');
+      },
       swap: (mine, theirs) => {
         const other = holderOf(theirs)!;
         this.#learn(mine, other);
@@ -635,43 +698,86 @@ export class Match {
         const { seat, card } = findCard(table, cardId)!;
         this.#emit({ t: 'cardBoosted', seat, cardId, amount, bonus: card.bonus + amount });
       },
+      lend: (mine, theirs, amount) => {
+        const changed = (id: number, by: number) => {
+          const { seat, card } = findCard(table, id)!;
+          return { seat, cardId: id, bonus: card.bonus + by };
+        };
+        this.#emit({ t: 'pointsLent', from: changed(mine, -amount), to: changed(theirs, amount), amount });
+      },
+      pool: (ids) => {
+        for (const id of ids) this.#learn(id, me);
+        const cards = ids.map((id) => ({ seat: holderOf(id)!, cardId: id, face: findCard(table, id)!.card.face }));
+        this.#emit({ t: 'cardsPooled', by: me, cards });
+      },
+      takeFromPool: (cardId) => {
+        const { face } = table.pool!.cards.find((c) => c.id === cardId)!;
+        knownBy[cardId] = this.#everyone();
+        this.#emit({ t: 'poolTaken', seat: me, cardId, face: face! });
+      },
+      dealPool: (seats) => {
+        const left = table.pool!.cards.slice();
+        const cards = shuffle(state.rng, left).map(({ id, face, bonus }, i) => {
+          const seat = seats[i]!;
+          const cardId = state.nextCardId++;
+          // A single card cannot get mixed up with another, so whoever knew it still does.
+          knownBy[cardId] = [...new Set([seat, ...(left.length === 1 ? knownBy[id]! : [])])];
+          delete knownBy[id];
+          return { seat, cardId, face, bonus };
+        });
+        this.#emit({ t: 'poolDealt', cards });
+      },
       peekCard: (cardId) => {
         const { seat, card } = findCard(table, cardId)!;
-        this.#learn(cardId, me);
-        this.#emit({ t: 'cardPeeked', viewer: me, seat, cardId, face: card.face });
+        if (!worn) this.#learn(cardId, me);
+        this.#emit({ t: 'cardPeeked', viewer: me, seat, cardId, face: worn ? null : card.face });
       },
       peekDeck: function* (n) {
-        const faces = state.deck.slice(-n).reverse();
-        for (const face of faces) (state.foreseenBy[faceKey(face)] ??= []).push(me);
+        const top = state.deck.slice(-n).reverse();
+        if (!worn) for (const face of top) (foreseenBy[faceKey(face)] ??= []).push(me);
+        const faces = worn ? top.map(() => null) : top;
         emit({ t: 'deckPeeked', viewer: me, faces });
-        yield [{ kind: 'look', seat: me, ms: state.rules.lookMs, skill: seatState.skill, faces }];
+        yield [{ kind: 'look', seat: me, ms: rules.lookMs, skill: (worn ?? seatState).skill, faces, ...(worn && { decoy: true }) }];
       },
       gainUses: (amount) => this.#emit({ t: 'usesGained', seat: me, amount, uses: seatState.uses + amount }),
       snapshot: () =>
         this.#emit({ t: 'snapshotTaken', seat: me, ranks: this.#hand(me).map((c) => c.face.rank) }),
       rewind: () => {
         const wanted = [...seatState.snapshot!.ranks!];
-        for (const id of this.#hand(me).map((c) => c.id)) returnToDeck(id, 'rewind');
+        for (const id of this.#hand(me).map((c) => c.id)) returnToDeck(id, 'bottom', 'rewind');
+        // This digs through the deck, and from then on nobody can tell what is where.
+        for (const key of Object.keys(foreseenBy)) delete foreseenBy[key];
         for (const rank of wanted) {
           // From the bottom up, so the cards just returned come back first.
           const i = state.deck.findIndex((f) => f.rank === rank);
-          this.#draw(me, 'rewind', state.deck.splice(i, 1)[0]!);
+          this.#take(me, state.deck.splice(i, 1)[0]!, 'rewind', null);
         }
+      },
+      rematch: () => {
+        for (const id of this.#hand(me).map((c) => c.id)) returnToDeck(id, 'bottom', 'rematch');
+        for (let i = 0; i < 2 && state.deck.length > 0; i++) this.#draw(me, 'extra');
+        this.#emit({ t: 'rematch', seat: me });
       },
 
       askEach: function* (questions) {
-        const answers = yield questions.map((q) => ({
-          kind: 'pick' as const,
-          seat: q.seat,
-          ms: state.rules.pickMs,
-          skill: seatState.skill,
-          step: q.step,
-          by: me,
-          choices: q.choices,
-        }));
+        const answers = yield questions.map(({ ms = rules.pickMs, ...q }) => ({ kind: 'pick' as const, skill: seatState.skill, by: me, ms, ...q }));
         return answers.map((a) => (a as { choice: Choice }).choice);
       },
     };
+  }
+}
+
+const isEmpty = (spec: ChoiceSpec): boolean => (spec.kind === 'card' ? spec.cards : spec.kind === 'seats' ? spec.seats : spec.modes).length === 0;
+
+/** What a disguise can really do. It never pays, so that is only what costs nothing. */
+function forFree(spec: ChoiceSpec, cost: (choice: Choice) => number = () => 1): ChoiceSpec {
+  switch (spec.kind) {
+    case 'mode':
+      return { ...spec, modes: spec.modes.filter((mode) => cost({ kind: 'mode', mode }) === 0) };
+    case 'card':
+      return { ...spec, cards: spec.cards.filter((card) => cost({ kind: 'card', card }) === 0) };
+    case 'seats':
+      return { ...spec, seats: spec.seats.filter((seat) => cost({ kind: 'seats', seats: [seat] }) === 0) };
   }
 }
 

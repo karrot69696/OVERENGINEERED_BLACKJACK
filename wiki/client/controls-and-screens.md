@@ -4,10 +4,14 @@
 
 - Choosing a card or a player takes two steps: tap it, then confirm with the button or by tapping it again. A slip of the
   thumb never costs a card. If there is only one possible choice, it is already chosen.
+- Where the number of players is open, as in Đào Lửa, tapping someone again lets go of them, and only the button confirms.
 - Hitting, standing, passing, saving and going back take one tap.
 - On your turn as the host, tapping a player starts choosing them for a battle.
 - Tapping a portrait at any other time explains that player's skill.
 - A button that cannot be used stays where it is and says why.
+- **In disguise** (Vua Lì Đòn) the panel next to your portrait reads "đang giả dạng: …", and tapping it explains both skills. A
+  false question looks like the real one, but says that it is only for show, its button is dead, and it does not tick in the
+  last seconds.
 - "Đừng hỏi tới lượt sau" stops reactions until the next turn starts, whoever's turn that is.
 
 Which buttons there are is decided in [Controls](../../src/client/game/controls.ts), which reads the question from the

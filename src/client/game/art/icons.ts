@@ -14,6 +14,11 @@ export const SKILL_COLOUR: Record<SkillId, string> = {
   latKeo: C.red,
   quayXe: C.violet,
   beLai: C.sky,
+  gatGio: '#b4e04a',
+  choVay: C.jade,
+  daoLua: C.gold,
+  batBai: '#43d6d0',
+  liDon: '#c3cfe0',
 };
 
 const ART = {
@@ -41,6 +46,31 @@ const ART = {
   beLai: [
     '................', '.....kkkkkk.....', '...kkuuuuuukk...', '..kuukkkkkkuuk..', '..kuk......kuk..', '.kuk........kuk.', '.kukkkkkkkkkkuk.', '.kuuuuuyyuuuuuk.',
     '.kukkkuyyukkkuk.', '.kuk..kuuk..kuk.', '..kuk.kuuk.kuk..', '..kuukkuukkuuk..', '...kkuuuuuukk...', '.....kkkkkk.....', '................', '................',
+  ],
+  // A banana peel.
+  gatGio: [
+    '................', '.......kk.......', '......kbbk......', '......kbbk......', '.....kkyykk.....', '....kyyyyyyk....', '...kyyyyyyyyk...', '..kyyykyykyyyk..',
+    '.kyyyckyykcyyyk.', '.kyycckyykccyyk.', 'kyyakkkyykkkayyk', 'kyak..kyyk..kayk', 'kkk...kyak...kkk', '......kaak......', '.......kk.......', '................',
+  ],
+  // Banknotes and coins.
+  choVay: [
+    '................', '....kkkkkkkkkkk.', '...kppppppppppk.', '.kkkkkkkkkkkkpk.', '.kggggggggggkpk.', '.kgpgkkkkgpgkpk.', '.kggkccckkggkpk.', '.kggkckcckggkpk.',
+    '.kggkcckckggkpk.', '.kggkkccckggkkk.', '.kgpgkkkkgpgk...', '.kggggggkkkkkk..', '.kkkkkkkyyyyyyk.', '.......kyaaaayk.', '.......kkkkkkkk.', '................',
+  ],
+  // A flame.
+  daoLua: [
+    '.......k........', '......krk.......', '......krrk......', '...k..krrrk.....', '..krk.krrrrk....', '..krrkrrrrrk.k..', '.krrrrrrarrkkrk.', '.krrarrraarrrrk.',
+    '.krraaraaaararrk', '.krraaaayaaaarrk', '.krraayyyyaaarrk', '.kkraayyccyaark.', '..kkraycccyark..', '...kkracccark...', '.....kkkkkkk....', '................',
+  ],
+  // A magnifying glass over a red pip.
+  batBai: [
+    '................', '....kkkkkk......', '..kkcccccckk....', '.kcckkkkkkcck...', '.kckuuuuuukck...', 'kckuwwuuuuukck..', 'kckuwuuuuuukck..', 'kckuuurruuukck..',
+    'kckuurrrruukck..', 'kckuuurruuukck..', '.kckuuuuuukck...', '.kcckkkkkkcckk..', '..kkcccccckkbbk.', '....kkkkkk.kbbbk', '............kbbk', '.............kk.',
+  ],
+  // A cracked silver crown with a plaster on it.
+  liDon: [
+    '................', '.......kk.......', '..k...kcck...k..', '.kck..kcxk..kck.', '.kcck.kkxk.kcxk.', '.kccxkckxxkccxk.', '.kcccckcxxccxxk.', '.kckkkkkkkkkkxk.',
+    '.kcksisssisskxk.', '.kcksssisssskxk.', '.kckkkkkkkkkkxk.', '.kccccckxxxxxxk.', '.kkkkkkkkkkkkkk.', '.kmmmmmmmmmmmmk.', '.kkkkkkkkkkkkkk.', '................',
   ],
   crown: [
     '................', '................', '.......kk.......', '..k...kyyk...k..', '.kyk..kyyk..kyk.', '.kyyk.kyyk.kyyk.', '.kyyykyyyykyyyk.', '.kyyyyyyyyyyyyk.',
@@ -72,6 +102,11 @@ export const SKILL_TILE: Record<SkillId, string> = {
   latKeo: '#5c1526',
   quayXe: '#432375',
   beLai: '#1d3f76',
+  gatGio: '#3f5716',
+  choVay: '#0f5244',
+  daoLua: '#5a3a0c',
+  batBai: '#0f4c58',
+  liDon: '#39435c',
 };
 
 const cache = new Map<IconId, Pix>();

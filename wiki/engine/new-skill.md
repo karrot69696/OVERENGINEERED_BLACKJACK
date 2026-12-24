@@ -12,7 +12,6 @@ import { cardIds, cardIn, onChange, type Skill } from '../skill.ts';
 
 export const cuuNet: Skill = {
   id: 'cuuNet',
-  uses: 1,
   triggers: [
     onChange((g) => g.value() > BUST_OVER, {
       id: 'cuuNet.save',
@@ -25,7 +24,8 @@ export const cuuNet: Skill = {
 ```
 
 1. Write the file, and add its id to [SKILL_IDS](../../src/engine/table.ts).
-2. Run `npm run typecheck` until it is clean. It names every other place: the list of skills, words, icon, colours, sound.
+2. Run `npm run typecheck` until it is clean. It names every other place: its uses, which sit with every other number in
+   [DEFAULT_RULES](../../src/engine/rules.ts), the list of skills, words, icon, colours, sound.
 3. Bots play it legally from the start, but not cleverly: they aim it at an enemy, or try to improve their own hand.
    Teach them in [Mind](../../src/engine/bot.ts).
 4. Give it a test in `test/skills.test.ts`, a row in [skills.md](../game/skills.md) and a row in
@@ -35,6 +35,14 @@ A skill used on your own turn has an `active` part instead of a trigger. [hackNa
 is the example, and also shows how to ask questions halfway.
 
 To ask **yes or no**, offer a single option. It is already selected, so the player confirms or skips.
+
+| A skill can also say | Example |
+|---|---|
+| that a passive costs a use, so it runs out and can be cancelled (`cost`) | [liDon](../../src/engine/skills/li-don.ts) |
+| what cancels somebody else's skill (`counter`) | [batBai](../../src/engine/skills/bat-bai.ts) |
+| that its owner hits from the bottom of the deck (`drawsFrom`) | [gatGio](../../src/engine/skills/gat-gio.ts) |
+| that the host never gets it (`neverHost`), or that it hides behind others (`disguises`) | [liDon](../../src/engine/skills/li-don.ts) |
+| that anything from one player to a few may be chosen (`atLeast`) | [daoLua](../../src/engine/skills/dao-lua.ts) |
 
 ## When it needs something the game cannot do yet
 
@@ -49,6 +57,6 @@ To ask **yes or no**, offer a single option. It is already selected, so the play
 - No skill gives points yet. A new power for it also needs its own [PointReason](../../src/engine/table.ts).
 - [peekDeck](../../src/engine/skill.ts) shows its owner the next cards and waits until they have seen enough. That is a
   question too, with "go on" as its only answer, so bots and time running out need nothing special.
-- A reaction can be skipped. A question halfway cannot: when time runs out, chance decides.
+- A reaction can be skipped. A question halfway cannot. When time runs out its `fallback` is taken, or else chance decides.
 - Not checked by the compiler, because not everything needs one: a line in the log
   ([describe](../../src/client/game/log.ts)) and a hint above the buttons ([#hint](../../src/client/game/controls.ts)).

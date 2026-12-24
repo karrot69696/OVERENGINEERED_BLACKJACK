@@ -131,9 +131,10 @@ export class CardView {
   }
 
   #tag(card: TableCard, own: boolean): void {
-    if (card.bonus > 0) {
-      this.#bonus ??= this.#tags.addChild(new PixelText('', { colour: C.gold }));
-      this.#bonus.set(`+${card.bonus}`);
+    if (card.bonus !== 0) {
+      this.#bonus ??= this.#tags.addChild(new PixelText(''));
+      if (card.bonus > 0) this.#bonus.set(`+${card.bonus}`, C.gold);
+      else this.#bonus.set(String(card.bonus), C.red);
     } else if (this.#bonus) {
       this.#bonus.destroy({ children: true });
       this.#bonus = null;
@@ -164,7 +165,7 @@ export class CardView {
     }
     this.slab.update(dt, time);
     const { w, h } = CARD[this.size];
-    this.#bonus?.position.set(w / 2 - 6, -h / 2 + 3);
+    this.#bonus?.position.set(9 - w / 2, h / 2 - 7); // the one corner that the next card never covers
     this.#memo?.position.set(0, -h / 2 + 9);
     this.#tags.visible = this.slab.dissolve === 0;
   }

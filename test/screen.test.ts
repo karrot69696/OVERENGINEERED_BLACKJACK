@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { botAnswer, handValue, type Ask, type Table } from '../src/engine/index.ts';
+import { botAnswer, handValue, viewOf, type Answer, type Ask, type Match, type Seat, type Table } from '../src/engine/index.ts';
 import type { StageView } from '../src/client/game/stage.ts';
 import { LESSON } from '../src/client/i18n/lesson.ts';
-import type { ServerMessage } from '../src/protocol/messages.ts';
+import type { RoomView, ServerMessage, Waiting } from '../src/protocol/messages.ts';
 import { newRoomState, RoomCore } from '../src/server/room-core.ts';
+import { cardId, hit, pass, pickCard, pickSeat, rig, say, show, skill, stand } from './helpers.ts';
 import { dice } from './simulate.ts';
 
 // The few things the browser code asks of its surroundings before it draws anything.
@@ -73,6 +74,64 @@ it('keeps everyone at the table until the last round has played out', async () =
   expect([...rounds]).toEqual([]);
   expect(game.view.value.log.map((l) => l.text).filter((text) => /^ | {2}|^(rút|dùng|dằn)/.test(text))).toEqual([]);
   expect(game.view.value).toMatchObject({ table: null, room: { playing: false } });
+});
+
+describe('what the page remembers for you', () => {
+  /** One player's screen, fed by a match whose cards are known. */
+  function screen(match: Match, you: Seat) {
+    const { game } = browser();
+    const waiting = (): Waiting => ({ asks: match.asks.filter((a) => a.seat === you), clocks: [], autoPass: false });
+    const seats = ['An', 'Bình', 'Chi', 'Dung'].map((name) => ({ kind: 'human' as const, name, portrait: 'hero-1', online: true }));
+    game.receive({ t: 'room', room: { playing: true, you, seats } as RoomView });
+    game.receive({ t: 'sync', table: viewOf(match.state, you), waiting: waiting() });
+    match.takeOutput();
+    const play = async (seat: Seat, answer: Answer): Promise<void> => {
+      say(match, seat, answer);
+      game.receive({ t: 'events', events: match.takeOutput().flatMap((o) => o.views[you] ?? []), waiting: waiting() });
+      do await vi.advanceTimersByTimeAsync(200); while (game.view.value.busy);
+    };
+    return { play, next: () => show(game.view.value.foresight), log: () => game.view.value.log.map((l) => l.text) };
+  }
+
+  it('keeps the glimpse of the deck honest while cards go on top and come from the bottom', async () => {
+    const m = rig({ hands: ['TS 8S', '5H 6H', 'TD 4D', 'TC 9C'], next: '2S 3S 4S 5S', bottom: '9D', skills: ['beLai', 'gatGio', 'gatGio', 'traHang'], stopAtLook: true });
+    const { play, next } = screen(m, 0);
+    expect(next()).toBe('2S 3S 4S');
+    await play(0, pass);
+    await play(0, hit);
+    expect(next()).toBe('3S 4S');
+    await play(0, pass); // about sending it away
+    await play(0, stand);
+    await play(1, skill(cardId(m, 1, '6H')));
+    expect(next()).toBe('-- 3S 4S'); // a card went on top, and nobody but its owner knows which
+    await play(1, hit);
+    expect(next()).toBe('-- 3S 4S'); // drawn from the bottom
+    await play(0, pass);
+    expect(m.state.deck.slice(-3).reverse().map((f) => f.rank)).toEqual([6, 3, 4]);
+  });
+
+  it('recognises a card it has seen before when that one goes back on top', async () => {
+    const m = rig({ hands: ['TS 8S', '5H 6H', 'TD 4D', 'TC 9C'], next: '2S 3S 4S', skills: ['beLai', 'traHang', 'gatGio', 'hackNao'], stopAtLook: true });
+    const { play, next } = screen(m, 0);
+    await play(0, pass);
+    await play(0, stand);
+    await play(1, hit);
+    expect(next()).toBe('3S 4S');
+    await play(0, pickSeat(2));
+    await play(1, stand);
+    await play(2, skill(cardId(m, 2, '2S')));
+    expect(next()).toBe('2S 3S 4S');
+  });
+
+  it('writes down that a card was placed, drawn from the bottom or given up, but never which', async () => {
+    const m = rig({ hands: ['TS 8S', '5H 6H', 'TD 4D', 'TC 9C'], next: '2S', skills: ['gatGio', 'batBai', 'hackNao', 'traHang'] });
+    const { play, log } = screen(m, 2);
+    await play(1, pickCard(cardId(m, 1, '2S')));
+    await play(0, skill(cardId(m, 0, 'TS')));
+    await play(1, pass);
+    await play(0, hit);
+    expect(log()).toEqual(['Bình trả 1 lá về đáy', 'An dùng Gạt Giò', 'An úp 1 lá lên đầu bộ bài', 'An rút 1 lá từ đáy']);
+  });
 });
 
 describe('the tutorial', () => {

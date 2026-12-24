@@ -9,24 +9,44 @@
  *   onEvent('cardDrawn', ...)        something happened
  *   onChange((g) => g.value(), ...)  something about the table is now different
  *
+ * A trigger that asks its owner costs a use. One that does not is a passive and
+ * is free, unless it says what it costs. Bắt Bài can cancel whatever was paid for.
+ *
  * `onChange` is for conditions that need constant checking. The engine reads the
  * watched value every time the table settles, whatever caused the change, so no
  * other code has to remember to check it. Watching a yes/no question works too:
  * `onChange((g) => g.table.deckCount <= 10, { when: (_, c) => c.now, ... })`.
  */
 import type { Face } from './cards.ts';
-import type { AskDraft, Answer, Choice, ChoiceSpec, PickAsk } from './asks.ts';
-import type { EventOf, Mode, RevealReason, Seat, SkillId, Table, TableCard, TableEvent } from './table.ts';
+import type { AskDraft, Answer, Choice, ChoiceSpec, PickStep } from './asks.ts';
+import type { Rules } from './rules.ts';
+import type { DeckEnd, EventOf, Mode, RevealReason, Seat, SkillId, Table, TableCard, TableEvent } from './table.ts';
 
 /** Steps of play. Yields questions and is resumed with the answers, in order. */
 export type Flow<T = void> = Generator<AskDraft[], T, Answer[]>;
 
 export type KnownCard = TableCard & { face: Face };
 
-/** What a skill can see and do, from its owner's seat. */
+export interface Question {
+  seat: Seat;
+  step: PickStep;
+  choices: ChoiceSpec;
+  /** Time to answer. Without it, the usual for a pick. */
+  ms?: number;
+  /** What happens when the clock runs out. Without it, chance decides. */
+  fallback?: Choice;
+}
+
+/**
+ * What a skill can see and do, from its owner's seat.
+ *
+ * In a disguise the same skill code runs, so the table notices no difference.
+ * Only the context is false: it shows its owner nothing, see `#ctx` in match.ts.
+ */
 export interface Ctx {
   readonly me: Seat;
   readonly table: Readonly<Table>;
+  readonly rules: Readonly<Rules>;
   readonly uses: number;
   hand(seat?: Seat): readonly KnownCard[];
   value(seat?: Seat): number;
@@ -36,21 +56,32 @@ export interface Ctx {
   /** What the owner could do with a snapshot right now. */
   timeModes(): Mode[];
 
-  returnToDeck(cardId: number): void;
+  returnToDeck(cardId: number, to?: DeckEnd): void;
+  /** Hands the owner cards from the top of the deck. Nobody can react to these. */
+  draw(count: number): void;
   swap(myCardId: number, theirCardId: number): void;
   move(cardId: number, to: Seat): void;
   reveal(cardIds: readonly number[], reason: RevealReason): void;
   hide(cardIds: readonly number[]): void;
   boost(cardId: number, amount: number): void;
+  /** Moves points from one of the owner's cards to somebody else's. */
+  lend(myCardId: number, theirCardId: number, amount: number): void;
+  /** Puts cards face-down in the middle, where only the owner sees them. */
+  pool(cardIds: readonly number[]): void;
+  takeFromPool(cardId: number): void;
+  /** Shuffles what is left in the middle and deals these players one card each. */
+  dealPool(seats: readonly Seat[]): void;
   peekCard(cardId: number): void;
   /** Shows the owner the top of the deck, and waits until they have seen enough. */
   peekDeck(count: number): Flow;
   gainUses(amount: number): void;
   snapshot(): void;
   rewind(): void;
+  /** A new hand for the owner, who gets another turn and another battle in which half of it counts. */
+  rematch(): void;
 
   /** Ask several players at once. Play resumes when all of them have answered. */
-  askEach(questions: { seat: Seat; step: PickAsk['step']; choices: ChoiceSpec }[]): Flow<Choice[]>;
+  askEach(questions: Question[]): Flow<Choice[]>;
 }
 
 export type Watched = string | number | boolean;
@@ -71,7 +102,7 @@ interface Reaction<Cause> {
   /** The card in question, so the prompt can point at it. */
   about?(cause: Cause): number;
   /** Uses spent. Defaults to 1 when the owner is asked, 0 for passives. */
-  cost?(choice: Choice): number;
+  cost?(choice?: Choice): number;
   run(g: Ctx, cause: Cause, choice?: Choice): Flow | void;
 }
 
@@ -89,14 +120,28 @@ export function onChange<V extends Watched>(watch: (g: Ctx) => V, reaction: Reac
 export interface ActiveSkill {
   /** Every legal target right now, or null when there is none. */
   choices(g: Ctx): ChoiceSpec | null;
-  cost?(choice: Choice): number;
+  cost?(choice?: Choice): number;
   run(g: Ctx, choice: Choice): Flow | void;
 }
 
+/** An answer to somebody else's skill between paying for it and its effect. Costs a use, and cancels it. */
+export interface Counter {
+  when(g: Ctx): boolean;
+  ask(g: Ctx): ChoiceSpec;
+  run(g: Ctx, choice: Choice): void;
+}
+
+/** How often it can be used is in rules.ts, with every other number. */
 export interface Skill {
   id: SkillId;
-  uses: number;
   active?: ActiveSkill;
+  counter?: Counter;
+  /** Where the owner's hits come from, when that is not the top. */
+  drawsFrom?: DeckEnd;
+  /** The host is never dealt this. Neither is anyone who keeps their skill, because everyone hosts in turn. */
+  neverHost?: true;
+  /** Until it is used, everyone else is told that it is one of these. */
+  disguises?: readonly SkillId[];
   triggers: Trigger[];
 }
 
