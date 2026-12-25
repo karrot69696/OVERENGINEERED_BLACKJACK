@@ -1,68 +1,109 @@
 /**
- * Án Tử as a small figure that stands, walks and strikes. Her pictures are in `src/client/assets/figures`.
- * All of them are drawn at one size and placed by the point she stands on, so nothing jumps when one follows another.
+ * The small girls who stand and fight on the table. Their pictures are in `src/client/assets/figures`.
+ * All pictures of one girl are drawn at one size and placed by the point she stands on, so nothing jumps when one follows another.
  */
-import { Container, ImageSource, Rectangle, Sprite, Texture } from 'pixi.js';
-import data from '../../assets/figures/antu.json';
-import url from '../../assets/figures/antu.webp?url';
+import { ColorMatrixFilter, Container, ImageSource, Rectangle, Sprite, Texture } from 'pixi.js';
+import antu from '../../assets/figures/antu.json';
+import antuUrl from '../../assets/figures/antu.webp?url';
+import chimang from '../../assets/figures/chimang.json';
+import chimangUrl from '../../assets/figures/chimang.webp?url';
+import { MAID_SPEED } from '../../../protocol/pacing.ts';
 import type { Point } from '../fx.ts';
 
-export type Pose = keyof typeof data;
-/** Looking to the right, as she was drawn, or to the left. */
+interface Picture {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  left: number;
+  top: number;
+  ms: number;
+}
+/** Looking to the right, as they were drawn, or to the left. */
 export type Way = 1 | -1;
 
-/** In pixels of her pictures: how far her feet carry her in one round of `walk`, where the blade lands, and where a strike leaves her. */
-const STRIDE = 155;
-const REACH = 346;
-export const LUNGE = 176;
-/** The blade is down at this picture of `slam`. `EFFECTS.scythe.swing` is how long it takes to get there. */
-export const IMPACT = 7;
 /** The last picture of `idle` has her eyes closed. Now and then it takes the place of the second one. */
 const BLINK = 8;
 const BLINKS = new Set([2, 5, 9]);
+const seconds = (pictures: readonly Picture[]): number => pictures.reduce((sum, { ms }) => sum + ms, 0) / 1000;
 
-/** About as tall as a portrait. Quarters of a screen pixel, because the pictures have more detail than the table around them. */
-export const figureSize = (pixel: number): number => Math.max(1, Math.round(0.36 * pixel * 4)) / 4 / pixel;
-/** How far in front of her the blade comes down. */
-export const reach = (pixel: number): number => REACH * figureSize(pixel);
+/** How tall Án Tử stands in her pictures, from the ground to the top of her head. */
+const TALL = 265;
+/** About as tall as a portrait, or a little more. Quarters of a screen pixel, because the pictures have more detail than the table around them. */
+const figureSize = (pixel: number): number => Math.max(1, Math.round(0.36 * pixel * 4)) / 4 / pixel;
 
-let art: Promise<Record<Pose, Texture[]> | null> | undefined;
-/** Half a megabyte, so it is only fetched once somebody at the table has her skill. */
-export function loadFigure(): Promise<Record<Pose, Texture[]> | null> {
-  return (art ??= (async () => {
-    const image = new Image();
-    image.src = url;
-    await image.decode();
-    const source = new ImageSource({ resource: image, scaleMode: 'linear' });
-    const cut = (pose: Pose): Texture[] => data[pose].map(({ x, y, w, h }) => new Texture({ source, frame: new Rectangle(x, y, w, h) }));
-    return { idle: cut('idle'), walk: cut('walk'), slam: cut('slam') };
-  })().catch(() => {
-    art = undefined; // the next one to need her tries again
-    return null; // everything else about the strike can be seen without her
-  }));
+/** Everything there is of one girl, and how to get it. */
+export class Cast<Pose extends string> {
+  readonly pictures: Record<Pose, readonly Picture[]>;
+  readonly #url: string;
+  readonly #tall: number;
+  readonly #speed: number;
+  #art: Promise<Record<Pose, Texture[]> | null> | undefined;
+
+  /** `tall`: from the ground to the top of her head when she stands there. `speed`: how much faster than her pictures say she does everything else. */
+  constructor(pictures: Record<Pose, readonly Picture[]>, url: string, tall: number, speed = 1) {
+    this.pictures = pictures;
+    this.#url = url;
+    this.#tall = tall;
+    this.#speed = speed;
+  }
+
+  /** Art pixels per pixel of her pictures. All girls end up equally tall, on every screen: only Án Tử's size is rounded, the others follow it. */
+  size(pixel: number): number {
+    return (figureSize(pixel) * TALL) / this.#tall;
+  }
+
+  #rate(pose: Pose): number {
+    return pose === 'idle' ? 1 : this.#speed;
+  }
+
+  /** Up to a megabyte, so it is only fetched once somebody at the table has her skill. */
+  load(): Promise<Record<Pose, Texture[]> | null> {
+    return (this.#art ??= (async () => {
+      const image = new Image();
+      image.src = this.#url;
+      await image.decode();
+      const source = new ImageSource({ resource: image, scaleMode: 'linear' });
+      const cut = ({ x, y, w, h }: Picture): Texture => new Texture({ source, frame: new Rectangle(x, y, w, h) });
+      const poses = Object.entries(this.pictures) as [Pose, readonly Picture[]][];
+      return Object.fromEntries(poses.map(([pose, list]) => [pose, list.map(cut)])) as Record<Pose, Texture[]>;
+    })().catch(() => {
+      this.#art = undefined; // the next one to need her tries again
+      return null; // everything else about what she does can be seen without her
+    }));
+  }
+
+  /** How long a pose takes from its first picture to this one, or to its end. */
+  until(pose: Pose, picture?: number): number {
+    return seconds(this.pictures[pose].slice(0, picture)) / this.#rate(pose);
+  }
+
+  /** Which picture of a pose is up after this many seconds. The last one stays. */
+  at(pose: Pose, age: number): number {
+    let left = age * 1000 * this.#rate(pose) + 0.001; // sums of seconds are a hair off, and a blow has to be there the moment it lands
+    const i = this.pictures[pose].findIndex(({ ms }) => (left -= ms) < 0);
+    return i < 0 ? this.pictures[pose].length - 1 : i;
+  }
 }
 
-/** Which picture of a pose is up after this many seconds. The last one stays. */
-export function pictureAt(pose: Pose, seconds: number): number {
-  let left = seconds * 1000;
-  const i = data[pose].findIndex(({ ms }) => (left -= ms) < 0);
-  return i < 0 ? data[pose].length - 1 : i;
-}
-const lengthOf = (pictures: readonly { ms: number }[]): number => pictures.reduce((sum, { ms }) => sum + ms, 0) / 1000;
-const IDLE = lengthOf(data.idle.slice(0, BLINK));
-/** How long a strike takes, without the moment in which everything stands still. */
-export const SLAM = lengthOf(data.slam);
+/** Án Tử, who walks past everyone and swings her scythe. */
+export const ANTU = new Cast(antu, antuUrl, TALL);
+/** Chí Mạng's maid. `combo` is all four of her blows in a row. */
+export const MAID = new Cast(chimang, chimangUrl, 313, MAID_SPEED);
 
-export class Figure {
+export class Figure<Pose extends string> {
   readonly root = new Container({ eventMode: 'none' });
   readonly #sprite = this.root.addChild(new Sprite());
-  #art: Record<Pose, Texture[]> | null = null;
+  readonly #cast: Cast<Pose | 'idle'>;
+  readonly #round: number;
+  #art: Record<Pose | 'idle', Texture[]> | null = null;
   #shown = '';
-  #walked = 0;
   #way: Way = 1;
 
-  constructor() {
-    void loadFigure().then((art) => {
+  constructor(cast: Cast<Pose | 'idle'>) {
+    this.#cast = cast;
+    this.#round = cast.until('idle', BLINK);
+    void cast.load().then((art) => {
       if (this.root.destroyed) return;
       this.#art = art;
       this.#shown = '';
@@ -73,36 +114,76 @@ export class Figure {
   place({ x, y }: Point, way: Way, pixel: number): void {
     this.#way = way;
     this.root.position.set(Math.round(x * pixel) / pixel, Math.round(y * pixel) / pixel);
-    this.root.scale.set(way * figureSize(pixel), figureSize(pixel));
+    const size = this.#cast.size(pixel);
+    this.root.scale.set(way * size, size);
   }
 
   get way(): Way {
     return this.#way;
   }
 
-  show(pose: Pose, picture: number): void {
+  show(pose: Pose | 'idle', picture: number): void {
     if (!this.#art || this.#shown === `${pose}${picture}`) return;
     this.#shown = `${pose}${picture}`;
-    const { left, top } = data[pose][picture]!;
+    const { left, top } = this.#cast.pictures[pose][picture]!;
     this.#sprite.texture = this.#art[pose][picture]!;
     this.#sprite.position.set(left, top);
   }
 
-  idle(seconds: number): void {
-    this.#walked = 0; // whenever she sets out again, she begins with the same foot
-    const i = pictureAt('idle', seconds % IDLE);
-    this.show('idle', i === 1 && BLINKS.has(Math.floor(seconds / IDLE) % 11) ? BLINK : i);
+  idle(age: number): void {
+    const i = this.#cast.at('idle', age % this.#round);
+    this.show('idle', i === 1 && BLINKS.has(Math.floor(age / this.#round) % 11) ? BLINK : i);
   }
 
   sigh(): void {
     this.show('idle', BLINK);
   }
 
+  /** Only her shape, in black or in white. */
+  silhouette(colour: 'black' | 'white' | null): void {
+    this.#sprite.tint = colour === 'black' ? 0 : 0xffffff;
+    if ((colour === 'white') === (this.#sprite.filters?.length === 1)) return;
+    if (colour !== 'white') return void (this.#sprite.filters = []);
+    const white = new ColorMatrixFilter();
+    white.matrix = [0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 1, 0];
+    this.#sprite.filters = [white];
+  }
+
+  /** A copy of the way she looks at this moment, for her to leave behind. */
+  echo(): Sprite {
+    const { texture, x, y } = this.#sprite;
+    const { position, scale } = this.root;
+    return new Sprite({ texture, position: { x: position.x + x * scale.x, y: position.y + y * scale.y }, scale: { x: scale.x, y: scale.y } });
+  }
+}
+
+/** In pixels of her pictures: how far her feet carry her in one round of `walk`, where the blade lands, and where a strike leaves her. */
+const STRIDE = 155;
+const REACH = 346;
+export const LUNGE = 176;
+/** How far in front of her the scythe comes down. */
+export const reach = (pixel: number): number => REACH * ANTU.size(pixel);
+/** How long a strike takes, without the moment in which everything stands still. The blade is down after `EFFECTS.scythe.swing`. */
+export const SLAM = ANTU.until('slam');
+
+/** Án Tử. */
+export class Walker extends Figure<keyof typeof antu> {
+  #walked = 0;
+
+  constructor() {
+    super(ANTU);
+  }
+
+  override idle(age: number): void {
+    this.#walked = 0; // whenever she sets out again, she begins with the same foot
+    super.idle(age);
+  }
+
   /** One more bit of the way. Her legs go by the distance and not by the clock, so her feet never slide. True when one of them lands. */
   step(distance: number, pixel: number): boolean {
-    const count = data.walk.length;
+    const count = ANTU.pictures.walk.length;
     const before = Math.floor((this.#walked / STRIDE) * count);
-    this.#walked += distance / figureSize(pixel);
+    this.#walked += distance / ANTU.size(pixel);
     const now = Math.floor((this.#walked / STRIDE) * count);
     this.show('walk', now % count);
     return Math.floor(now / 4) > Math.floor(before / 4); // the first and the fifth picture

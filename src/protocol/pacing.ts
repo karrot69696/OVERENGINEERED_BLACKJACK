@@ -7,13 +7,25 @@
  */
 import type { TableEvent } from '../engine/index.ts';
 
+/** Chí Mạng's maid is this much faster than she was drawn. */
+export const MAID_SPEED = 2;
+
 /**
- * The two big effects, beat by beat. The server only needs how long each takes, and plays no part in them: it has settled
+ * The big effects, beat by beat. The server only needs how long each takes, and plays no part in them: it has settled
  * everything before the first beat, and no browser can make it wait longer than this.
  */
 export const EFFECTS = {
   /** Án Tử: she sets out, has the same time for every player she passes, is gone, and strikes. `swing` is how long her pictures take until the blade is down. */
   scythe: { setOut: 650, perPlayer: 800, vanish: 200, swing: 480, freeze: 120, fall: 700, leave: 400 },
+  /** Chí Mạng's maid: the card stands still on her blade, and then it hangs in the air before her. She has set out while it was still flying, see `hit`. */
+  parry: { freeze: 170, recoil: 230 },
+  /** She lets it go on, and is off. */
+  release: { leave: 200 },
+  /**
+   * Or she takes it apart: `swing` is how long her pictures take until the last of four blows lands, and `stops` the moments in
+   * which the first three of them stand still. Then the card flies to whoever it is for.
+   */
+  combo: { swing: 950, stops: 60, freeze: 120, toss: 280, leave: 90 },
   /** Biến Hình: the wand, the trail to whoever gets the ace, the spin in the air, and the landing. */
   star: { wand: 450, trail: 350, spin: 450, land: 250 },
 } as const;
@@ -53,7 +65,11 @@ export function durationOf(e: TableEvent): number {
     case 'cardReturned':
       return { skill: 650, rage: 900, trade: 180, rewind: 180, rematch: 180 }[e.reason];
     case 'cardMoved':
-      return 800;
+      return e.stolen ? 800 : lengthOf(EFFECTS.combo);
+    case 'cardParried':
+      return lengthOf(EFFECTS.parry);
+    case 'cardReleased':
+      return lengthOf(EFFECTS.release);
     case 'cardsSwapped':
       return 950;
     case 'cardsRevealed':

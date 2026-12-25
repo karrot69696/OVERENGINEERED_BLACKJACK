@@ -220,6 +220,12 @@ const SOUNDS = {
     tone({ at: 0.12, from: 2600, to: 1900, for: 0.5, wave: 'triangle', gain: 0.1 });
     tone({ at: 0.13, from: 140, to: 40, for: 0.3, wave: 'sine', gain: 0.55 });
   },
+  /** Steel on steel: it rings for as long as everything stands still. */
+  parry: () => {
+    hiss({ from: 7600, for: 0.05, sharp: 0.6, gain: 0.6 });
+    for (const [from, gain] of [[2217, 0.1], [3322, 0.08], [4699, 0.05]] as const) tone({ from, to: from * 0.985, for: 0.6, wave: 'triangle', gain });
+    tone({ from: 190, to: 52, for: 0.22, wave: 'sine', gain: 0.5 });
+  },
   /** "Hmm", and a pen on paper. */
   suyLuan: () => {
     run([2, 1, 4], 0.13, { wave: 'triangle', gain: 0.16, for: 0.2 });

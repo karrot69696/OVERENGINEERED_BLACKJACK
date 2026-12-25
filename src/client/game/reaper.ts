@@ -6,7 +6,7 @@
 import { Container, Sprite } from 'pixi.js';
 import { EFFECTS } from '../../protocol/pacing.ts';
 import { sfx } from '../audio/sfx.ts';
-import { Figure, figureSize, LUNGE, pictureAt, SLAM, type Way } from './art/figure.ts';
+import { ANTU, LUNGE, SLAM, Walker, type Way } from './art/figure.ts';
 import { butterfly, chain } from './art/props.ts';
 import type { Point } from './fx.ts';
 import type { Bounds } from './layout.ts';
@@ -52,9 +52,9 @@ export class Reaper {
   readonly root = new Container({ eventMode: 'none' });
   readonly #walk: Walk;
   readonly #at: ReturnType<typeof reaperBeats>;
-  readonly #her = new Figure();
-  readonly #strikers: { figure: Figure; spot: Stand }[];
-  readonly #gone = new Set<Figure>();
+  readonly #her = new Walker();
+  readonly #strikers: { figure: Walker; spot: Stand }[];
+  readonly #gone = new Set<Walker>();
   readonly #chains: Sprite[] = [];
   readonly #butterflies: { sprite: Sprite; born: number; last: number; dx: number; dy: number; size: number }[] = [];
   #nextButterfly = 0;
@@ -74,7 +74,7 @@ export class Reaper {
     this.#her.place(walk.from, walk.from.way, walk.pixel);
     // Whoever stands nearer to us is in front.
     this.#strikers = (walk.calm ? [] : [...walk.hits].sort((a, b) => a.y - b.y)).map((spot) => {
-      const figure = new Figure();
+      const figure = new Walker();
       figure.place(spot, spot.way, walk.pixel);
       figure.root.visible = false;
       this.root.addChild(figure.root);
@@ -147,24 +147,24 @@ export class Reaper {
       figure.root.visible = true;
       // Nothing moves while the blade hits. After that the strike goes on where it was.
       const seconds = age < struck ? age - vanished : Math.max(struck, age - (thawed - struck)) - vanished;
-      if (seconds < SLAM) figure.show('slam', pictureAt('slam', seconds));
+      if (seconds < SLAM) figure.show('slam', ANTU.at('slam', seconds));
       else {
         // The strike has carried her forward in the pictures themselves. From here on she stands there.
-        figure.place({ x: spot.x + spot.way * LUNGE * figureSize(pixel), y: spot.y }, spot.way, pixel);
+        figure.place({ x: spot.x + spot.way * LUNGE * ANTU.size(pixel), y: spot.y }, spot.way, pixel);
         figure.idle(seconds - SLAM);
       }
       if (age > fallen) this.#leave(figure, age);
     }
   }
 
-  #leave(figure: Figure, age: number): void {
+  #leave(figure: Walker, age: number): void {
     if (!this.#gone.has(figure)) this.#puff(figure, age);
     this.#gone.add(figure);
     figure.root.alpha = 1 - part(age, this.#at.fallen, this.#at.fallen + 0.2);
   }
 
   /** All that is left where she was a moment ago. */
-  #puff({ root }: Figure, age: number): void {
+  #puff({ root }: Walker, age: number): void {
     for (let i = 0; i < 12; i++) {
       const [around, far] = [Math.random() * Math.PI * 2, Math.random()];
       this.#release({ x: root.x + Math.cos(around) * 20 * far, y: root.y - 44 + Math.sin(around) * 38 * far }, Math.cos(around) * (20 + 50 * far), Math.sin(around) * 40 * far - 18, age);

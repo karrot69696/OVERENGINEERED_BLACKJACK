@@ -242,7 +242,7 @@ export class Game {
     const table = this.#table;
     if (!table) return;
     const foresight = this.#recall(event, table);
-    this.#stage.brace(event);
+    this.#stage.brace(event, this.#catcher(event));
     applyEvent(table, event);
     if (event.t === 'minigameStarted') this.#contest = this.#newContest(event);
     else if (event.t !== 'minigameEnded') this.#contest = null; // its results have been seen
@@ -251,6 +251,13 @@ export class Game {
     this.#peek = event.t === 'deckPeeked' ? event.faces : null;
     this.#publish();
     this.#stage.play(event, this.name);
+  }
+
+  /** Whose Chí Mạng is about to stop this card. The server says so right after it, and the table has to know while it is still in the air. */
+  #catcher(e: TableEvent): Seat | null {
+    if (e.t !== 'cardDrawn') return null;
+    for (const step of this.#queue) if ('event' in step && step.event.t === 'cardParried') return step.event.cardId === e.cardId ? step.event.seat : null;
+    return null;
   }
 
   /** Keeps the glimpse honest: draws use it up, a new card can go on top, and a rewind may have dug up any of them. */

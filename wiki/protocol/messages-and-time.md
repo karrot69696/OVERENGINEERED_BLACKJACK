@@ -36,8 +36,8 @@ Animations must never eat into anyone's thinking time, and the server does not s
 
 - Every event has a length, in [durationOf](../../src/protocol/pacing.ts), known to both sides. **Changing how long an
   animation takes means changing it there**, or clocks start too early.
-- The two big effects, [Án Tử](../client/table-and-animation.md#án-tử) and Biến Hình, are lists of beats in
-  [EFFECTS](../../src/protocol/pacing.ts), and an effect lasts as long as its beats together. Án Tử takes longer the more players she
+- The big effects, [Án Tử](../client/table-and-animation.md#án-tử), [Chí Mạng](../client/table-and-animation.md#chí-mạng) and Biến Hình, are
+  lists of beats in [EFFECTS](../../src/protocol/pacing.ts), and an effect lasts as long as its beats together. Án Tử takes longer the more players she
   has to pass, never the more she hits. The server has settled everything before the first beat. It never waits for a browser, so a slow or hidden one holds nobody up.
 - The server adds up the lengths of what it has sent. A question's clock starts when those animations are over, and the
   server waits 1.5 seconds longer than the clock shows, for slow connections.

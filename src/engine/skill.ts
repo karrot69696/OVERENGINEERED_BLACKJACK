@@ -79,6 +79,10 @@ export interface Ctx {
   draw(count: number): void;
   swap(myCardId: number, theirCardId: number): void;
   move(cardId: number, to: Seat): void;
+  /** Stops a card in the middle of the table until it moves on, or until `letGo`. That changes nothing about whose it is. */
+  parry(cardId: number): void;
+  /** Nothing to do if no card has been stopped. */
+  letGo(): void;
   /** Somebody else's card, for the owner. */
   steal(cardId: number): void;
   reveal(cardIds: readonly number[], reason: RevealReason): void;
@@ -158,6 +162,8 @@ interface Reaction<Cause> {
   /** At most once a round. */
   once?: true;
   run(g: Ctx, cause: Cause, choice?: Choice): Flow | void;
+  /** When nothing came of it: the condition did not hold, the owner let it pass, or somebody cancelled it. */
+  otherwise?(g: Ctx, cause: Cause): void;
 }
 
 // The cause type is checked where a trigger is defined and erased once it is in the registry.

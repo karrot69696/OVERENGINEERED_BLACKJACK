@@ -254,7 +254,7 @@ export class CardView {
     }
     this.#cross();
     this.#glitter(time);
-    this.#tags.visible = this.slab.dissolve === 0;
+    this.#tags.visible = this.slab.dissolve === 0 && this.slab.flash.amount < 0.85; // nothing but its shape while it is all one colour
   }
 
   destroy(): void {

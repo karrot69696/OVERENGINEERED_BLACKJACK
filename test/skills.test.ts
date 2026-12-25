@@ -187,6 +187,76 @@ describe('Chí Mạng', () => {
     expect(m.asks.map((a) => [a.seat, a.kind])).toEqual([[0, 'action']]);
     expect(hand(m, 2)).toBe('TD 4D 7S');
   });
+
+  describe('stops the card in the middle of the table', () => {
+    const hands: [string, string, string, string] = ['TS 6S', 'TH 6H', 'TD 4D', 'TC 9C'];
+    /** Seat 0 has just hit a 7. */
+    const drawn = (skills: [SkillId, SkillId, SkillId, SkillId], prepare = (_: Match): void => {}) => {
+      const m = rig({ hands, next: '7S 2S 3S', skills });
+      prepare(m);
+      m.takeOutput();
+      say(m, 0, hit);
+      return { m, id: cardId(m, 0, '7S') };
+    };
+
+    it('before anyone is asked, for everyone to see, and lets it go on if nobody wants it', () => {
+      const { m, id } = drawn(['traHang', 'beLai', 'hackNao', 'traHang']);
+      const out = m.takeOutput();
+      expect(out.map((o) => o.event.t)).toEqual(['cardDrawn', 'cardParried']);
+      expect(out[1]!.views).toEqual(Array(5).fill({ t: 'cardParried', seat: 1, cardId: id }));
+      for (const viewer of [0, 1, 2, 3, 4]) expect(viewOf(m.state, viewer).parry).toEqual({ by: 1, cardId: id });
+      say(m, 1, pass);
+      expect(events(m)).toEqual([{ t: 'cardReleased', seat: 1, cardId: id }]);
+      expect([m.table.parry, hand(m, 0)]).toEqual([null, 'TS 6S 7S']);
+    });
+
+    it('until it is with somebody else', () => {
+      const { m } = drawn(['traHang', 'beLai', 'hackNao', 'traHang']);
+      m.takeOutput();
+      say(m, 1, pickSeat(3));
+      expect(kinds(m)).toEqual(['skillUsed', 'cardMoved']);
+      expect(m.table.parry).toBeNull();
+    });
+
+    it('and only while there is a use left for it', () => {
+      const { m } = drawn(['traHang', 'beLai', 'hackNao', 'traHang'], (t) => (t.table.seats[1]!.uses = 0));
+      expect(kinds(m)).toEqual(['cardDrawn']);
+      expect(m.asks).toMatchObject([{ seat: 0, kind: 'action' }]);
+    });
+
+    it('while Đoạt Mệnh is asked first, wherever that takes it', () => {
+      const { m, id } = drawn(['traHang', 'latKeo', 'beLai', 'traHang']);
+      expect(kinds(m)).toEqual(['cardDrawn', 'cardPeeked', 'cardParried']);
+      say(m, 1, pickCard(cardId(m, 1, '6H')));
+      expect([hand(m, 0), hand(m, 1)]).toEqual(['TS 6S 6H', 'TH 7S']);
+      expect(m.table.parry).toEqual({ by: 2, cardId: id });
+      expect(m.asks).toMatchObject([{ seat: 2, skill: 'beLai', about: { seat: 1, cardId: id }, choices: { seats: [0, 3] } }]);
+      say(m, 2, pass);
+      expect(m.table.parry).toBeNull();
+    });
+
+    it.each([['another card', 1, 'TD'], ['that very card', 0, '7S']] as const)('and lets go when Tố Giác gives up %s to cancel it', (_, by, given) => {
+      const skills: [SkillId, SkillId, SkillId, SkillId] = by === 0 ? ['batBai', 'traHang', 'hackNao', 'beLai'] : ['traHang', 'batBai', 'hackNao', 'beLai'];
+      const m = rig({ hands: ['TS 6S', 'TD 6H', '9H 4D', 'TC 9C'], next: '5H 7S 2S', skills });
+      say(m, by, pickCard(cardId(m, by, '5H'))); // the third card it was dealt
+      say(m, 3, pass); // has seen the top of the deck
+      say(m, 0, hit);
+      m.takeOutput();
+      say(m, 3, pickSeat(2));
+      say(m, by, pickCard(cardId(m, by, given)));
+      expect(kinds(m)).toEqual(['skillUsed', 'skillUsed', 'cardReturned', 'skillCancelled', 'cardReleased']);
+      expect(m.table.parry).toBeNull();
+      expect(hand(m, 0)).toBe(by === 0 ? 'TS 6S' : 'TS 6S 7S');
+    });
+
+    it('also when Quỷ Nhập has the last word about it', () => {
+      const { m, id } = drawn(['quyNhap', 'beLai', 'traHang', 'traHang'], (t) => say(t, 0, skill([1])));
+      expect(m.asks).toMatchObject([{ seat: 0, puppet: 1, skill: 'beLai' }]);
+      m.takeOutput();
+      say(m, 0, pass);
+      expect(events(m)).toEqual([{ t: 'possessed', seat: 1, by: 0, deed: null }, { t: 'cardReleased', seat: 1, cardId: id }]);
+    });
+  });
 });
 
 describe('Vùng Ký Ức', () => {

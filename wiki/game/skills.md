@@ -84,6 +84,8 @@ The old names are in [REGISTRY.md](../../REGISTRY.md#skills), for whoever still 
   [the time](rules.md#time-to-answer) is over, and the round waits for you. The others only see that you are looking.
 - You recognise those cards when someone draws them.
 - The card can go to anyone except you and whoever holds it, also to players who already stood.
+- As long as you have a use left, every card that is hit [stops in the middle](../client/table-and-animation.md#chí-mạng) of the table
+  before anyone is asked about it, for everyone to see. It already belongs to whoever drew it.
 
 ## Giấu Bài
 
@@ -276,7 +278,7 @@ The old names are in [REGISTRY.md](../../REGISTRY.md#skills), for whoever still 
 
 One hit, with everything in play:
 
-1. The card is drawn. Đoạt Mệnh's owner sees it.
+1. The card is drawn. Đoạt Mệnh's owner sees it, and Chí Mạng stops it.
 2. Chí Mạng and Đoạt Mệnh are asked, in seat order from the player who drew. The card may move twice.
 3. New Xì dách and Ngũ linh hands are paid.
 4. Totals are compared with before the hit. Vùng Ký Ức's owner is asked at most once, however often the card moved.

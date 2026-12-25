@@ -1,9 +1,11 @@
-/** Án Tử and Biến Hình play for seconds on every screen. The room has to know how long, and wait for no one. */
+/** Án Tử, Chí Mạng and Biến Hình play for seconds on every screen. The room has to know how long, and wait for no one. */
 import { describe, expect, it } from 'vitest';
 import { faceKey, type Match, type SkillId, type TableEvent } from '../src/engine/index.ts';
-import { durationOf, EFFECTS, NETWORK_GRACE } from '../src/protocol/pacing.ts';
+import { durationOf, EFFECTS, MAID_SPEED, NETWORK_GRACE } from '../src/protocol/pacing.ts';
+import { ANTU, MAID } from '../src/client/game/art/figure.ts';
 import figure from '../src/client/assets/figures/antu.json';
-import { battle, cards, hand, rig, say, skill, stand } from './helpers.ts';
+import maid from '../src/client/assets/figures/chimang.json';
+import { battle, cards, hand, hit, pass, pickSeat, rig, say, skill, stand } from './helpers.ts';
 import { World, type Client } from './world.ts';
 
 const PEOPLE = ['an', 'binh', 'chi', 'dung'];
@@ -46,6 +48,78 @@ it("brings Án Tử's blade down at the picture in which it lands, and lets her 
   const { swing, fall } = EFFECTS.scythe;
   expect(time(figure.slam.slice(0, 7))).toBe(swing); // the eighth is the one with the big arc
   expect(time(figure.slam)).toBeLessThanOrEqual(swing + fall);
+});
+
+it("lands the last blow of Chí Mạng's maid when the table expects it, and lets her finish", () => {
+  const time = (pictures: readonly { ms: number }[]): number => pictures.reduce((sum, { ms }) => sum + ms, 0) / MAID_SPEED;
+  const { swing, stops, freeze, toss, leave } = EFFECTS.combo;
+  expect(time(maid.combo.slice(0, 20))).toBe(swing); // the next one is the one with the big arc
+  expect(maid.combo[20]).toMatchObject({ x: maid.slam[7]!.x, y: maid.slam[7]!.y });
+  expect(time(maid.combo)).toBeLessThanOrEqual(swing + toss);
+  expect(durationOf({ t: 'cardMoved', from: 0, to: 1, cardId: 1, face: null })).toBe(swing + stops + freeze + toss + leave);
+  // Every hit waits for these two, so they are short.
+  expect(durationOf({ t: 'cardParried', seat: 0, cardId: 1 }) + durationOf({ t: 'cardReleased', seat: 0, cardId: 1 })).toBeLessThanOrEqual(600);
+});
+
+it('draws both girls equally tall on every screen', () => {
+  for (const pixel of [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6]) {
+    const tall = (cast: typeof ANTU | typeof MAID): number => -cast.pictures.idle[0]!.top * cast.size(pixel);
+    expect(tall(MAID) / tall(ANTU)).toBeCloseTo(1, 1);
+  }
+});
+
+describe('Chí Mạng', () => {
+  /** An has just hit, and Binh can send the card on. */
+  const stopped = () => {
+    const w = new World(8);
+    const [an, binh, chi, dung] = PEOPLE.map((id) => w.join(id)) as [Client, Client, Client, Client];
+    w.tell('an', { t: 'start' });
+    w.deal(rig({ hands: ONE_HIT, next: '2S 3S 4S', skills: ['traHang', 'beLai', 'hackNao', 'traHang'] }));
+    for (const c of [an, binh, chi, dung]) [c.raw, c.log] = [[], []];
+    w.answer('an', hit);
+    return { w, an, binh, chi, dung };
+  };
+
+  it('is asked once the card has been stopped, and not sooner', () => {
+    const all = stopped();
+    expect(all.binh.log).toEqual(['cardDrawn', 'cardParried']);
+    const [clock] = all.binh.waiting.clocks;
+    expect(clock!.endsIn).toBeGreaterThanOrEqual(all.binh.animation + clock!.ms);
+    inStep(all);
+  });
+
+  it('still holds the card for whoever comes back meanwhile, who learns nothing new about it', () => {
+    const all = stopped();
+    all.w.wait(3000);
+    for (const [seat, id] of PEOPLE.entries()) {
+      all.w.drop(id);
+      const { table } = all.w.join(id);
+      expect(table).toEqual(all.w.truth(seat));
+      const card = table!.seats[0]!.hand[2]!;
+      expect(table!.parry).toEqual({ by: 1, cardId: card.id });
+      expect(card.face !== null).toBe(seat < 2); // whoever drew it, and Binh, who has seen the top of the deck
+    }
+    all.w.answer('binh', pickSeat(3));
+    for (const c of [all.an, all.binh, all.chi, all.dung]) expect(c.table!.parry).toBeNull();
+    inStep(all);
+  });
+
+  it('lets it go by itself when nobody answers', () => {
+    const all = stopped();
+    all.w.wait(60_000);
+    expect(all.chi.log.slice(0, 3)).toEqual(['cardDrawn', 'cardParried', 'cardReleased']);
+    inStep(all);
+  });
+
+  it('takes the same time off nobody: what follows waits until the card has landed', () => {
+    const all = stopped();
+    all.w.answer('binh', pickSeat(2));
+    const [clock] = all.an.waiting.clocks;
+    expect(all.an.log.slice(-2)).toEqual(['skillUsed', 'cardMoved']);
+    expect(clock!.endsIn).toBeGreaterThanOrEqual(clock!.ms + durationOf({ t: 'cardMoved', from: 0, to: 2, cardId: 1, face: null }));
+    all.w.answer('an', pass);
+    inStep(all);
+  });
 });
 
 describe('Án Tử', () => {

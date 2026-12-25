@@ -50,6 +50,7 @@ To ask **yes or no**, offer a single option. It is already selected, so the play
 | that using it costs more than one use (`price`) | [latKeo](../../src/engine/skills/lat-keo.ts) |
 | that another skill can do nothing to its owner (`immune`) | [chemDau](../../src/engine/skills/chem-dau.ts) |
 | that something happens only the first time in a round, decided halfway (`first`) | [quayXe](../../src/engine/skills/quay-xe.ts) |
+| what happens when a reaction is declined, cancelled or no longer possible (`otherwise`) | [beLai](../../src/engine/skills/be-lai.ts) |
 
 It can also listen for three moments that are not events, because nothing changes on the table: `turnNext`, right before a turn,
 `battleNext`, right before two hands are compared in a battle or a duel, and `battleClosed`, once a battle is over for good.

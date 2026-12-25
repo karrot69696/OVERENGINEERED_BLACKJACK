@@ -613,46 +613,54 @@ export class Match {
   }
 
   *#fire(hits: Hit[]): Flow {
-    for (const { seat, trigger, worn, cause } of hits) {
-      const g = this.#ctx(seat, worn);
-      const once = `${seat}:${trigger.id}`;
-      const ready = (): boolean => !(trigger.once && this.state.fired.includes(once)) && trigger.when(g, cause);
-      // An earlier reaction in this same list may have changed the answer.
-      if (!ready()) continue;
-      const skill = worn?.skill ?? this.table.seats[seat]!.skill;
-      const cost = trigger.cost ?? ((): number => (trigger.ask ? 1 : 0));
-      let choice: Choice | undefined;
-      if (trigger.ask) {
-        if (!trigger.cost && g.uses < 1) continue;
-        const cardId = trigger.about?.(cause);
-        const about = cardId === undefined ? null : { seat: g.holderOf(cardId)!, cardId };
-        const choices = trigger.ask(g, cause);
-        const by = this.table.seats[seat]!.talisman;
-        const paid = by === null ? null : forPay(choices, cost);
-        if (by !== null && paid && !isEmpty(paid)) {
-          // Quỷ Nhập answers this one, and pays with the use of whoever wears the talisman. A false skill does nothing, for them either.
-          const driven = yield* this.#haunted(seat, by, { kind: 'react', seat: by, ms: this.state.rules.reactMs, skill, choices: paid, about, puppet: seat }, () => !worn && ready());
-          if (driven && (yield* this.#use(seat, skill, cost(driven), driven))) yield* trigger.run(this.#ctx(seat, worn, by), cause, driven) ?? [];
-          continue;
-        }
-        const [answer] = yield [
-          {
-            kind: 'react',
-            seat,
-            ms: this.state.rules.reactMs,
-            skill,
-            choices: worn ? forFree(choices, cost) : choices,
-            about,
-            ...(worn && { decoy: true }),
-          },
-        ];
-        if (answer?.do !== 'pick' || !ready()) continue;
-        choice = answer.choice;
-      }
-      if ((trigger.ask || trigger.cost) && !(yield* this.#use(seat, skill, cost(choice), choice))) continue;
-      if (trigger.once) this.state.fired.push(once);
-      yield* trigger.run(g, cause, choice) ?? [];
+    for (const hit of hits) {
+      const { seat, trigger, worn, cause } = hit;
+      if (!(yield* this.#react(hit))) trigger.otherwise?.(this.#ctx(seat, worn), cause);
     }
+  }
+
+  /** Says whether the trigger got to do what it does. */
+  *#react({ seat, trigger, worn, cause }: Hit): Flow<boolean> {
+    const g = this.#ctx(seat, worn);
+    const once = `${seat}:${trigger.id}`;
+    const ready = (): boolean => !(trigger.once && this.state.fired.includes(once)) && trigger.when(g, cause);
+    // An earlier reaction in this same list may have changed the answer.
+    if (!ready()) return false;
+    const skill = worn?.skill ?? this.table.seats[seat]!.skill;
+    const cost = trigger.cost ?? ((): number => (trigger.ask ? 1 : 0));
+    let choice: Choice | undefined;
+    if (trigger.ask) {
+      if (!trigger.cost && g.uses < 1) return false;
+      const cardId = trigger.about?.(cause);
+      const about = cardId === undefined ? null : { seat: g.holderOf(cardId)!, cardId };
+      const choices = trigger.ask(g, cause);
+      const by = this.table.seats[seat]!.talisman;
+      const paid = by === null ? null : forPay(choices, cost);
+      if (by !== null && paid && !isEmpty(paid)) {
+        // Quỷ Nhập answers this one, and pays with the use of whoever wears the talisman. A false skill does nothing, for them either.
+        const driven = yield* this.#haunted(seat, by, { kind: 'react', seat: by, ms: this.state.rules.reactMs, skill, choices: paid, about, puppet: seat }, () => !worn && ready());
+        if (!driven || !(yield* this.#use(seat, skill, cost(driven), driven))) return false;
+        yield* trigger.run(this.#ctx(seat, worn, by), cause, driven) ?? [];
+        return true;
+      }
+      const [answer] = yield [
+        {
+          kind: 'react',
+          seat,
+          ms: this.state.rules.reactMs,
+          skill,
+          choices: worn ? forFree(choices, cost) : choices,
+          about,
+          ...(worn && { decoy: true }),
+        },
+      ];
+      if (answer?.do !== 'pick' || !ready()) return false;
+      choice = answer.choice;
+    }
+    if ((trigger.ask || trigger.cost) && !(yield* this.#use(seat, skill, cost(choice), choice))) return false;
+    if (trigger.once) this.state.fired.push(once);
+    yield* trigger.run(g, cause, choice) ?? [];
+    return true;
   }
 
   /** Somebody else gets to say whether a skill reacts, and how. Whatever they say, the talisman is used up. */
@@ -1044,6 +1052,10 @@ export class Match {
         const { seat: from, card } = findCard(table, cardId)!;
         this.#learn(cardId, to);
         this.#emit({ t: 'cardMoved', from, to, cardId, face: card.face });
+      },
+      parry: (cardId) => this.#emit({ t: 'cardParried', seat: me, cardId }),
+      letGo: () => {
+        if (table.parry) this.#emit({ t: 'cardReleased', seat: me, cardId: table.parry.cardId });
       },
       steal: (cardId) => {
         const { seat: from, card } = findCard(table, cardId)!;

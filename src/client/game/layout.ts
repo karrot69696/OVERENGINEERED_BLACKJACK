@@ -77,6 +77,9 @@ export function lookSpot(place: Place, b: Bounds): Point & { way: 1 | -1 } {
   return { x: x + dx, y: y + dy, way };
 }
 
+/** Where Chí Mạng's maid stands, with her feet at `y`: in the middle, beside the cards at the top, and above the question. */
+export const maidSpot = (b: Bounds): Point => ({ x: b.w / 2 + 30, y: Math.min(b.h - 164, arena(b).y + 62) });
+
 export const deckSpot = (b: Bounds): Point => ({ x: b.w - b.right - 26, y: 34 });
 
 /** Your hand: big, slightly fanned, along the bottom. */

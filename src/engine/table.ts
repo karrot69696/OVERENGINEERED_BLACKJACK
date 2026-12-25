@@ -89,6 +89,8 @@ export interface Table {
   pool: { by: Seat; cards: TableCard[] } | null;
   /** Khô Máu: what will be added to these hands, or taken off, when the next battle or duel is counted. */
   tags: Tag[];
+  /** Chí Mạng: a card that somebody has just hit and does not get yet, because `by` may still send it elsewhere. It counts as theirs. */
+  parry: { by: Seat; cardId: number } | null;
   /** Án Tử: whose scythe is waiting for the host's first battle. */
   scythe: Seat | null;
   /** What it has cut off, face-up in the middle. */
@@ -187,6 +189,11 @@ export type TableEvent =
   | { t: 'fakeAdded'; seat: Seat; cardId: number; face: Face }
   /** Instead of going into the deck. */
   | { t: 'fakeBroken'; seat: Seat; cardId: number }
+  // Chí Mạng
+  /** `seat` may send this card elsewhere, so it stops in the middle of the table. In a disguise too, or its absence would tell. */
+  | { t: 'cardParried'; seat: Seat; cardId: number }
+  /** They will not, or cannot any more. It goes on to whoever has it by now. */
+  | { t: 'cardReleased'; seat: Seat; cardId: number }
   // Skills
   | { t: 'skillUsed'; seat: Seat; skill: SkillId; uses: number; seats: Seat[]; mode: Mode | null }
   /** Tố Giác: the skill just paid for does nothing. */
@@ -249,6 +256,7 @@ export function emptyTable(seatCount: number): Table {
     deckCount: 52,
     pool: null,
     tags: [],
+    parry: null,
     scythe: null,
     severed: null,
     fought: false,
@@ -310,6 +318,7 @@ export function applyEvent(table: Table, e: TableEvent): void {
       table.deckCount = 52;
       table.pool = null;
       table.tags = [];
+      table.parry = null;
       table.scythe = null;
       table.severed = null;
       table.fought = false;
@@ -381,6 +390,13 @@ export function applyEvent(table: Table, e: TableEvent): void {
       break;
     case 'cardMoved':
       lay(hand(e.to), take(hand(e.from), e.cardId), e.face);
+      if (table.parry?.cardId === e.cardId) table.parry = null;
+      break;
+    case 'cardParried':
+      table.parry = { by: e.seat, cardId: e.cardId };
+      break;
+    case 'cardReleased':
+      table.parry = null;
       break;
     case 'cardsSwapped': {
       const a = take(hand(e.a.seat), e.a.cardId);

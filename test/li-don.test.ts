@@ -366,8 +366,10 @@ describe('its disguise', () => {
     say(m, 1, hit);
     const ask = askFor(m, 0);
     expect(ask).toMatchObject({ kind: 'react', skill: 'beLai', decoy: true, choices: { seats: [] } });
+    expect(m.table.parry).toMatchObject({ by: 0 }); // the card stops all the same, or everyone would know
     for (const seat of [0, 1, 2, 3]) expect(m.submit(ask.id, pickSeat(seat))).toBe(false);
     say(m, 0, pass);
+    expect(m.table.parry).toBeNull();
     expect(viewOf(m.state, 0).seats[1]!.hand[2]!.face).toBeNull(); // the real one would have recognised it
   });
 

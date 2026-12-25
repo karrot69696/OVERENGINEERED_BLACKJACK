@@ -40,6 +40,7 @@ flowchart LR
 | A heart beside a portrait | A crush. Only its owner sees it until it is out in the open |
 | Crossed swords beside two portraits | They have a duel to settle after the last battle |
 | A small girl with a scythe next to somebody | They used [Án Tử](../game/skills.md#án-tử): somebody loses a card before the host's first battle |
+| A small maid with a blade in the middle, and a card floating before her | [Chí Mạng](../game/skills.md#chí-mạng) has stopped the card that was just drawn, and somebody is deciding where it goes. It is not in a hand yet, and no total counts it |
 | A red thread tied around a card, on its front or its back | [Duyên](../game/skills.md#duyên): whoever loses it gets another one of its rank |
 | A big +3 or −3 over a portrait, or next to a total in a battle | A tag of [Áp Chế](../game/skills.md#khô-máu) on the whole hand |
 | 27 → 13, or GIẢM NỬA SỐ NÚT over hidden cards | Only half of this hand counts, see [Quyết Đấu](../game/skills.md#quyết-đấu) |
@@ -91,6 +92,23 @@ flowchart LR
   get to choose one of the cut ones. A chain pulls it to their hand.
 - Your own skill panel makes room for her while she is on her way.
 
+## Chí Mạng
+
+- Whenever somebody hits while a player with Chí Mạng has uses left, a small maid dashes from that player's seat to the middle of the
+  table, with blue shadows of herself behind her. She arrives just before the card and stops it with her blade.
+- For a moment everything stands still: first black shapes on white, then white ones on black, then the colours again in blue light.
+  Then the card spins and floats before her.
+- **Whoever is asked decides while she stands there and breathes.** If Đoạt Mệnh is asked first, she waits for that too and keeps the
+  card, whoever it belongs to by then. The question stands below her feet.
+- **If the card is sent on**, she takes it apart with four blows. The table is dark, and only the player who gets the card is in the
+  light. Two blows knock it about, the third sends it up into the air, and she turns to that player, leaps, and slams it over to
+  them. Everything stands still once more at the last blow.
+- **If it is not**, or Tố Giác cancels it, she dashes back, and the card goes on to whoever drew it.
+- Until the card has landed it looks to everybody as it did before it was sent on, and nobody's total moves.
+- A Quyết Đấu disguised as Chí Mạng has a maid too, who does the same up to the question. Without her everyone would know.
+- Stopping the card takes 0.4 seconds, letting it go 0.2, and the four blows with the throw 1.5. Whoever comes to the table
+  while she waits finds her standing there.
+
 ## Biến Hình
 
 - Her portrait pops up, the wand swings, and a ribbon of stars finds its way to the hand. The ace spins in the air, bursts into
@@ -101,8 +119,9 @@ flowchart LR
 
 ## Less motion
 
-For somebody whose device asks for less motion, the girl on the stripe fades in where she stands. Án Tử and Biến Hình fade as well
-instead of flying about: a picture that comes and goes, a red line around the cards that are cut, and an ace that simply appears. It
+For somebody whose device asks for less motion, the girl on the stripe fades in where she stands. Án Tử, Chí Mạng's maid and Biến Hình fade as well
+instead of flying about: a picture that comes and goes, a red line around the cards that are cut, a card that moves from the maid to its
+new owner without a fight, and an ace that simply appears. Nothing flashes and nothing stands still. It
 takes the same time, so nobody waits longer or shorter.
 The screen does not shake for them unless they switch that on.
 
@@ -150,9 +169,11 @@ landed, however slow the device. A log line appears when its event is over, and 
 | Tiên Tri's choice, the thread of Duyên | [#markTaken](../../src/client/game/stage.ts), [tie](../../src/client/game/cardView.ts) |
 | The tags of Áp Chế | [#stampTags](../../src/client/game/stage.ts) |
 | Quyết Đấu showing itself | [#unmask](../../src/client/game/stage.ts) |
-| How long each part of the two big effects takes | [EFFECTS](../../src/protocol/pacing.ts) |
+| How long each part of the big effects takes | [EFFECTS](../../src/protocol/pacing.ts) |
 | Án Tử's walk, chains and butterflies, and where she strikes | [Reaper](../../src/client/game/reaper.ts), [#execute](../../src/client/game/stage.ts) |
-| Her pictures, her size and her steps | [Figure](../../src/client/game/art/figure.ts) |
+| How fast the maid is | [MAID_SPEED](../../src/protocol/pacing.ts), together with her beats in [EFFECTS](../../src/protocol/pacing.ts) |
+| The maid's dash, where the card floats, what each blow does to it, the pictures in which everything stands still | [Maid](../../src/client/game/maid.ts), [#parry](../../src/client/game/stage.ts), [#takeApart](../../src/client/game/stage.ts) |
+| The pictures of both, their size, Án Tử's steps | [Figure](../../src/client/game/art/figure.ts), [figures](../../src/client/assets/figures/README.md) |
 | Biến Hình's cast, the look of the ace | [#conjure](../../src/client/game/stage.ts), [starFace](../../src/client/game/art/cards.ts), [#glitter](../../src/client/game/cardView.ts) |
 | Pictures of a chain, a butterfly, a wand, a talisman and a knot | [props.ts](../../src/client/game/art/props.ts) |
 | A minigame: curtain, title, countdown | [Show](../../src/client/game/minigame/show.ts) |
@@ -178,6 +199,13 @@ landed, however slow the device. A log line appears when its event is over, and 
 - **Owner:** Án Tử waits next to her player and not in the middle of the table. She stands there as a small figure, walks past everyone,
   and then suddenly appears before the one she hits. The owner supplied her pictures.
 - **Owner:** what Án Tử and Biến Hình look like, as written above, with at most two bright flashes a second.
+- **Owner:** Chí Mạng's maid dashes to the middle and stops the card, with frozen pictures of the impact. She stands there while the
+  player is asked, does her whole series of blows if they say yes, and the card is thrown to the target. The owner supplied her pictures.
+- **Owner:** she fights twice as fast as she was drawn. She stands and breathes at the speed she was drawn.
+- **Owner:** Án Tử and the maid are equally tall. They can be on the table together, and on a phone a difference is easy to see.
+- Only one of the frozen pictures is bright, and it is gone after a twentieth of a second. The other blows light up nothing but the card.
+- She stops every hit as long as there is a use left, also when her player does not want to be asked until the next turn. Staying away
+  would tell the others about that switch.
 - Her feet go by the distance and not by the clock, so they never slide. That is why she walks a small round in the middle instead of
   going up to every portrait: on a wide screen she would have to run.
 - One of her for everyone who is hit, instead of one blow after another, so that a tie takes no longer and gives nothing away.
