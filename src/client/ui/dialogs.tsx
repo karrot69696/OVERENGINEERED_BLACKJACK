@@ -9,6 +9,7 @@ import { hasMusic } from '../audio/music.ts';
 import { SKILL_COLOUR } from '../game/art/icons.ts';
 import { anyPortrait, portraitId } from '../game/art/portraits.ts';
 import type { Game } from '../game/game.ts';
+import { LEGAL, type LegalPage } from '../i18n/legal.ts';
 import { RULES } from '../i18n/rules.ts';
 import { vi, type SkillText } from '../i18n/vi.ts';
 import { googleUrl, inAppBrowser, loadBoard, loadStats, saveProfile, session, signOut } from '../net/api.ts';
@@ -69,6 +70,21 @@ export function SkillInfo({ id, uses }: { id: SkillId; uses?: number }) {
   );
 }
 
+const Sections = ({ of }: { of: { title: string; lines: string[] }[] }) =>
+  of.map((r) => (
+    <section key={r.title} className="rule">
+      <h3>{r.title}</h3>
+      {r.lines.map((l) => <p key={l}>{l}</p>)}
+    </section>
+  ));
+
+/** Privacy and terms. Google links to both, so each has an address of its own. */
+export const LegalDialog = ({ page, onClose }: { page: LegalPage; onClose: () => void }) => (
+  <Dialog title={LEGAL[page].title} onClose={onClose} wide>
+    <Sections of={LEGAL[page].sections} />
+  </Dialog>
+);
+
 export function RulesDialog({ onClose }: { onClose: () => void }) {
   const [page, setPage] = useState<'rules' | 'skills'>('rules');
   return (
@@ -78,12 +94,7 @@ export function RulesDialog({ onClose }: { onClose: () => void }) {
         <Btn tone={page === 'skills' ? 'gold' : 'quiet'} onClick={() => setPage('skills')}>{vi.rules.skills(SKILL_IDS.length)}</Btn>
       </nav>
       {page === 'rules'
-        ? RULES.map((r) => (
-            <section key={r.title} className="rule">
-              <h3>{r.title}</h3>
-              {r.lines.map((l) => <p key={l}>{l}</p>)}
-            </section>
-          ))
+        ? <Sections of={RULES} />
         : SKILL_IDS.map((id) => <SkillInfo key={id} id={id} />)}
     </Dialog>
   );

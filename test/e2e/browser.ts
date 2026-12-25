@@ -542,6 +542,16 @@ async function tutorial(): Promise<void> {
   await em.press('leave');
   await em.page.locator('[data-id="create"]').waitFor();
   assert.equal(new URL(em.page.url()).pathname, '/');
+
+  // Google sends people straight to these addresses.
+  for (const [path, title] of [['/privacy', 'QUYỀN RIÊNG TƯ'], ['/terms', 'ĐIỀU KHOẢN']] as const) {
+    await em.page.locator(`a[href="${path}"]`).click();
+    await em.page.locator('.dialog h2', { hasText: title }).waitFor();
+    await em.page.reload();
+    await em.page.locator('.dialog h2', { hasText: title }).waitFor();
+    await em.page.locator('.close').click();
+    await em.page.locator('[data-id="create"]').waitFor();
+  }
   assert.deepEqual(em.problems, [], 'Em’s console');
   await em.close();
   say('the tutorial, by tapping, from the menu and back to it, with a look at another tab in between');

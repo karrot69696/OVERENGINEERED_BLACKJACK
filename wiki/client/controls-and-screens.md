@@ -54,6 +54,7 @@ server. The buttons themselves are drawn by [Hud](../../src/client/ui/hud.tsx).
 | Menu, with cards drifting behind it | [Menu](../../src/client/ui/menu.tsx) |
 | [Tutorial](tutorial.md) | [LessonScreen](../../src/client/ui/lesson.tsx) |
 | Name and portrait, rules, settings, leaderboard | [dialogs.tsx](../../src/client/ui/dialogs.tsx) |
+| [Privacy and terms](../server/accounts-and-results.md#privacy-and-terms), linked at the top right of the menu | [LegalDialog](../../src/client/ui/dialogs.tsx) |
 | Room before the match | [Lobby](../../src/client/ui/lobby.tsx) |
 | [Minigames](../game/minigames.md), drawn like the table and without any buttons | [Show](../../src/client/game/minigame/show.ts) |
 | Picking a skill | [Draft](../../src/client/ui/draft.tsx) |

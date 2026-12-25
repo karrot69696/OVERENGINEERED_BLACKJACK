@@ -1507,8 +1507,9 @@ export class Stage {
       const exit = clamp((age - LIFE + 0.16) / 0.16, 0, 1);
       dusk.alpha = 0.45 * clamp(age / 0.15, 0, 1) * (1 - exit);
       band.scale.y = Math.max(0.001, enter * (1 - exit));
-      const slide = calm ? 0 : (1 - enter) * -220 + exit * 260;
-      girl.position.set(x - clamp(b.w * 0.24, 150, 210) + slide + (calm ? 0 : age * 10), ground);
+      // Fast at first, then slower until it stands still. It never passes its place, so nothing is pulled back.
+      const slide = calm ? 0 : (1 - clamp(age / 0.5, 0, 1)) ** 4 * -220 + exit * 260;
+      girl.position.set(x - clamp(b.w * 0.24, 150, 210) + slide, ground);
       girl.alpha = Math.min(clamp(age / 0.1, 0, 1), 1 - exit);
       name.position.set(words.x - slide * 0.6, y - 10);
       line.position.set(words.x - slide * 0.9, y + 21);

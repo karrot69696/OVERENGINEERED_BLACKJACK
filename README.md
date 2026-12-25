@@ -51,7 +51,7 @@ node -p "require('crypto').randomBytes(32).toString('hex')" | npx wrangler secre
 - The last line is needed once. It protects sign-in, and the game shows an error until it is set. Changing it later signs
   everyone out.
 - The game is then at `https://lastdeal.<your-name>.workers.dev`. To publish changes, run `npm run deploy` again.
-- The deploy adds the new database's id to `wrangler.jsonc`. Keeping or discarding that change both work.
+- Later deploys find the database again by its name. `wrangler.jsonc` needs no id.
 
 The free plan covers roughly 400 full matches a day. See [what the free plan allows](wiki/server/hosting.md#what-the-free-plan-allows).
 
@@ -64,8 +64,10 @@ Without it everyone plays as a guest: no statistics or leaderboard, and the Goog
 2. Add these **Authorized redirect URIs**, with your own address in the first:
    - `https://lastdeal.<your-name>.workers.dev/api/auth/google/callback`
    - `http://localhost:5173/api/auth/google/callback`
-3. On the **Audience** page, press **Publish app**. Until then only test users you list can sign in.
-4. Give the game the id and secret:
+3. On the **Branding** page, enter your address as the home page, and the same address with `/privacy` and `/terms` for the
+   two policies. Leave the logo empty, because Google reviews those.
+4. On the **Audience** page, press **Publish app**. Until then only test users you list can sign in.
+5. Give the game the id and secret:
    ```sh
    npx wrangler secret put GOOGLE_CLIENT_ID
    npx wrangler secret put GOOGLE_CLIENT_SECRET

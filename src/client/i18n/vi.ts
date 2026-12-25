@@ -497,6 +497,8 @@ export const vi = {
     learn: 'HƯỚNG DẪN CHƠI',
     board: 'BẢNG VÀNG',
     settings: 'CÀI ĐẶT',
+    privacy: 'Quyền riêng tư',
+    terms: 'Điều khoản',
     codeLabel: 'Mã phòng',
     go: 'VÀO',
     google: 'Đăng nhập Google',

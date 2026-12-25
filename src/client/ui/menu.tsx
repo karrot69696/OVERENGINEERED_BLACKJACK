@@ -47,6 +47,10 @@ export function Menu({ onEnter, onLearn }: { onEnter: (code: string) => void; on
         <small>{vi.subtitle}</small>
       </h1>
       {problem && <p className="toast" role="alert">{problem}</p>}
+      <footer className="legal">
+        <a href="/privacy">{vi.menu.privacy}</a>
+        <a href="/terms">{vi.menu.terms}</a>
+      </footer>
       <div className="dock">
         <button type="button" className="me panel" data-id="profile" onClick={() => setOpen('profile')}>
           {me ? <Portrait id={me.portrait} width={40} /> : <span className="who">?</span>}

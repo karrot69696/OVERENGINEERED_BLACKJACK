@@ -4,12 +4,13 @@ import { CODE_PATTERN } from '../protocol/messages.ts';
 import { keepAwake } from './awake.ts';
 import type { Game } from './game/game.ts';
 import type { Stage } from './game/stage.ts';
+import { LEGAL, type LegalPage } from './i18n/legal.ts';
 import { vi } from './i18n/vi.ts';
 import { forgetMe, session } from './net/api.ts';
 import { RoomSocket } from './net/socket.ts';
 import { settings } from './settings.ts';
 import { useStore, type Store } from './store.ts';
-import { ProfileDialog } from './ui/dialogs.tsx';
+import { LegalDialog, ProfileDialog } from './ui/dialogs.tsx';
 import { Hud } from './ui/hud.tsx';
 import { useKeys, useSteering } from './ui/keys.ts';
 import { LessonScreen } from './ui/lesson.tsx';
@@ -21,9 +22,12 @@ import { viewport } from './viewport.ts';
 const LESSON = '/huong-dan';
 
 /** The address decides which screen is open, so any of them can be reloaded, shared or left with the back button. */
-type Place = { at: 'menu' } | { at: 'lesson' } | { at: 'room'; code: string };
+type Place = { at: 'menu' } | { at: 'lesson' } | { at: 'legal'; page: LegalPage } | { at: 'room'; code: string };
 const placeInUrl = (): Place => {
-  if (location.pathname.replace(/\/$/, '') === LESSON) return { at: 'lesson' };
+  const path = location.pathname.replace(/\/$/, '');
+  if (path === LESSON) return { at: 'lesson' };
+  const page = path.slice(1);
+  if (Object.hasOwn(LEGAL, page)) return { at: 'legal', page: page as LegalPage };
   const code = /^\/r\/(\w+)\/?$/.exec(location.pathname)?.[1]?.toUpperCase();
   return code && CODE_PATTERN.test(code) ? { at: 'room', code } : { at: 'menu' };
 };
@@ -71,7 +75,9 @@ export function App({ game, stage, inspected }: { game: Game; stage: Stage; insp
     <>
       <div className="ui" style={{ width: w, height: h, transform: `scale(${unit})` }}>
         <Rescue>
-          {!ready ? null : place.at === 'menu' ? (
+          {place.at === 'legal' ? (
+            <LegalDialog page={place.page} onClose={() => go('/')} />
+          ) : !ready ? null : place.at === 'menu' ? (
             <Menu onEnter={(code) => go(`/r/${code}`)} onLearn={() => go(LESSON)} />
           ) : place.at === 'lesson' ? (
             <LessonScreen game={game} inspected={inspected} onExit={() => go('/')} />

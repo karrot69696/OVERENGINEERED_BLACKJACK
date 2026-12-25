@@ -10,6 +10,16 @@
 - Google refuses to sign people in inside Zalo, Messenger and similar apps. There the game suggests a normal browser.
 - Names are 1 to 12 characters: letters of any language, digits, spaces and `. _ - ! ?`
 
+## Privacy and terms
+
+- `/privacy` says what is kept about people, why and for how long. `/terms` says what is expected of players: no real money, no
+  insulting names, no cheating. Google wants both addresses before everybody may sign in, and a link to the first one in the menu.
+- They are promises. When the game starts or stops keeping something about people, or keeps it for longer, the page changes in the
+  same commit, with a new date. The texts are in [legal.ts](../../src/client/i18n/legal.ts).
+- They promise that somebody who asks gets their account, statistics and name in old results deleted. The game has no button for
+  it. The owner does it in the database.
+- Neither page needs an account or the server's answer, so they open even when the server is out of its daily limit.
+
 ## Statistics
 
 - A match counts when at least two people were in it. It is saved when at least one of them was signed in.
@@ -26,4 +36,5 @@ a half ([Outbox](../../src/server/outbox.ts)). That is longer than any daily lim
 ## Decisions
 
 - **Owner:** Google sign-in with statistics. The owner makes the Google key.
+- **Owner:** privacy and terms are pages of the game itself, at `/privacy` and `/terms`.
 - Guests can do everything except collect statistics, so a link is enough to play.

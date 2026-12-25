@@ -66,6 +66,8 @@ flowchart LR
 - A stripe in the colour of the skill crosses the table with its name and a shout. The girl of that skill slides in on the left, large
   and without a background. She stands on the lower edge of the stripe and reaches almost to the top of the screen, and the table
   behind her gets darker. The last lines of the log, which are written where she stands, are out of sight until she has left.
+- She, the name and the shout slide in fast, slow down and stand still until they leave. **Owner**: she comes to a stop without
+  passing her place and being pulled back.
 - It takes 1.3 seconds, enough to read the longest shout. Saving a hand with Vùng Ký Ức has no stripe, only a flash.
 - She always belongs to the name beside her. Quyết Đấu's girl only appears once everyone knows who she is, because a false skill
   never costs a use and so has no stripe.
