@@ -14,7 +14,7 @@ The browser sends choices. The server sends what happened. All of them are in
 | `start` `options` | Room leader only. `start`, and whether skills change every round, only between matches. The waiting time at any moment. |
 | `emote` `leave` | |
 | `sync` | "Send me the whole table again" |
-| `rig` | Only `npm run dev` listens to it: [trying out minigames](../game/minigames.md#trying-them-out) |
+| `rig` | Only `npm run dev` listens to it: [trying out minigames](../game/minigames.md#trying-them-out) and [skills](../engine/new-skill.md#trying-it-out) |
 
 | From the server | |
 |---|---|
@@ -36,6 +36,9 @@ Animations must never eat into anyone's thinking time, and the server does not s
 
 - Every event has a length, in [durationOf](../../src/protocol/pacing.ts), known to both sides. **Changing how long an
   animation takes means changing it there**, or clocks start too early.
+- The two big effects, [Chém Đầu](../client/table-and-animation.md#chém-đầu) and Biến Hình, are lists of beats in
+  [EFFECTS](../../src/protocol/pacing.ts), and an effect lasts as long as its beats together. The server has settled everything
+  before the first beat. It never waits for a browser, so a slow or hidden one holds nobody up.
 - The server adds up the lengths of what it has sent. A question's clock starts when those animations are over, and the
   server waits 1.5 seconds longer than the clock shows, for slow connections.
 - The rules say how long each kind of question lasts, and the room's waiting time multiplies that. When the leader changes

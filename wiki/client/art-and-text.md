@@ -2,7 +2,8 @@
 
 ## Pictures
 
-- **Portraits:** 19 girls to choose from, the 11 of the skills and 8 [more](../../src/client/assets/portraits/README.md). When a
+- **Portraits:** 19 girls to choose from, 11 of them under the name of a skill and 8 [in a folder of their own](../../src/client/assets/portraits/README.md).
+  Those 8 are the girls of the newest skills in a smaller size. A new skill does not add a portrait. When a
   match starts, every bot gets one by chance that nobody else at the table has.
 - **The girls:** every skill has a picture in [skills](../../src/client/assets/skills/README.md), and there is more
   [below](#the-girls).
@@ -21,6 +22,8 @@
   and on buttons only her face. [FACES](../../src/client/game/art/heroes.ts) says where in the picture that is.
 - Somebody [in disguise](../game/skills.md#the-disguise) wears the girl of the false skill for everyone else, and turns into the
   real one when they are found out.
+
+- One girl also exists as a small figure, drawn in code: [Chém Đầu's](table-and-animation.md#chém-đầu), for her walk over the table.
 
 ## Words
 

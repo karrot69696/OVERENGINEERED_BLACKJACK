@@ -56,7 +56,7 @@ describe('picking a skill', () => {
 
   it('gives Quyết Đấu the skill its owner turned down to hide behind', () => {
     let seen = 0;
-    for (let i = 0; i < 60; i++) {
+    for (let i = 0; i < 90; i++) {
       const m = new Match(newMatchState({ key: [i, ...KEY.slice(1)] }));
       const liar = [0, 1, 2, 3].find((seat) => options(m, seat).includes('liDon'));
       if (liar === undefined) continue;

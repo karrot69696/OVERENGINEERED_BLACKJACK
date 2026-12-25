@@ -14,10 +14,10 @@ export const portraitId = (id: string): PortraitId =>
 
 export const anyPortrait = (): PortraitId => PORTRAIT_IDS[Math.floor(Math.random() * PORTRAIT_IDS.length)]!;
 
-const cache = new Map<PortraitId, Promise<HTMLCanvasElement>>();
+const cache = new Map<string, Promise<HTMLCanvasElement>>();
 /** Somebody's own portrait, or the one that goes with a skill. */
 export function portrait(name: string): Promise<HTMLCanvasElement> {
-  const id = portraitId(name);
+  const id = isSkill(name) ? name : portraitId(name);
   let art = cache.get(id);
   if (!art) {
     const { w, h } = PORTRAIT;

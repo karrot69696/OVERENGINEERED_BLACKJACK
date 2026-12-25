@@ -37,6 +37,7 @@ flowchart TD
 
 - J, Q and K count 10. An ace counts 11, 10 or 1, whichever gives the best total that is not over 21. So two aces make 21.
 - Points that a skill [added to a card or took from it](skills.md#boosts-and-loans) count as well.
+- A card that [Xoá Sổ](skills.md#xoá-sổ) struck out is worth 0. A [fake ace](skills.md#biến-hình) is worth what an ace is.
 - In the second battle of a Quyết Đấu only half of the hand counts, rounded down, and an ace is worth whatever gives the
   best half. So 42 and 43 are 21, and 44 is over. Everything else goes by the whole hand.
 
@@ -55,11 +56,23 @@ flowchart TD
 | Ngũ linh: exactly five cards, 21 or less | 5 |
 | A host who is dealt a Xì dách | 9, and the round ends there |
 | The best three in a [minigame](minigames.md#true-for-all-of-them) | 3, 2 and 1 |
+| Your [crush](skills.md#chiếm-hữu) beats the host | 1 |
+| A battle the host plays for double with [Khô Máu](skills.md#khô-máu) | 4, or 2 for both |
+
+Some points go from one player to another, and never more than that player has:
+
+| What | Points |
+|---|---|
+| Losing a [duel](skills.md#khô-máu) | 2 |
+| Backing out of a Khô Máu | 1 |
+| Being over 21 when [Suy Luận](skills.md#suy-luận) says so | 1 |
 
 - **Dealt** a Xì dách: the cards turn up, the points come at once, and that player has no turn and no battle this round.
 - **Made later**, on anyone's turn and by any means: paid on the spot, cards face-up, but still battled. That includes one
   made by choosing two of [Tố Giác](skills.md#tố-giác)'s three cards. A host gets 3 for it like everyone else, and the round
   goes on.
+- Only real cards make the two: a [fake ace](skills.md#biến-hình) is not one of the cards. A card worth 0 is one for a Ngũ linh,
+  and never for a Xì dách.
 - Every new set of cards can pay again. The same cards never pay the same player twice in a round, however their points
   change.
 - **With the help of a skill**, Xì dách pays a player once a round, and so does Ngũ linh. What you were dealt or hit yourself
@@ -89,6 +102,11 @@ until someone leads alone.
 | [Picking a skill](#picking-a-skill) | 40 s | One of the two, by chance |
 | Your turn | 60 s | Stand. A host battles the next player in line. |
 | A chance to react | 16 s | Pass |
+| What a [possessed](skills.md#quỷ-nhập) player does first | 5 s | The talisman falls off |
+| Picking a crush, cards for a crush, a card to drop or show for Suy Luận | 16 s | One by chance |
+| A duel with [Khô Máu](skills.md#khô-máu) | 16 s | Back out. A battle for double goes ahead |
+| Taking a card that [Chém Đầu](skills.md#chém-đầu) cut off | 40 s | Take none |
+| Sorting cards for [Tiên Tri](skills.md#tiên-tri) | 16 s | Both stay on top |
 | Choosing a card for a Giao Kèo or a loan | 40 s | A random card, out of those allowed |
 | Taking a card out of Lừa Đảo's pool | 40 s | The one that makes your best hand |
 | Dropping one of Tố Giác's three cards | 16 s | You keep the two that are worth most |
@@ -115,6 +133,8 @@ questions and minigames stay as they are. On screen the setting goes by the leng
 - **Owner:** the same cards never pay twice, so neither going back in time nor changing a card's points can farm a bonus.
 - **Owner:** a Xì dách made by choosing out of three cards pays the normal 3, for a host too, and does not spare anyone the
   battle.
+- **Owner:** the points and times of the eight newest skills, where they were given: 1 for a crush, 2 for a duel, 1 for backing out
+  and 1 for Suy Luận, and 5 seconds to decide for a possessed player.
 - **Owner:** two skills to pick from, for the host too, every round, 40 seconds.
 - Players dealt a Xì dách are paid even when the host has one too.
 - The highest score wins, not the first to pass 15.

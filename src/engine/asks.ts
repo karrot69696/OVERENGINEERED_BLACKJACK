@@ -7,12 +7,16 @@ export type ChoiceSpec =
   | { kind: 'card'; cards: number[] }
   /** Exactly `count` players, or anything from `atLeast` up to that. */
   | { kind: 'seats'; seats: Seat[]; count: number; atLeast?: number }
-  | { kind: 'mode'; modes: Mode[] };
+  | { kind: 'mode'; modes: Mode[] }
+  /** So many cards, to be laid out in two rows. */
+  | { kind: 'sort'; count: number };
 
 export type Choice =
   | { kind: 'card'; card: number }
   | { kind: 'seats'; seats: Seat[] }
-  | { kind: 'mode'; mode: Mode };
+  | { kind: 'mode'; mode: Mode }
+  /** Every card is in one of the two, by its number. The next one to be drawn comes first, and the very last card of the deck last. */
+  | { kind: 'sort'; top: number[]; bottom: number[] };
 
 export type SkillBlock = 'reactiveOnly' | 'automatic' | 'noUses' | 'noTarget';
 
@@ -49,6 +53,8 @@ export interface ReactAsk {
   about: { seat: Seat; cardId: number } | null;
   /** The skill that could be cancelled, and whose it is. */
   against?: { seat: Seat; skill: SkillId };
+  /** Quỷ Nhập: whose first deed this is. */
+  puppet?: Seat;
   /** Only for show, see `Disguise`. The choices are what the disguise can really do, which may be nothing. */
   decoy?: true;
 }
@@ -65,6 +71,14 @@ export interface PickAsk {
   choices: ChoiceSpec;
   /** What the rules pick when the clock runs out. Without it, chance decides. */
   fallback?: Choice;
+  /** This one can be skipped, and is when the clock runs out. */
+  optional?: true;
+  /** Tiên Tri: the cards to be sorted, the next one first. */
+  faces?: (Face | null)[];
+  /** Quỷ Nhập answers this for somebody else. */
+  puppet?: Seat;
+  /** Suy Luận: whom it is about. */
+  target?: Seat;
 }
 
 export type PickStep =
@@ -74,7 +88,18 @@ export type PickStep =
   | 'borrow' // Nợ Máu: the card that gets
   | 'pool' // Lừa Đảo: a card to put in
   | 'take' // Lừa Đảo: the card to take out
-  | 'drop'; // Tố Giác: one of three to give up
+  | 'drop' // Tố Giác: one of three to give up
+  | 'crush' // Chiếm Hữu: whom
+  | 'trade' // Chiếm Hữu: the card to give away
+  | 'puppet' // Quỷ Nhập: what somebody else's skill is aimed at
+  | 'duel' // Khô Máu: accept, or pay to get out of it
+  | 'stake' // Khô Máu as the host: the same for a battle
+  | 'claim' // Chém Đầu: a card that was cut off
+  | 'give' // Chém Đầu: the card to leave for it
+  | 'guess' // Suy Luận: what to accuse them of
+  | 'toss' // Suy Luận, right: a card to get rid of
+  | 'expose' // Suy Luận, wrong: a card to show
+  | 'sort'; // Tiên Tri: what goes where
 
 /** Cards only you may see. The table waits until you pass, which here means "seen enough". */
 export interface LookAsk {
@@ -124,6 +149,8 @@ export function choiceFits(spec: ChoiceSpec, choice: Choice): boolean {
       return choice.kind === 'card' && spec.cards.includes(choice.card);
     case 'mode':
       return choice.kind === 'mode' && spec.modes.includes(choice.mode);
+    case 'sort':
+      return choice.kind === 'sort' && [...choice.top, ...choice.bottom].sort().join() === [...Array(spec.count).keys()].join();
     case 'seats':
       return choice.kind === 'seats' && enough(spec, choice.seats) && choice.seats.every((s) => spec.seats.includes(s));
   }
@@ -153,13 +180,13 @@ export function isLegal(ask: Ask, answer: Answer): boolean {
   if (ask.kind === 'draft') return answer.do === 'draft' && ask.options.includes(answer.skill);
   if (ask.kind === 'look') return answer.do === 'pass';
   if (ask.kind === 'game') return answer.do === 'score' && Number.isSafeInteger(answer.score) && answer.score >= 0;
-  if (answer.do === 'pass') return ask.kind === 'react';
+  if (answer.do === 'pass') return ask.kind === 'react' || ask.optional === true;
   return answer.do === 'pick' && choiceFits(ask.choices, answer.choice);
 }
 
 /** What happens when the clock runs out: stand, battle the next player in line, pass, score nothing, take any skill, or pick what the rules say. */
 export function timeoutAnswer(ask: Ask, random: () => number): Answer {
-  if (ask.kind === 'react' || ask.kind === 'look') return { do: 'pass' };
+  if (ask.kind === 'react' || ask.kind === 'look' || (ask.kind === 'pick' && ask.optional)) return { do: 'pass' };
   if (ask.kind === 'game') return { do: 'score', score: 0 };
   if (ask.kind === 'draft') return { do: 'draft', skill: ask.options[Math.floor(random() * ask.options.length)]! };
   if (ask.kind === 'action') {
@@ -175,6 +202,14 @@ export function randomChoice(spec: ChoiceSpec, random: () => number): Choice {
       return { kind: 'card', card: pick(spec.cards) };
     case 'mode':
       return { kind: 'mode', mode: pick(spec.modes) };
+    case 'sort': {
+      const [top, bottom]: [number[], number[]] = [[], []];
+      for (let i = 0; i < spec.count; i++) {
+        const row = random() < 0.5 ? top : bottom;
+        row.splice(Math.floor(random() * (row.length + 1)), 0, i);
+      }
+      return { kind: 'sort', top, bottom };
+    }
     case 'seats': {
       const left = spec.seats.slice();
       const seats: Seat[] = [];

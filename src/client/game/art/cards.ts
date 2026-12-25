@@ -2,7 +2,8 @@
 import type { Face, Rank, Suit } from '../../../engine/index.ts';
 import { RANKS, SUITS } from '../../../engine/cards.ts';
 import { C } from './palette.ts';
-import { Pix } from './pix.ts';
+import { Pix, type Bitmap } from './pix.ts';
+import { inStar } from './props.ts';
 import { drawSuit, flipped, mediumSuit, SUIT_COLOUR } from './suits.ts';
 
 export const RANK_TEXT: Record<Rank, string> = {
@@ -16,8 +17,8 @@ export const CARD = { big: { w: 60, h: 84 }, small: { w: 32, h: 44 } } as const;
 
 export interface CardSheet {
   canvas: HTMLCanvasElement;
-  /** x, y, width, height in pixels, margin included. `null` is the back. */
-  frame(face: Face | null, size: CardSize): [number, number, number, number];
+  /** x, y, width, height in pixels, margin included. `null` is the back. A `fake` card has a front and a back of its own. */
+  frame(face: Face | null, size: CardSize, fake?: boolean): [number, number, number, number];
 }
 
 const CUT = [3, 2, 1];
@@ -27,20 +28,23 @@ export function drawCardSheet(): CardSheet {
   const [big, small] = [cell('big'), cell('small')];
   const sheet = new Pix(big.w * 13, big.h * 5 + small.h * 5);
 
-  const frame: CardSheet['frame'] = (face, size) => {
+  const frame: CardSheet['frame'] = (face, size, fake = false) => {
     const { w, h } = cell(size);
-    const col = face ? face.rank - 1 : 0;
-    const row = face ? SUITS.indexOf(face.suit) : 4;
+    const col = fake ? (face ? 1 : 2) : face ? face.rank - 1 : 0;
+    const row = face && !fake ? SUITS.indexOf(face.suit) : 4;
     return [col * w, (size === 'big' ? 0 : big.h * 5) + row * h, w, h];
   };
 
   for (const size of ['big', 'small'] as const) {
-    const put = (face: Face | null, art: Pix): void => {
-      const [x, y] = frame(face, size);
+    const put = (face: Face | null, art: Pix, fake = false): void => {
+      const [x, y] = frame(face, size, fake);
       sheet.draw(art, x + MARGIN, y + MARGIN);
     };
     for (const suit of SUITS) for (const rank of RANKS) put({ rank, suit }, size === 'big' ? bigFace(rank, suit) : smallFace(rank, suit));
-    put(null, size === 'big' ? back(60, 84) : back(32, 44));
+    const { w, h } = CARD[size];
+    put(null, back(w, h));
+    put({ rank: 1, suit: 'H' }, starFace(w, h), true);
+    put(null, starBack(w, h), true);
   }
   return { canvas: sheet.canvas, frame };
 }
@@ -231,4 +235,60 @@ function back(w: number, h: number): Pix {
   at(0.5, C.gold);
   at(0.3, C.cream);
   return p;
+}
+
+// ---------------------------------------------------- what Biến Hình adds
+
+const PINK = '#ff8fd0';
+/** From the top of the card to the bottom, in steps that blend into each other. */
+const SUNSET = ['#ffb0dc', PINK, '#f06be0', '#c45cf5', '#9a4dff', '#7440ee'];
+const BOW: Bitmap = ['kkk...kkk', 'kppkkkppk', 'kpwkykwpk', 'kppkkkppk', 'kkkpkpkkk', '.kpk.kpk.', '.kk...kk.'];
+
+function sunset(p: Pix, x: number, y: number, w: number, h: number): void {
+  for (let j = 0; j < h; j++) {
+    const at = (j / h) * (SUNSET.length - 1);
+    const [from, to] = [SUNSET[Math.floor(at)]!, SUNSET[Math.ceil(at)]!];
+    p.rect(x, y + j, w, 1, from);
+    for (let i = 0; i < w; i++) if (((i + j) % 2) * 0.5 + (i % 2) * 0.25 + 0.125 < at % 1) p.dot(x + i, y + j, to);
+  }
+}
+
+/** Nobody should take it for one of the 52: a sunset in gold, a star that glows, and bows on the corners. */
+function starFace(w: number, h: number): Pix {
+  const big = w > 40;
+  const p = new Pix(w, h);
+  p.panel(0, 0, w, h, C.ink, CUT).panel(1, 1, w - 2, h - 2, C.gold, [2, 1]).rect(3, 1, w - 6, 1, C.cream);
+  p.rect(3, 3, w - 6, h - 6, C.amber);
+  sunset(p, 4, 4, w - 8, h - 8);
+  const [cx, cy, r] = big ? [30, 43, 22] : [16, 26, 11];
+  // Its light, in the same steps as every other glow.
+  p.shape(4, 4, w - 8, h - 8, '#ffffff55', (x, y) => {
+    const [dx, dy] = [x + 4 - cx, y + 4 - cy];
+    return Math.hypot(dx, dy) < r * 1.45 && Math.floor((Math.atan2(dy, dx) / Math.PI + 1) * 8) % 2 === 0;
+  });
+  p.shape(0, 0, w, h, '#ffffff66', (x, y) => Math.hypot(x - cx, y - cy) < r * 0.95);
+  p.shape(0, 0, w, h, C.wine, inStar(cx, cy + 1, r)).shape(0, 0, w, h, C.gold, inStar(cx, cy, r - (big ? 1 : 0.5)));
+  p.shape(0, 0, w, h, '#ffe98a', inStar(cx, cy, r * 0.72)).shape(0, 0, w, h, C.white, inStar(cx, cy, r * 0.4));
+  const corner = new Pix(16, 16);
+  for (const [dx, dy] of [[0, 1], [2, 1], [1, 0], [1, 2], [0, 0], [2, 0], [0, 2], [2, 2]] as const) corner.text(dx, 12 + dy, 'A', C.ink);
+  corner.text(1, 13, 'A', C.white);
+  const bow = new Pix(9, 7).bitmap(0, 0, BOW, C.ink, { k: C.ink, p: PINK, w: C.white, y: C.gold });
+  const half = (): void => void p.draw(corner, big ? 4 : 3, big ? 4 : 3).draw(bow, w - (big ? 13 : 11), big ? 5 : 3);
+  half();
+  p.ctx.save();
+  p.ctx.translate(w, h);
+  p.ctx.rotate(Math.PI);
+  if (big) half();
+  else p.draw(bow, w - 11, 3); // two letters would cover the star
+  p.ctx.restore();
+  return p;
+}
+
+function starBack(w: number, h: number): Pix {
+  const p = new Pix(w, h);
+  p.panel(0, 0, w, h, C.ink, CUT).panel(1, 1, w - 2, h - 2, '#ffd3ee', [2, 1]);
+  p.panel(3, 3, w - 6, h - 6, '#5b2fc4', [1]).panel(4, 4, w - 8, h - 8, '#7c4ae0', [1]);
+  p.shape(5, 5, w - 10, h - 10, '#9a6bf5', (x, y) => (Math.floor(x) + Math.floor(y)) % 8 === 0 || (Math.floor(x) - Math.floor(y) + 80) % 8 === 0);
+  const r = w > 40 ? 16 : 10;
+  return p.shape(0, 0, w, h, '#4a24a8', inStar(w / 2, h / 2 + 1, r + 2)).shape(0, 0, w, h, '#ffd98a', inStar(w / 2, h / 2, r)).shape(0, 0, w, h, '#fff3cf', inStar(w / 2, h / 2, r * 0.5));
 }

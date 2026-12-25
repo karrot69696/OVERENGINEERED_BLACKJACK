@@ -20,7 +20,7 @@
 import type { Face } from './cards.ts';
 import type { AskDraft, Answer, Choice, ChoiceSpec, PickStep } from './asks.ts';
 import type { Rules } from './rules.ts';
-import type { DeckEnd, EventOf, Mode, RevealReason, Seat, SkillId, Table, TableCard, TableEvent } from './table.ts';
+import type { DebtReason, DeckEnd, Guess, Mode, PointReason, RevealReason, Seat, SkillId, Table, TableCard, TableEvent } from './table.ts';
 
 /** Steps of play. Yields questions and is resumed with the answers, in order. */
 export type Flow<T = void> = Generator<AskDraft[], T, Answer[]>;
@@ -35,7 +35,22 @@ export interface Question {
   ms?: number;
   /** What happens when the clock runs out. Without it, chance decides. */
   fallback?: Choice;
+  /**
+   * Quỷ Nhập may be answering for this player, without seeing their cards. Then these are the cards to choose from,
+   * because a shorter list would say something about them. If the one they choose will not do, chance picks one that does.
+   */
+  blind?: number[];
+  /** Whom it is about, when that is somebody other than the one who asks. */
+  target?: Seat;
 }
+
+/**
+ * Moments that only skills care about. They change nothing on the table, so no browser hears of them.
+ *   turnNext      this player's turn is about to start
+ *   battleClosed  a battle is over for good: nobody comes back from this one with a Quyết Đấu
+ */
+export type Signal = { t: 'turnNext'; seat: Seat } | { t: 'battleClosed'; host: Seat; foe: Seat; winner: Seat | null };
+type Cause = TableEvent | Signal;
 
 /**
  * What a skill can see and do, from its owner's seat.
@@ -82,6 +97,34 @@ export interface Ctx {
   /** Everyone plays, the owner too, and the best of them get points. The round goes on where it stopped. */
   minigame(): Flow;
 
+  /** Uses that count for others as well. The owner may have more than that, see `hidden` in table.ts. */
+  readonly openUses: number;
+  /** Something changed the owner's cards after their turn. Everyone could see that. */
+  readonly nudged: boolean;
+  gain(amount: number, reason: PointReason): void;
+  /** As much of it as `from` has. */
+  owe(from: Seat, to: Seat, amount: number, reason: DebtReason): void;
+  /** Uses that nobody else hears about. */
+  gainHidden(amount: number): void;
+  /** Quyết Đấu is found out. `spoil` takes away its use as well. */
+  expose(seat: Seat, spoil: boolean): void;
+  accuse(target: Seat, guess: Guess, right: boolean): void;
+  setCrush(target: Seat): void;
+  /** From now on everyone knows. */
+  showCrush(): void;
+  /** One card each. Everyone sees the one that the owner gets. */
+  swapOpen(myCardId: number, theirCardId: number): void;
+  haunt(target: Seat): void;
+  /** Strikes a card out: worth nothing from now on. */
+  strikeOut(cardId: number): void;
+  addFake(target: Seat): void;
+  answerDuel(from: Seat, accepted: boolean): void;
+  /** As the host: a battle for several times the points, if the other side does not back out. */
+  battle(foe: Seat, stakes: number): Flow;
+  raiseScythe(): void;
+  /** Shows the owner the next cards, lets them put each on top or at the bottom, and makes them hit as often as they chose the bottom. */
+  foretell(count: number): Flow;
+
   /** Ask several players at once. Play resumes when all of them have answered. */
   askEach(questions: Question[]): Flow<Choice[]>;
 }
@@ -105,13 +148,17 @@ interface Reaction<Cause> {
   about?(cause: Cause): number;
   /** Uses spent. Defaults to 1 when the owner is asked, 0 for passives. */
   cost?(choice?: Choice): number;
+  /** At most once a round. */
+  once?: true;
+  /** Asks even somebody without uses, who can only pass. Otherwise being asked would tell the table that they have one. */
+  bluff?: true;
   run(g: Ctx, cause: Cause, choice?: Choice): Flow | void;
 }
 
 // The cause type is checked where a trigger is defined and erased once it is in the registry.
-export type Trigger = Reaction<any> & ({ on: TableEvent['t'] } | { watch(g: Ctx): Watched });
+export type Trigger = Reaction<any> & ({ on: Cause['t'] } | { watch(g: Ctx): Watched });
 
-export function onEvent<T extends TableEvent['t']>(on: T, reaction: Reaction<EventOf<T>>): Trigger {
+export function onEvent<T extends Cause['t']>(on: T, reaction: Reaction<Extract<Cause, { t: T }>>): Trigger {
   return { on, ...reaction };
 }
 

@@ -29,6 +29,7 @@ function browser() {
     fx: { shakeOn: false },
     speed: 1,
     landed: () => true,
+    brace: () => {},
     play: (e: { t: string }) => played.push(e.t),
     reset: () => {},
     show: (view: StageView) => view.table && shown.push({ view, table: structuredClone(view.table) }),

@@ -1,7 +1,7 @@
 # Portraits
 
 What people wear in the menu, the lobby and the results. During a match everyone is [the girl of their skill](../skills/README.md).
-Players and bots pick from the same list: the pictures here, and the girls of the skills.
+Players and bots pick from the same list: the pictures here, and the girls of eleven skills.
 
 - **Adding one:** put a `.webp` here and its name in [PORTRAIT_IDS](../../../protocol/portraits.ts), which the server reads too.
   The name takes small letters, digits and `-`.

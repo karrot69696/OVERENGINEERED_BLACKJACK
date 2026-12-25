@@ -401,10 +401,11 @@ export class RoomCore {
 
   /** What somebody who is trying out the minigames wants to be different. */
   #rigged(): Partial<Rules> {
-    const { deal = null, playMs } = this.state.rig ?? {};
+    const { deal = null, playMs, gifts } = this.state.rig ?? {};
     return {
       ...(deal && { rigged: deal === 'never' ? deal : { seat: this.#leader()!.seat!, game: deal === 'any' ? null : deal } }),
       ...(playMs && { minigameMs: playMs }),
+      ...(gifts && { gifts }),
     };
   }
 
@@ -472,7 +473,7 @@ export class RoomCore {
       if (!player || gone) {
         return { ask, answer: botAnswer(ask, viewOf(this.#match!.state, ask.seat), this.#ports.random) };
       }
-      if (ask.kind === 'react' && player.autoPass) return { ask, answer: { do: 'pass' } };
+      if (ask.kind === 'react' && ask.puppet === undefined && player.autoPass) return { ask, answer: { do: 'pass' } };
     }
     return null;
   }

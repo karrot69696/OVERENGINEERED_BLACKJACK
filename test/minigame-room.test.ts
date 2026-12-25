@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { MINIGAME_IDS, rewardsOf, type ArenaGame, type MinigameId, type RaceGame } from '../src/engine/index.ts';
+import { MINIGAME_IDS, rewardsOf, type ArenaGame, type MinigameId, type RaceGame, type TableEvent } from '../src/engine/index.ts';
 import { finalScores } from '../src/engine/minigames/arena.ts';
 import { LATE_MS, type Turn } from '../src/engine/minigames/grid.ts';
 import { botMetres } from '../src/engine/minigames/pilot.ts';
@@ -305,7 +305,6 @@ describe('at court', () => {
   });
 
   it('whoever drops out with the crown on loses it to the others, and gets nothing', () => {
-    const before = points();
     w.turn('an', 'right', 0);
     at(1.2);
     w.turn('an', 'up', 7);
@@ -313,8 +312,10 @@ describe('at court', () => {
     w.drop('an');
     at(31);
     expect(binh.log).toContain('minigameEnded');
-    expect(points()[0]).toBe(before[0]);
-    expect(points().filter((p, seat) => p > before[seat]!).length).toBeGreaterThan(0);
+    // Only the points of the minigame count: afterwards a bot plays An's cards, and can win some with those.
+    const { rewards } = binh.raw.flatMap((line) => (JSON.parse(line) as { events?: TableEvent[] }).events ?? []).find((e) => e.t === 'minigameEnded')!;
+    expect(rewards[0]).toBe(0);
+    expect(rewards.filter((n) => n > 0).length).toBeGreaterThan(0);
   });
 });
 

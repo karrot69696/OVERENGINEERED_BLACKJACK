@@ -14,8 +14,10 @@ export interface Settings {
 }
 
 const KEY = 'lastdeal.settings';
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const defaults: Settings = { music: 0.5, sfx: 0.7, crt: true, shake: !calm, pace: 1, askTime: 1 };
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+/** Somebody who asked their device for less motion. Big effects fade for them instead of flying about. */
+export const isCalm = (): boolean => still.matches;
+const defaults: Settings = { music: 0.5, sfx: 0.7, crt: true, shake: !isCalm(), pace: 1, askTime: 1 };
 
 function read(): Settings {
   try {

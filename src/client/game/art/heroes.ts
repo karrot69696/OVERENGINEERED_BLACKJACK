@@ -23,6 +23,14 @@ const FACES: Partial<Record<SkillId, readonly [x: number, y: number, width: numb
   batBai: [0.51, 0.34, 0.44],
   liDon: [0.58, 0.29, 0.42],
   anhEm: [0.49, 0.27, 0.42],
+  chiemHuu: [0.49, 0.33, 0.42],
+  quyNhap: [0.49, 0.32, 0.4],
+  xoaSo: [0.57, 0.29, 0.44],
+  bienHinh: [0.49, 0.33, 0.42],
+  khoMau: [0.57, 0.23, 0.42],
+  chemDau: [0.6, 0.255, 0.32],
+  suyLuan: [0.44, 0.25, 0.44],
+  tienTri: [0.52, 0.28, 0.38],
 };
 /** A portrait shows more than the face. */
 const AROUND = 1.45;

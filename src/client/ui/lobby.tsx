@@ -1,4 +1,4 @@
-import { MINIGAME_IDS } from '../../engine/index.ts';
+import { MINIGAME_IDS, SKILL_IDS, type SkillId } from '../../engine/index.ts';
 import type { Rig, RoomView } from '../../protocol/messages.ts';
 import type { Game } from '../game/game.ts';
 import { vi } from '../i18n/vi.ts';
@@ -70,16 +70,27 @@ export function Lobby({ room, game, onLeave }: { room: RoomView; game: Game; onL
 
 const DEALS: Rig['deal'][] = [null, 'any', ...MINIGAME_IDS];
 
-/** For whoever makes the game: deals you the skill for minigames in every round, so that you need not wait for it. */
+/** For whoever makes the game: deals you the skill for minigames in every round, or any other skill, so that you need not wait for it. */
 function RigSetting({ room, game }: { room: RoomView; game: Game }) {
   const deal = room.rig?.deal ?? null;
   const next = DEALS[(DEALS.indexOf(deal) + 1) % DEALS.length]!;
   const name = deal === null || deal === 'never' ? vi.rig.off : deal === 'any' ? vi.rig.any : vi.minigames[deal].name;
+  const gifts = room.rig?.gifts ?? room.seats.map(() => null);
+  const give = (id: string): boolean => game.send({ t: 'rig', rig: { deal: null, gifts: gifts.map((_, seat) => (seat === room.you && id ? (id as SkillId) : null)) } });
   return (
-    <div className="setting" title={vi.rig.note}>
-      {vi.rig.label}
-      <Btn id="rig" tone={deal ? 'gold' : 'quiet'} onClick={() => game.send({ t: 'rig', rig: { deal: next } })}>{name}</Btn>
-    </div>
+    <>
+      <div className="setting" title={vi.rig.note}>
+        {vi.rig.label}
+        <Btn id="rig" tone={deal ? 'gold' : 'quiet'} onClick={() => game.send({ t: 'rig', rig: { deal: next } })}>{name}</Btn>
+      </div>
+      <label className="setting" title={vi.rig.skillNote}>
+        {vi.rig.skill}
+        <select data-id="rig-skill" value={gifts[room.you!] ?? ''} onChange={(e) => give(e.target.value)}>
+          <option value="">{vi.rig.off}</option>
+          {SKILL_IDS.map((id) => <option key={id} value={id}>{vi.skills[id].name}</option>)}
+        </select>
+      </label>
+    </>
   );
 }
 

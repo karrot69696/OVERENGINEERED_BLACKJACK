@@ -172,6 +172,64 @@ const SOUNDS = {
     tone({ at: 0.07, from: 1319, for: 0.3, gain: 0.1 });
     run([0, 2, 4, 5, 7, 9], 0.06, { at: 0.36, gain: 0.09, for: 0.1 });
   },
+  /** A heart that beats a little too fast. */
+  chiemHuu: () => {
+    for (const at of [0, 0.14, 0.44, 0.58]) tone({ at, from: 95, to: 48, for: 0.12, wave: 'sine', gain: 0.55 });
+    run([7, 9, 12, 11], 0.09, { at: 0.2, wave: 'triangle', gain: 0.1, for: 0.22 });
+  },
+  /** A gong, and something that hops. */
+  quyNhap: () => {
+    tone({ from: 196, to: 186, for: 0.9, wave: 'triangle', gain: 0.2 });
+    tone({ from: 293, to: 277, for: 0.7, wave: 'sine', gain: 0.14 });
+    hiss({ from: 5200, to: 2400, for: 0.4, sharp: 4, gain: 0.18 });
+    for (const at of [0.35, 0.55]) tone({ at, from: 130, to: 60, for: 0.09, wave: 'sine', gain: 0.4 });
+  },
+  /** A machine that forgets something. */
+  xoaSo: () => {
+    for (let i = 0; i < 7; i++) tone({ at: i * 0.05, from: 1400 - i * 170, for: 0.035, gain: 0.08 });
+    tone({ at: 0.38, from: 110, for: 0.22, gain: 0.14 });
+    hiss({ at: 0.36, from: 2200, to: 300, for: 0.2, gain: 0.3 });
+  },
+  /** Only the wand. The star itself is `sparkle`. */
+  bienHinh: () => run([5, 9, 12, 14], 0.06, { wave: 'triangle', gain: 0.12, for: 0.25 }),
+  /** Glitter that rises, and a chord when it lands. */
+  sparkle: () => {
+    for (let i = 0; i < 12; i++) tone({ at: i * 0.055, from: note(10 + ((i * 3) % 8)), for: 0.22, wave: 'triangle', gain: 0.07 });
+    [10, 12, 14].forEach((s) => tone({ at: 0.82, from: note(s), for: 0.7, wave: 'triangle', gain: 0.09 }));
+    hiss({ from: 6000, to: 9000, for: 0.8, sharp: 5, gain: 0.08 });
+  },
+  /** Coins on the table, and a growl. */
+  khoMau: () => {
+    tone({ from: 70, to: 110, for: 0.45, wave: 'sawtooth', gain: 0.14 });
+    run([4, 5, 7], 0.07, { at: 0.1, gain: 0.1 });
+    thud();
+  },
+  chemDau: () => {
+    tone({ from: 58, for: 1, wave: 'sawtooth', gain: 0.1 });
+    tone({ at: 0.05, from: 784, to: 740, for: 0.9, wave: 'triangle', gain: 0.08 });
+    hiss({ at: 0.2, from: 5200, to: 7600, for: 0.35, sharp: 7, gain: 0.25 });
+  },
+  chains: () => {
+    for (let i = 0; i < 14; i++) hiss({ at: i * 0.045 + Math.random() * 0.02, from: 2600 + Math.random() * 3200, for: 0.03, sharp: 9, gain: 0.4 });
+    tone({ from: 62, for: 0.7, wave: 'sine', gain: 0.25 });
+  },
+  step: () => (tone({ from: 150, to: 90, for: 0.06, wave: 'sine', gain: 0.22 }), hiss({ from: 3400, for: 0.03, sharp: 8, gain: 0.12 })),
+  /** Air, steel, and what is left. */
+  slash: () => {
+    hiss({ from: 700, to: 7200, for: 0.16, sharp: 0.8, gain: 0.55 });
+    tone({ at: 0.12, from: 2600, to: 1900, for: 0.5, wave: 'triangle', gain: 0.1 });
+    tone({ at: 0.13, from: 140, to: 40, for: 0.3, wave: 'sine', gain: 0.55 });
+  },
+  /** "Hmm", and a pen on paper. */
+  suyLuan: () => {
+    run([2, 1, 4], 0.13, { wave: 'triangle', gain: 0.16, for: 0.2 });
+    for (let i = 0; i < 5; i++) hiss({ at: 0.42 + i * 0.05, from: 3800 + (i % 2) * 900, for: 0.035, gain: 0.2 });
+  },
+  /** A small bell over water. */
+  tienTri: () => {
+    [7, 10, 12].forEach((s, i) => tone({ at: i * 0.16, from: note(s), for: 0.8, wave: 'sine', gain: 0.16 }));
+    hiss({ from: 900, to: 1600, for: 0.7, sharp: 2, gain: 0.1 });
+  },
   jump: () => tone({ from: 320 * wobble(), to: 720, for: 0.11, gain: 0.07 }),
   flap: () => (hiss({ from: 700, to: 1500, for: 0.09, sharp: 0.8, gain: 0.3 }), tone({ from: 260 * wobble(), to: 430, for: 0.07, wave: 'triangle', gain: 0.14 })),
   crash: () => (hiss({ from: 1600, to: 220, for: 0.26, sharp: 0.6, gain: 0.5 }), tone({ from: 300, to: 60, for: 0.26, wave: 'sawtooth', gain: 0.12 })),

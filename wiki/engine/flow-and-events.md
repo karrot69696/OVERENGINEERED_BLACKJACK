@@ -38,6 +38,7 @@ So a card that is drawn, swapped and deflected in one go is **one** change to ea
 |---|---|---|
 | [onEvent](../../src/engine/skill.ts) | Something happened | Đoạt Mệnh: someone hit |
 | [onChange](../../src/engine/skill.ts) | Something is different now, whatever caused it | Vùng Ký Ức: my total changed |
+| [Signal](../../src/engine/skill.ts), with `onEvent` | A moment that changes nothing on the table, so no browser hears of it | Chiếm Hữu: a battle is over for good |
 
 - The condition is checked before the question **and** again before the effect. If something else changed it in between,
   the reaction is dropped and costs nothing.
@@ -45,6 +46,8 @@ So a card that is drawn, swapped and deflected in one go is **one** change to ea
   [counter](../../src/engine/skill.ts) may cancel it: Tố Giác.
 - Somebody in disguise listens twice, for the real skill and for the false one, whose code runs without telling them
   anything. See [a hidden skill](hidden-cards.md#a-hidden-skill).
+- Whoever pays for a skill is not always the one who chooses: with [Quỷ Nhập](../game/skills.md#quỷ-nhập) the questions of a skill go
+  to somebody else, and everything else about it stays with its owner.
 - Two skills that keep setting each other off stop the match with an error after 500 steps, instead of hanging it.
 
 ## Saving a match

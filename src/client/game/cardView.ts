@@ -3,6 +3,8 @@ import { CanvasSource, Container, Sprite, Texture } from 'pixi.js';
 import type { Face, TableCard } from '../../engine/index.ts';
 import { CARD, drawCardSheet, RANK_TEXT, type CardSheet, type CardSize } from './art/cards.ts';
 import { C, hex } from './art/palette.ts';
+import { glow, star } from './art/props.ts';
+import { isCalm } from '../settings.ts';
 import { SUIT_COLOUR } from './art/suits.ts';
 import { Slab } from './slab.ts';
 import { PixelText } from './text.ts';
@@ -32,6 +34,10 @@ export class CardView {
   #bonus: PixelText | null = null;
   #memo: Container | null = null;
   #tags = new Container();
+  /** Biến Hình's ace: the light behind it, and what glitters around it. */
+  #shine: { halo: Sprite; glints: Sprite[] } | null = null;
+  /** Xoá Sổ: a cross over the card, and what it is worth now. */
+  #struck: Container | null = null;
   #flipAt = 0;
   #glanceEnd = 0;
   #clock = 0;
@@ -60,9 +66,10 @@ export class CardView {
 
   /** `own` cards are shown to you even though the rest of the table sees a back. */
   show(card: TableCard, own: boolean, delay = 0): void {
+    this.#fake(card.fake === true);
     if (card.face) this.face = card.face;
     this.turn(card.face !== null && (own || card.faceUp), delay);
-    this.slab.foil = card.bonus > 0 ? 1 : 0;
+    this.slab.foil = card.bonus > 0 ? 1 : card.fake && !isCalm() ? 0.6 : 0;
     this.#tag(card, own);
   }
 
@@ -122,15 +129,52 @@ export class CardView {
   }
 
   #frames(): void {
-    const key = `${this.size}${this.#face ? this.#face.rank + this.#face.suit : ''}`;
+    const fake = this.#shine !== null;
+    const key = `${this.size}${this.#face ? this.#face.rank + this.#face.suit : ''}${fake}`;
     if (key === this.#shown) return;
     this.#shown = key;
-    const front = sheet!.frame(this.#face, this.size);
-    this.slab.frames(front, sheet!.frame(null, this.size), front[2], front[3]);
+    const front = sheet!.frame(this.#face, this.size, fake);
+    this.slab.frames(front, sheet!.frame(null, this.size, fake), front[2], front[3]);
     if (this.root.eventMode === 'static') this.slab.interactive();
   }
 
+  #fake(on: boolean): void {
+    if (on === (this.#shine !== null)) return;
+    if (!on) {
+      for (const s of [this.#shine!.halo, ...this.#shine!.glints]) s.destroy();
+      this.#shine = null;
+    } else {
+      const halo = this.root.addChildAt(new Sprite({ texture: glow(), anchor: 0.5, tint: hex(C.pink), blendMode: 'add' }), 0);
+      const glints = Array.from({ length: isCalm() ? 0 : 3 }, () => this.root.addChild(new Sprite({ texture: star(), anchor: 0.5, tint: hex(C.cream) })));
+      this.#shine = { halo, glints };
+    }
+    this.#frames();
+  }
+
+  #glitter(time: number): void {
+    if (!this.#shine) return;
+    const { halo, glints } = this.#shine;
+    const { w, h } = CARD[this.size];
+    const t = time + this.slab.phase;
+    const up = Math.cos(this.slab.flip.x) > 0;
+    halo.setSize(w * 1.46, h * 1.34);
+    halo.alpha = this.slab.dissolve > 0 ? 0 : (up ? 0.75 : 0.4) + (isCalm() ? 0 : Math.sin(t * 1.6) * 0.12);
+    glints.forEach((g, i) => {
+      const age = (t * 0.32 + i / 3) % 1;
+      const lane = Math.floor(t * 0.32 + i / 3) * 2.4 + i * 2.1; // somewhere else every time
+      g.position.set(Math.cos(lane) * w * 0.52, h * 0.5 * Math.sin(lane) - age * 12);
+      const size = Math.sin(age * Math.PI) * (this.size === 'big' ? 8 : 6);
+      g.visible = this.slab.dissolve === 0 && size > 1.5;
+      g.setSize(size);
+    });
+  }
+
   #tag(card: TableCard, own: boolean): void {
+    if (card.zero && !this.#struck) this.#struck = this.#tags.addChildAt(new Container(), 0);
+    if (!card.zero && this.#struck) {
+      this.#struck.destroy({ children: true });
+      this.#struck = null;
+    }
     if (card.bonus !== 0) {
       this.#bonus ??= this.#tags.addChild(new PixelText(''));
       if (card.bonus > 0) this.#bonus.set(`+${card.bonus}`, C.gold);
@@ -145,7 +189,7 @@ export class CardView {
       if (!this.#memo) {
         const plate = new Sprite({ texture: Texture.WHITE, tint: hex(C.cream), anchor: 0.5 });
         plate.setSize(18, 15);
-        const text = new PixelText(RANK_TEXT[noted.rank], { colour: SUIT_COLOUR[noted.suit], edge: C.cream });
+        const text = new PixelText(RANK_TEXT[noted.rank], { colour: card.fake ? '#8a3dff' : SUIT_COLOUR[noted.suit], edge: C.cream });
         text.y = 1;
         this.#memo = this.#tags.addChild(new Container());
         this.#memo.addChild(plate, text);
@@ -154,6 +198,25 @@ export class CardView {
       this.#memo.destroy({ children: true });
       this.#memo = null;
     }
+  }
+
+  /** Drawn again when the card changes its size, so that the lines stay as thin as they are. */
+  #crossed: CardSize | null = null;
+  #cross(): void {
+    if (!this.#struck) return void (this.#crossed = null);
+    if (this.#crossed === this.size) return;
+    this.#crossed = this.size;
+    for (const old of this.#struck.removeChildren()) old.destroy({ children: true });
+    const { w, h } = CARD[this.size];
+    const bar = (tint: string, thick: number, way: number): void => {
+      const line = this.#struck!.addChild(new Sprite({ texture: Texture.WHITE, tint: hex(tint), anchor: 0.5, rotation: way * Math.atan2(h, w) }));
+      line.setSize(Math.hypot(w, h) * 0.8, thick);
+    };
+    for (const way of [-1, 1]) bar(C.ink, 6, way);
+    for (const way of [-1, 1]) bar(C.red, 3, way);
+    const plate = this.#struck.addChild(new Sprite({ texture: Texture.WHITE, tint: hex(C.ink), anchor: 0.5 }));
+    plate.setSize(20, 18);
+    this.#struck.addChild(new PixelText('0', { colour: C.red }));
   }
 
   update(dt: number, time: number): void {
@@ -167,6 +230,8 @@ export class CardView {
     const { w, h } = CARD[this.size];
     this.#bonus?.position.set(9 - w / 2, h / 2 - 7); // the one corner that the next card never covers
     this.#memo?.position.set(0, -h / 2 + 9);
+    this.#cross();
+    this.#glitter(time);
     this.#tags.visible = this.slab.dissolve === 0;
   }
 

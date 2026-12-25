@@ -19,6 +19,11 @@
   enemy over. **Lừa Đảo** is for any hand below 18 or over 21, with as many guests as possible. **Tố Giác** is used when the
   card it costs was in the way, or now and then to stop an enemy.
 - **Vũ Hội** is used at the first chance: there are points to win and nothing to lose.
+- **Quỷ Nhập** goes on an enemy who has not played yet, and makes them hit if they seem to have enough already. **Xoá Sổ** saves a hand
+  that is over 21, or hits a strong enemy. **Biến Hình** is only for its own hand. **Khô Máu** and accepting one need a good hand,
+  and **Chém Đầu** a bad one. **Tiên Tri** is used by whoever wants a card.
+- **Suy Luận** goes by the number of cards: a hand that would have to be over 21 with sevens probably is. Bots never accuse
+  anybody of being a Quyết Đấu.
 - **Picking a skill** is left to chance, because they have not seen any cards yet.
 - **After a Quyết Đấu** they draw until the half of their hand beats the host's cards, which lie open by then.
 - **In disguise** they let every false question go at once, as bots do with real ones. With a false Vùng Ký Ức they save hands

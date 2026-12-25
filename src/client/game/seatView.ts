@@ -11,6 +11,7 @@ import { pixels } from './art/light.ts';
 import { C, hex } from './art/palette.ts';
 import { Pix, textWidth } from './art/pix.ts';
 import { portrait, PORTRAIT } from './art/portraits.ts';
+import { drawHeart, drawSwords, drawTalisman } from './art/props.ts';
 import { vi } from '../i18n/vi.ts';
 import { ScoreChip } from './scoreChip.ts';
 import { Slab } from './slab.ts';
@@ -39,6 +40,10 @@ export interface SeatLook {
   status: SeatStatus;
   bust: boolean;
   snapshot: boolean;
+  /** Quỷ Nhập's paper on their forehead, a crush that you know of, and a duel to come. */
+  talisman: boolean;
+  crush: boolean;
+  duel: boolean;
   /** Which way the name ribbon grows, so it never leaves the screen. */
   side: 'left' | 'center' | 'right';
 }
@@ -158,6 +163,9 @@ export class SeatView {
       digits(p, fx + 5 - String(look.uses).length * 2, fy + 3, look.uses, look.uses > 0 ? C.cream : C.red);
       if (look.snapshot) p.panel(fx - 5, fy + 20, 13, 11, C.ink, [1]).rect(fx - 3, fy + 22, 9, 7, C.cream).rect(fx - 2, fy + 23, 7, 4, C.violet);
     }
+    if (look.talisman) drawTalisman(p, px + 24, fy - 6);
+    if (look.crush) drawHeart(p, fx + FRAME.w - 11, fy + 18);
+    if (look.duel) drawSwords(p, fx + FRAME.w - 11, fy + 34);
     if (look.host) {
       p.panel(fx + FRAME.w - 26, fy - 5, 31, 20, C.ink, [2, 1]).panel(fx + FRAME.w - 25, fy - 4, 29, 18, C.gold, [1]).rect(fx + FRAME.w - 24, fy + 11, 27, 2, C.amber);
       p.text(fx + FRAME.w - 21, fy + 11, vi.table.hostBadge, C.wine);

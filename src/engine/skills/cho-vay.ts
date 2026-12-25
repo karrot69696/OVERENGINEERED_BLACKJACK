@@ -19,7 +19,7 @@ export const choVay: Skill = {
     *run(g, choice) {
       const [borrower] = seatsIn(choice) as [number];
       const picks = yield* g.askEach([
-        { seat: g.me, step: 'lend', choices: { kind: 'card', cards: cardIds(lendable(g)) } },
+        { seat: g.me, step: 'lend', choices: { kind: 'card', cards: cardIds(lendable(g)) }, blind: cardIds(g.hand()) },
         { seat: borrower, step: 'borrow', choices: { kind: 'card', cards: cardIds(g.hand(borrower)) } },
       ]);
       const pair = picks.map(cardIn) as [number, number];

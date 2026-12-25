@@ -13,6 +13,9 @@ network traffic gives nothing away.
   **which** cards.
 - Card numbers are handed out when a card leaves the deck, so a number says nothing about the card. Cards that were shuffled
   in the middle of the table get new ones, or a browser could follow them.
+- Each card that Tiên Tri puts on top or at the bottom is known to that player alone. The table hears how many went to the bottom.
+- When Chém Đầu cuts a card, everyone sees that one. The message says nothing about the card drawn in its place, except to the
+  player who drew it.
 - [Bots](../game/bots.md) get what a person in that seat would get. Spectators see face-up cards only.
 
 ## A hidden skill
@@ -27,6 +30,17 @@ network traffic gives nothing away.
 - Which two skills somebody can pick from is sent to them alone, and what they took reaches the others only when all four are done.
 - Time gives nothing away either. Its owner's question closes after 3 to 5 seconds, and only their own browser is told
   when. The others are sent the clock of a real question.
+
+## Secrets that are neither a card nor a skill
+
+- **A crush** (Chiếm Hữu): everyone hears that somebody has picked, and only that player hears whom, until a swap or a point
+  gives it away.
+- **The use that Quỷ Nhập gains** by going over 21: only its owner hears of it. Everybody else keeps seeing the old number until
+  the use is paid. Being asked at a moment when only somebody with a use would be asked says the same thing, so then they are
+  asked with or without one.
+- **What Suy Luận can accuse of** is the same list for everyone in every round, whether or not a Quyết Đấu is at the table.
+- **Choosing for somebody else** (Quỷ Nhập) shows backs only. When the list of cards to choose from would say something about
+  them, all of them can be chosen, and chance replaces one that will not do.
 
 ## Decisions
 

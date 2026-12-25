@@ -135,6 +135,7 @@ export class Game {
 
   tapCard = (id: number): void => this.#controls.tapCard(id);
   tapSeat = (seat: Seat): boolean => this.#controls.tapSeat(seat);
+  tapPeeked = (index: number): void => this.#controls.place(index);
 
   /** The button with this key, if there is one to press. */
   press(key: string): boolean {
@@ -241,6 +242,7 @@ export class Game {
     const table = this.#table;
     if (!table) return;
     const foresight = this.#recall(event, table);
+    this.#stage.brace(event);
     applyEvent(table, event);
     if (event.t === 'minigameStarted') this.#contest = this.#newContest(event);
     else if (event.t !== 'minigameEnded') this.#contest = null; // its results have been seen
@@ -257,6 +259,12 @@ export class Game {
     if (e.t === 'deckPeeked') return e.faces ?? known;
     if (e.t === 'roundStarted' || (e.t === 'cardDrawn' && e.from === null)) return [];
     if (e.t === 'cardDrawn' && e.from === 'top') return known.slice(1);
+    if (e.t === 'deckSorted') {
+      // Whoever sorted them knows what comes. For everyone else those cards could be anywhere now.
+      const seen = Math.min(DEFAULT_RULES.visions, before.deckCount);
+      const rest = known.slice(seen);
+      return e.top ? [...e.top, ...rest] : rest.some(Boolean) ? [...Array<null>(seen - e.bottom).fill(null), ...rest] : [];
+    }
     if (e.t === 'cardReturned' && e.to === 'top' && known.length > 0) return [findCard(before, e.cardId)?.card.face ?? null, ...known];
     return known;
   }
@@ -269,6 +277,7 @@ export class Game {
     this.#ask = ask?.kind === 'game' ? null : ask;
     this.#settleContest(waiting, at);
     if (this.#ask?.kind === 'look') this.#foresight = this.#peek = this.#ask.faces; // after a reload the question is all there is
+    else if (this.#ask?.kind === 'pick' && this.#ask.faces) this.#peek = this.#ask.faces;
     else this.#peek = null;
     this.#clocks = waiting.clocks.map((c) => ({ seat: c.seat, ends: at + c.endsIn - NETWORK_GRACE, ms: c.ms }));
   }
@@ -345,6 +354,7 @@ export class Game {
       chosenSeats: seats,
       about: this.#controls.about,
       peek: this.#peek,
+      sorting: this.#controls.sorting,
       clocks: this.#clocks,
       contest: this.#contest,
     });

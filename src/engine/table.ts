@@ -12,7 +12,10 @@ import type { Minigame, MinigameId } from './minigames/index.ts';
 export type Seat = number;
 
 /** Every skill that can be dealt. */
-export const SKILL_IDS = ['traHang', 'hackNao', 'latKeo', 'quayXe', 'beLai', 'gatGio', 'choVay', 'daoLua', 'batBai', 'liDon', 'anhEm'] as const;
+export const SKILL_IDS = [
+  'traHang', 'hackNao', 'latKeo', 'quayXe', 'beLai', 'gatGio', 'choVay', 'daoLua', 'batBai', 'liDon', 'anhEm',
+  'chiemHuu', 'quyNhap', 'xoaSo', 'bienHinh', 'khoMau', 'chemDau', 'suyLuan', 'tienTri',
+] as const;
 export type SkillId = (typeof SKILL_IDS)[number];
 
 export interface TableCard {
@@ -23,6 +26,9 @@ export interface TableCard {
   /** What skills added to the card, or took off it. Everyone sees this, even on a card lying face-down. */
   bonus: number;
   faceUp: boolean;
+  /** Xoá Sổ and Biến Hình, see `Played`. Everyone sees these too. */
+  zero?: true;
+  fake?: true;
 }
 
 export type SeatStatus =
@@ -55,6 +61,16 @@ export interface TableSeat {
   snapshot: { ranks: Rank[] | null } | null;
   /** Who took this player's last loan. The next one has to go to somebody else. */
   lentTo: Seat | null;
+  /** Uses that only this player knows of: Quỷ Nhập went over 21. They are part of `uses`, but not on anyone else's table. */
+  hidden: number;
+  /** Quỷ Nhập: who gets to decide what this player does first. */
+  talisman: Seat | null;
+  /** Chiếm Hữu: whose crush this is about. A secret until it `shows`. */
+  crush: { seat: Seat; shown: boolean } | null;
+  /** Khô Máu: who accepted a duel with this player. */
+  duel: Seat | null;
+  /** Suy Luận: everyone this player has accused already. */
+  accused: Seat[];
 }
 
 /** 'draft' is while everyone picks a skill. Until that is over, the skills on the table are those of the last round. */
@@ -69,6 +85,12 @@ export interface Table {
   seats: TableSeat[];
   /** Lừa Đảo's cards in the middle of the table, and who gets to pick one. */
   pool: { by: Seat; cards: TableCard[] } | null;
+  /** Chém Đầu: whose scythe is waiting for the host's first battle. */
+  scythe: Seat | null;
+  /** What it has cut off, face-up in the middle. */
+  severed: { by: Seat; cards: TableCard[] } | null;
+  /** The host's first battle has begun, or somebody backed out of it. */
+  fought: boolean;
   /** Vũ Hội: what everybody is playing instead of cards right now. */
   minigame: Minigame | null;
   winner: Seat | null;
@@ -77,10 +99,16 @@ export interface Table {
 /** 'extra' cards are handed out by a skill. Only a hit can be answered by one. */
 export type DrawReason = 'deal' | 'extra' | 'hit' | 'rewind';
 export type DeckEnd = 'top' | 'bottom';
-export type RevealReason = 'blackjack' | 'fiveCards' | 'battle' | 'skill';
+/** 'expose' is for good, where 'skill' cards usually turn back. */
+export type RevealReason = 'blackjack' | 'fiveCards' | 'battle' | 'skill' | 'expose';
 /** The hands that pay on the spot. */
 export type BonusHand = 'blackjack' | 'fiveCards';
-export type PointReason = 'battle' | 'tie' | BonusHand | 'hostBlackjack' | 'minigame';
+export type PointReason = 'battle' | 'tie' | BonusHand | 'hostBlackjack' | 'minigame' | 'crush';
+/** Why points go from one player to another. */
+export type DebtReason = 'duel' | 'fold' | 'steal';
+/** What Suy Luận can say about somebody: over 21, not over 21, or in disguise. */
+export type Guess = 'bust' | 'alive' | 'liar';
+export type Deed = 'hit' | 'skill' | 'battle';
 
 interface CardRef {
   seat: Seat;
@@ -121,6 +149,8 @@ export type TableEvent =
       winner: Seat | null;
     }
   | { t: 'pointsGained'; seat: Seat; amount: number; points: number; reason: PointReason }
+  /** From one player to another, never more than they have. `left` and `points` are what the two have now. */
+  | { t: 'pointsMoved'; from: Seat; to: Seat; amount: number; left: number; points: number; reason: DebtReason }
   /** A good hand made with a skill, by somebody who has had their share of those this round. Only they are told. */
   | { t: 'bonusRefused'; seat: Seat; hand: BonusHand }
   | { t: 'roundEnded'; reason: 'battles' | 'hostBlackjack'; overtime: boolean }
@@ -130,7 +160,8 @@ export type TableEvent =
   | { t: 'cardDrawn'; seat: Seat; cardId: number; face: Face | null; reason: DrawReason; from: DeckEnd | null }
   | { t: 'cardReturned'; seat: Seat; cardId: number; to: DeckEnd; reason: 'skill' | 'rewind' | 'rematch' }
   | { t: 'cardMoved'; from: Seat; to: Seat; cardId: number; face: Face | null }
-  | { t: 'cardsSwapped'; a: CardRef; b: CardRef }
+  /** `open` is the one of the two that everyone gets to see. */
+  | { t: 'cardsSwapped'; a: CardRef; b: CardRef; open?: number }
   | { t: 'cardsRevealed'; cards: CardRef[]; reason: RevealReason }
   | { t: 'cardsHidden'; cardIds: number[] }
   | { t: 'cardBoosted'; seat: Seat; cardId: number; amount: number; bonus: number }
@@ -139,7 +170,11 @@ export type TableEvent =
   | { t: 'cardsPooled'; by: Seat; cards: CardRef[] }
   | { t: 'poolTaken'; seat: Seat; cardId: number; face: Face }
   /** The rest is shuffled and goes back out. The cards get new ids, so nobody can follow one. */
-  | { t: 'poolDealt'; cards: (CardRef & { bonus: number })[] }
+  | { t: 'poolDealt'; cards: (CardRef & Pick<TableCard, 'bonus' | 'zero' | 'fake'>)[] }
+  | { t: 'cardVoided'; seat: Seat; cardId: number }
+  | { t: 'fakeAdded'; seat: Seat; cardId: number; face: Face }
+  /** Instead of going into the deck. */
+  | { t: 'fakeBroken'; seat: Seat; cardId: number }
   // Skills
   | { t: 'skillUsed'; seat: Seat; skill: SkillId; uses: number; seats: Seat[]; mode: Mode | null }
   /** Tố Giác: the skill just paid for does nothing. */
@@ -149,6 +184,35 @@ export type TableEvent =
   /** Beaten by the host, and back for another battle in which only half of the hand counts. */
   | { t: 'rematch'; seat: Seat }
   | { t: 'usesGained'; seat: Seat; amount: number; uses: number }
+  /** Only for the player themselves: everyone else would know what they got it for. */
+  | { t: 'usesHidden'; seat: Seat; amount: number; uses: number }
+  // Chiếm Hữu
+  /** Only the player learns whom. */
+  | { t: 'crushPicked'; seat: Seat; target: Seat | null }
+  | { t: 'crushShown'; seat: Seat; target: Seat }
+  // Quỷ Nhập
+  | { t: 'talismanSet'; seat: Seat; by: Seat }
+  /** The talisman is gone, and this is what it makes them do. Nothing, if nobody decided in time. */
+  | { t: 'possessed'; seat: Seat; by: Seat; deed: Deed | null }
+  // Khô Máu
+  | { t: 'duelAnswered'; seat: Seat; by: Seat; accepted: boolean }
+  /** Whoever the host wanted to battle for twice the points backed out. */
+  | { t: 'battleFolded'; host: Seat; foe: Seat }
+  | { t: 'duelStarted'; by: Seat; foe: Seat }
+  | { t: 'duelResolved'; by: Seat; foe: Seat; byValue: number; foeValue: number; winner: Seat | null }
+  // Chém Đầu
+  | { t: 'scytheRaised'; seat: Seat }
+  /** She passes everyone in `checked`, and then swings at whoever has a card in `cuts`. */
+  | { t: 'scytheSwung'; by: Seat; checked: Seat[]; cuts: { seat: Seat; cardId: number; face: Face }[] }
+  | { t: 'severedTaken'; seat: Seat; cardId: number }
+  /** Nobody wants the rest: under the deck. What is fake just goes away. */
+  | { t: 'severedBuried'; cards: { cardId: number; fake: boolean }[] }
+  // Suy Luận
+  | { t: 'accused'; seat: Seat; target: Seat; guess: Guess; right: boolean }
+  /** A skill was found out before it could be used. */
+  | { t: 'usesLost'; seat: Seat }
+  /** Tiên Tri: how many of the cards they saw went under the deck. `top` is what they know of the next ones, and only theirs to know. */
+  | { t: 'deckSorted'; seat: Seat; bottom: number; top: (Face | null)[] | null }
   /** The round stops here, and everyone plays. */
   | ({ t: 'minigameStarted' } & Minigame)
   /** Seat by seat: how far they got, and the points they are about to be given for it. */
@@ -160,7 +224,8 @@ export type TableEvent =
   // Pacing only: a bot is about to act
   | { t: 'thinking'; seat: Seat; ms: number };
 
-export type Mode = 'snapshot' | 'rewind';
+/** Things to choose between that are neither cards nor players. Every one has a button. */
+export type Mode = 'snapshot' | 'rewind' | 'raise' | 'light' | 'accept' | 'fold' | Deed | Guess;
 export type EventOf<T extends TableEvent['t']> = Extract<TableEvent, { t: T }>;
 
 export function emptyTable(seatCount: number): Table {
@@ -171,6 +236,9 @@ export function emptyTable(seatCount: number): Table {
     turn: null,
     deckCount: 52,
     pool: null,
+    scythe: null,
+    severed: null,
+    fought: false,
     minigame: null,
     winner: null,
     seats: Array.from({ length: seatCount }, () => ({
@@ -184,6 +252,11 @@ export function emptyTable(seatCount: number): Table {
       halved: false,
       snapshot: null,
       lentTo: null,
+      hidden: 0,
+      talisman: null,
+      crush: null,
+      duel: null,
+      accused: [],
     })),
   };
 }
@@ -223,6 +296,9 @@ export function applyEvent(table: Table, e: TableEvent): void {
       table.turn = null;
       table.deckCount = 52;
       table.pool = null;
+      table.scythe = null;
+      table.severed = null;
+      table.fought = false;
       table.minigame = null;
       for (const s of table.seats) {
         s.uses = 0;
@@ -233,6 +309,11 @@ export function applyEvent(table: Table, e: TableEvent): void {
         s.halved = false;
         s.snapshot = null;
         s.lentTo = null;
+        s.hidden = 0;
+        s.talisman = null;
+        s.crush = null;
+        s.duel = null;
+        s.accused = [];
       }
       break;
     case 'skillsDealt':
@@ -283,8 +364,8 @@ export function applyEvent(table: Table, e: TableEvent): void {
     case 'cardsSwapped': {
       const a = take(hand(e.a.seat), e.a.cardId);
       const b = take(hand(e.b.seat), e.b.cardId);
-      lay(hand(e.b.seat), a, e.a.face);
-      lay(hand(e.a.seat), b, e.b.face);
+      lay(hand(e.b.seat), a, e.a.face, a.id === e.open);
+      lay(hand(e.a.seat), b, e.b.face, b.id === e.open);
       break;
     }
     case 'cardsRevealed':
@@ -320,11 +401,81 @@ export function applyEvent(table: Table, e: TableEvent): void {
       break;
     case 'poolDealt':
       table.pool = null;
-      for (const { seat, cardId, face, bonus } of e.cards) hand(seat).push({ id: cardId, face, bonus, faceUp: false });
+      for (const { seat, cardId, face, bonus, zero, fake } of e.cards) hand(seat).push({ id: cardId, face, bonus, faceUp: false, ...(zero && { zero }), ...(fake && { fake }) });
       break;
-    case 'skillUsed':
-    case 'usesGained':
+    case 'cardVoided': {
+      const found = findCard(table, e.cardId);
+      if (found) found.card.zero = true;
+      break;
+    }
+    case 'fakeAdded':
+      hand(e.seat).push({ id: e.cardId, face: e.face, bonus: 0, faceUp: false, fake: true });
+      break;
+    case 'fakeBroken':
+      take(hand(e.seat), e.cardId);
+      break;
+    case 'skillUsed': // the uses everyone knows of go first
+    case 'usesGained': {
+      const seat = table.seats[e.seat]!;
+      seat.uses = e.uses;
+      seat.hidden = Math.min(seat.hidden, e.uses);
+      break;
+    }
+    case 'usesHidden':
       table.seats[e.seat]!.uses = e.uses;
+      table.seats[e.seat]!.hidden += e.amount;
+      break;
+    case 'usesLost':
+      Object.assign(table.seats[e.seat]!, { uses: 0, hidden: 0 });
+      break;
+    case 'pointsMoved':
+      table.seats[e.from]!.points = e.left;
+      table.seats[e.to]!.points = e.points;
+      break;
+    case 'crushPicked':
+      table.seats[e.seat]!.crush = e.target === null ? null : { seat: e.target, shown: false };
+      break;
+    case 'crushShown':
+      table.seats[e.seat]!.crush = { seat: e.target, shown: true };
+      break;
+    case 'talismanSet':
+      table.seats[e.seat]!.talisman = e.by;
+      break;
+    case 'possessed':
+      table.seats[e.seat]!.talisman = null;
+      break;
+    case 'duelAnswered':
+      if (e.accepted) table.seats[e.by]!.duel = e.seat;
+      break;
+    case 'battleStarted':
+      table.fought = true;
+      break;
+    case 'battleFolded':
+      table.fought = true;
+      table.seats[e.foe]!.battled = true;
+      break;
+    case 'duelStarted':
+      table.seats[e.by]!.duel = null;
+      break;
+    case 'scytheRaised':
+      table.scythe = e.seat;
+      break;
+    case 'scytheSwung': {
+      const cards: TableCard[] = [];
+      for (const { seat, cardId, face } of e.cuts) lay(cards, take(hand(seat), cardId), face, true);
+      table.scythe = null;
+      table.severed = cards.length > 0 ? { by: e.by, cards } : null;
+      break;
+    }
+    case 'severedTaken':
+      lay(hand(e.seat), take(table.severed!.cards, e.cardId), null);
+      break;
+    case 'severedBuried':
+      table.severed = null;
+      table.deckCount += e.cards.filter((c) => !c.fake).length;
+      break;
+    case 'accused':
+      table.seats[e.seat]!.accused.push(e.target);
       break;
     case 'snapshotTaken':
       table.seats[e.seat]!.snapshot = { ranks: e.ranks };
@@ -347,9 +498,10 @@ export function applyEvent(table: Table, e: TableEvent): void {
       table.minigame = null;
       break;
     case 'handsDealt':
-    case 'battleStarted':
+    case 'duelResolved':
     case 'bonusRefused':
     case 'deckPeeked':
+    case 'deckSorted':
     case 'skillCancelled':
     case 'thinking':
       break;

@@ -2,7 +2,7 @@
 import { DEFAULT_RULES, HALF_LIMIT, type MinigameId, type RaceId, type SkillBlock, type SkillId } from '../../engine/index.ts';
 import type { EmoteId } from '../../protocol/messages.ts';
 
-const { blackjack, foresight, helpedBonuses, loan, minigameMs, minigamePoints, restock } = DEFAULT_RULES;
+const { blackjack, bustUses, crushPoints, duelPoints, foldPoints, foresight, helpedBonuses, loan, minigameMs, minigamePoints, restock, stakes, stealPoints, visions } = DEFAULT_RULES;
 
 const any = (lines: readonly string[]): string => lines[Math.floor(Math.random() * lines.length)]!;
 
@@ -123,6 +123,70 @@ export const vi = {
       ask: () => 'Mời cả bàn chơi 1 trò không?',
       confirm: 'MỞ VŨ HỘI!',
     },
+    chiemHuu: {
+      name: 'Chiếm Hữu',
+      use: 'Lượt của bạn, tốn 1 lần dùng: tráo 1 lá với crush, ai cũng tự chọn lá mình đưa. Lá bạn nhận thì cả bàn đều thấy.',
+      passive: `Đầu ván chọn 1 crush, không ai hay. Crush thắng nhà cái: bạn +${crushPoints} điểm. Crush thua mà bạn còn phải xét bài: 2 người tráo 1 lá miễn phí. Mỗi thứ 1 lần mỗi ván.`,
+      shout: 'CẬU LÀ CỦA TỚ, CỦA TỚ!',
+      ask: () => 'Đưa lá nào cho crush?',
+      confirm: 'ĐƯA LÁ NÀY',
+    },
+    quyNhap: {
+      name: 'Quỷ Nhập',
+      use: 'Lượt của bạn, hoặc ngay trước lượt người khác, tốn 1 lần dùng: dán bùa lên 1 người chưa tới lượt. Tới lượt họ, bạn quyết định việc đầu tiên họ phải làm: rút, dùng kỹ năng, hay xét bài nếu họ làm cái.',
+      passive: `Lần đầu bạn quắc trong ván: +${bustUses} lần dùng, chỉ mình bạn biết.`,
+      shout: 'NGOAN, NGHE LỜI NÀO!',
+      ask: () => 'Dán bùa lên ai?',
+      confirm: 'DÁN BÙA!',
+    },
+    xoaSo: {
+      name: 'Xoá Sổ',
+      use: 'Lượt của bạn, tốn 1 lần dùng: chọn 1 lá trên tay bất kỳ ai, úp cũng được. Tới hết ván lá đó tính 0 nút, nhưng vẫn là 1 lá khi đếm ngũ linh.',
+      passive: null,
+      shout: 'LỖI 00: KHÔNG TÌM THẤY!',
+      ask: () => 'Chọn 1 lá bất kỳ trên bàn để xoá về 0',
+      confirm: 'XOÁ LÁ NÀY',
+    },
+    bienHinh: {
+      name: 'Biến Hình',
+      use: 'Lượt của bạn, tốn 1 lần dùng: tặng 1 lá A giả cho bất kỳ ai, kể cả bạn hay người đã dằn. A giả cũng tính 11, 10 hoặc 1, nhưng không được đếm là 1 lá khi xét xì dách, ngũ linh. Về bộ bài là tan biến.',
+      passive: null,
+      shout: 'ÁNH SAO ƠI, BIẾN HÌNH!',
+      ask: () => 'Tặng lá A giả cho ai?',
+      confirm: 'BIẾN HÌNH!',
+    },
+    khoMau: {
+      name: 'Khô Máu',
+      use: `Lượt của bạn, tốn 1 lần dùng: thách 1 người không làm cái. Không dám thì họ nộp ${foldPoints} điểm. Dám thì hết ván so bài, ai thua mất ${duelPoints} điểm cho người kia. Khi làm cái: xét bài 1 người với điểm nhân ${stakes}, họ né thì cũng nộp ${foldPoints} điểm.`,
+      passive: null,
+      shout: 'CHƠI KHÔ MÁU LUÔN!',
+      ask: () => 'Khô máu với ai?',
+      confirm: 'KHÔ MÁU!',
+    },
+    chemDau: {
+      name: 'Chém Đầu',
+      use: 'Lượt của bạn, tốn 1 lần dùng: ngay trước khi nhà cái xét bài lần đầu, ai bài cao nhất mà chưa quắc sẽ bị chém lá lớn nhất rồi được bù 1 lá. Nhà cái chỉ dính khi chính nhà cái dùng. Bạn thoát thì được đổi 1 lá của mình lấy 1 lá bị chém.',
+      passive: null,
+      shout: 'AI CAO NHẤT, CÚI ĐẦU!',
+      ask: () => 'Tuyên án cả bàn không?',
+      confirm: 'TUYÊN ÁN!',
+    },
+    suyLuan: {
+      name: 'Suy Luận',
+      use: `Lượt của bạn, tốn 1 lần dùng: đoán bài 1 người chưa lật. Trúng "quắc": lấy của họ ${stealPoints} điểm. Trúng "chưa quắc": bỏ 1 lá của bạn xuống đáy. Trúng "Quyết Đấu": lột mặt nạ, huỷ luôn kỹ năng. Ván có Quỷ Nhập thì trúng Quyết Đấu chỉ được bỏ 1 lá, kỹ năng vẫn còn. Đoán trật: lật 1 lá của bạn. Mỗi người đoán 1 lần.`,
+      passive: null,
+      shout: 'CHỈ CÓ MỘT SỰ THẬT!',
+      ask: () => 'Bạn nghi ai?',
+      confirm: 'CHỈ MẶT!',
+    },
+    tienTri: {
+      name: 'Tiên Tri',
+      use: `Lượt của bạn, tốn 1 lần dùng: xem ${visions} lá trên cùng, rồi để từng lá lên đầu hay xuống đáy, thứ tự tuỳ bạn. Bỏ mấy lá xuống đáy thì phải rút bấy nhiêu lá từ trên đầu.`,
+      passive: null,
+      shout: 'ĐÈN SÁNG, TA THẤY HẾT!',
+      ask: () => `Soi ${visions} lá trên cùng không?`,
+      confirm: 'SOI ĐÈN!',
+    },
   } satisfies Record<SkillId, SkillText>,
 
   blocked: {
@@ -160,12 +224,20 @@ export const vi = {
     fromBottom: 'RÚT TỪ ĐÁY',
     onTop: 'ÚP LÊN ĐẦU',
     deckTop: 'MẤY LÁ TRÊN CÙNG',
-    peeking: `ngó trước ${foresight} lá`,
+    peeking: 'ngó đầu bộ bài',
     cancelled: 'HUỶ!',
     vs: 'VS',
     win: 'ĂN!',
     lose: 'THUA',
     tie: 'HÒA',
+    /** Above the cards that Tiên Tri sorts. */
+    onDeck: 'LÊN ĐẦU',
+    underDeck: 'XUỐNG ĐÁY',
+    duel: 'KHÔ MÁU',
+    bubble: { bust: 'QUẮC RỒI!', alive: 'CHƯA QUẮC!', liar: 'QUYẾT ĐẤU!' },
+    right: 'TRÚNG PHÓC!',
+    wrong: 'TRẬT LẤT!',
+    struckOut: 'VỀ 0!',
   },
 
   /** `how` starts with what you do on this device. `oops` is what you hear when you crash. */
@@ -195,7 +267,7 @@ export const vi = {
   },
 
   /** Only on the computer the game is made on. */
-  rig: { label: 'Thử trò chơi:', off: 'tắt', any: 'ngẫu nhiên', note: 'Chỉ có trên máy đang làm game: chủ phòng luôn được chia Vũ Hội.' },
+  rig: { label: 'Thử trò chơi:', off: 'tắt', any: 'ngẫu nhiên', note: 'Chỉ có trên máy đang làm game: chủ phòng luôn được chia Vũ Hội.', skill: 'Thử kỹ năng:', skillNote: 'Chỉ có trên máy đang làm game: chủ phòng luôn được chia kỹ năng này.' },
 
   buttons: {
     hit: 'RÚT',
@@ -213,10 +285,52 @@ export const vi = {
     pool: 'GÓP LÁ NÀY',
     take: 'LẤY LÁ NÀY',
     drop: 'BỎ LÁ NÀY',
+    crush: 'CHẤM NGƯỜI NÀY',
+    trade: 'ĐƯA LÁ NÀY',
+    puppet: 'ÉP!',
+    claim: 'LẤY LÁ NÀY',
+    give: 'ĐỔI LÁ NÀY',
+    toss: 'BỎ LÁ NÀY',
+    expose: 'LẬT LÁ NÀY',
+    duel: '', stake: '', guess: '', // these have a button for every answer
+    sort: (n: number) => (n === 0 ? 'ĐỂ YÊN, KHỎI RÚT' : `XONG, RÚT ${n} LÁ`),
+    /** `card` is what is on it, or its number for somebody who may not see that. */
+    place: (card: string, low: boolean) => `LÁ ${card}: ${low ? 'XUỐNG ĐÁY' : 'LÊN ĐẦU'}`,
+    turnAround: 'ĐỔI THỨ TỰ',
     mute: 'Đừng hỏi tới lượt sau',
   },
 
+  /** Buttons for whatever is neither a card nor a player. Two are named after the skill they use, see `#picking`. */
+  modes: {
+    snapshot: 'LƯU BÀI',
+    accept: 'CHƠI LUÔN!',
+    fold: `NỘP ${foldPoints} ĐIỂM`,
+    hit: 'BẮT RÚT',
+    skill: 'BẮT DÙNG KỸ NĂNG',
+    battle: 'BẮT XÉT BÀI',
+    bust: 'QUẮC',
+    alive: 'CHƯA QUẮC',
+    liar: 'QUYẾT ĐẤU',
+  },
+
   hints: {
+    crush: 'Chọn crush cho ván này. Không ai biết đâu!',
+    trade: (who: string | null) => (who ? `${who} đòi tráo bài với bạn! Chọn 1 lá để đưa` : 'Chọn 1 lá để đưa cho crush'),
+    talisman: (who: string) => `Sắp tới lượt ${who}. Dán bùa không?`,
+    noTalisman: 'Hết bùa rồi. Làm bộ suy nghĩ rồi bỏ qua nha!',
+    possess: (who: string) => `Bùa có tác dụng! ${who} phải làm gì trước?`,
+    puppet: (who: string, skill: string) => `Chọn giùm ${who}: ${skill}`,
+    puppetFoe: (who: string) => `${who} phải xét bài ai trước?`,
+    puppetCard: (who: string) => `Chọn giùm ${who} 1 lá`,
+    duel: (who: string) => `${who} thách khô máu! Hết ván so bài, thua mất ${duelPoints} điểm`,
+    stake: (who: string) => `Nhà cái ${who} đòi xét bài x${stakes} điểm! Né thì nộp ${foldPoints} điểm, khỏi xét`,
+    claim: 'Bạn thoát nạn! Lấy 1 lá bị chém không?',
+    give: 'Bỏ lá nào của bạn xuống đáy để đổi?',
+    guess: (who: string) => `Bài ${who} đang ra sao?`,
+    toss: 'Đoán trúng! Bỏ 1 lá của bạn xuống đáy',
+    expose: 'Đoán trật! Chọn 1 lá của bạn để lật ra',
+    sort: 'Lá bên trái ra trước. Bỏ mấy lá xuống đáy thì rút bấy nhiêu lá',
+    sortBlind: (who: string) => `Chọn giùm ${who}, không được xem đâu! Bỏ mấy lá thì họ rút bấy nhiêu`,
     draft: 'Chọn kỹ năng cho ván này',
     draftHost: 'Ván này bạn làm cái.',
     draftUnder: (host: string) => `Ván này ${host} làm cái.`,
@@ -274,6 +388,24 @@ export const vi = {
     wasFake: (skill: string) => `${skill} GÌ ĐÂU, ĐỒ GIẢ ĐÓ!`,
     rematch: (name: string) => `${name} ĐÒI ĐÁNH LẠI!`,
     hostAgain: (name: string) => `NHÀ CÁI ${name} XÉT TIẾP`,
+    crushPicked: 'ĐÃ CÓ NGƯỜI ĐỂ THƯƠNG',
+    crushShown: (name: string) => `${name} LÀ CRUSH ĐÓ!`,
+    haunted: 'DÍNH BÙA!',
+    possessed: {
+      hit: (name: string) => `${name} BỊ ÉP RÚT!`,
+      skill: (name: string) => `${name} BỊ ÉP DÙNG KỸ NĂNG!`,
+      battle: (name: string) => `${name} BỊ ÉP XÉT BÀI!`,
+      none: 'BÙA RỚT, KHÔNG SAO CẢ',
+    },
+    duelOn: 'KHÔ MÁU THÌ KHÔ MÁU!',
+    duelOff: (name: string) => `${name} CHẠY MẤT DÉP!`,
+    scythe: 'LƯỠI HÁI ĐANG CHỜ...',
+    nobody: 'HÔM NAY THA CHO ĐÓ',
+    severed: 'LẤY LUÔN ĐẦU NÀY!',
+    usesLost: 'KỸ NĂNG BỊ HUỶ!',
+    usesHidden: `QUẮC RỒI, +${bustUses} BÙA!`,
+    onlyYou: 'Chỉ mình bạn biết',
+    sorted: (bottom: number) => (bottom === 0 ? 'ĐỂ YÊN HẾT TRÊN ĐẦU' : `${bottom} LÁ XUỐNG ĐÁY`),
   },
 
   log: {
@@ -301,7 +433,27 @@ export const vi = {
     rematch: (who: string) => `${who} nhận 2 lá mới, đánh lại với nhà cái`,
     battle: (a: string, av: number, b: string, bv: number) => `${a} ${av} : ${bv} ${b}`,
     half: (total: number) => `, tính nửa của ${total}`,
-    deck: (who: string) => `${who} ngó trước ${foresight} lá`,
+    crushPicked: (who: string) => `${who} đã chọn crush`,
+    crush: (who: string, crush: string) => `Crush của ${who} là ${crush}!`,
+    talisman: (by: string, who: string) => `${by} dán bùa lên ${who}`,
+    possessed: { hit: (who: string) => `${who} bị ép rút bài`, skill: (who: string) => `${who} bị ép dùng kỹ năng`, battle: (who: string) => `${who} bị ép xét bài` },
+    talismanOff: (who: string) => `Bùa trên người ${who} rớt mất`,
+    struckOut: (who: string) => `1 lá của ${who} bị xoá về 0`,
+    fake: (who: string) => `${who} nhận 1 lá A giả`,
+    fakeGone: (who: string) => `Lá A giả của ${who} tan biến`,
+    duelOn: (who: string, by: string) => `${who} nhận kèo khô máu với ${by}`,
+    duelOff: (who: string) => `${who} không dám khô máu`,
+    duel: (a: string, av: number, b: string, bv: number) => `Khô máu: ${a} ${av} : ${bv} ${b}`,
+    paid: (from: string, to: string, n: number) => `${from} mất ${n} điểm cho ${to}`,
+    scythe: (who: string) => `${who} giơ lưỡi hái lên`,
+    cut: (who: string, card: string) => `${who} bị chém lá ${card}`,
+    spared: 'Lưỡi hái không chém ai',
+    severed: (who: string) => `${who} lấy 1 lá bị chém`,
+    accused: { bust: (who: string, whom: string) => `${who} đoán ${whom} quắc`, alive: (who: string, whom: string) => `${who} đoán ${whom} chưa quắc`, liar: (who: string, whom: string) => `${who} đoán ${whom} là Quyết Đấu` },
+    verdict: (right: boolean) => (right ? ': trúng!' : ': trật!'),
+    usesLost: (who: string) => `Kỹ năng của ${who} bị huỷ`,
+    sorted: (who: string, n: number) => (n === 0 ? `${who} để yên bộ bài` : `${who} bỏ ${n} lá xuống đáy, rút ${n} lá`),
+    deck: (who: string) => `${who} ngó đầu bộ bài`,
     minigame: (game: string, list: string) => `${game}: ${list}`,
   },
 

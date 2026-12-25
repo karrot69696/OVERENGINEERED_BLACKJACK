@@ -26,6 +26,11 @@ const at = (m: Match, seat: Seat) => buttons(askFor(m, seat) as TableAsk, viewOf
 /** Taps a choice together on the table and confirms it, the way fingers do. */
 function make({ controls, press }: ReturnType<typeof buttons>, choice: Choice): void {
   if (choice.kind === 'mode') return press(choice.mode);
+  if (choice.kind === 'sort') {
+    for (const card of choice.bottom) controls.place(card);
+    const { top, bottom } = controls.sorting!;
+    if (`${top}|${bottom}` !== `${choice.top}|${choice.bottom}`) press('turn');
+  }
   if (choice.kind === 'card' && !controls.cards.includes(choice.card)) controls.tapCard(choice.card);
   if (choice.kind === 'seats') {
     for (const seat of [...controls.seats]) if (!choice.seats.includes(seat)) controls.tapSeat(seat);
@@ -37,7 +42,7 @@ function make({ controls, press }: ReturnType<typeof buttons>, choice: Choice): 
 it('in whole matches, every question has words and every choice can be made by tapping', () => {
   const random = dice(77);
   const met = new Set<string>();
-  for (let seed = 100; seed < 130; seed++) {
+  for (let seed = 100; seed < 150; seed++) {
     for (const { match, output } of playMatch(seed, { wild: 0.7 })) {
       for (const { event } of output) {
         const line = logLine(event, nameOf);
@@ -79,9 +84,10 @@ it('in whole matches, every question has words and every choice can be made by t
     }
   }
   expect([...met].sort()).toEqual([
-    'boost', 'borrow', 'drop', 'lend', 'pool',
-    'react batBai', 'react beLai', 'react latKeo', 'react quayXe', 'reveal', 'take',
-    'turn anhEm', 'turn choVay', 'turn daoLua', 'turn gatGio', 'turn hackNao', 'turn liDon', 'turn quayXe', 'turn traHang',
+    'boost', 'borrow', 'claim', 'crush', 'drop', 'duel', 'expose', 'give', 'guess', 'lend', 'pool', 'puppet',
+    'react batBai', 'react beLai', 'react latKeo', 'react quayXe', 'react quyNhap', 'reveal', 'sort', 'stake', 'take', 'toss', 'trade',
+    'turn anhEm', 'turn bienHinh', 'turn chemDau', 'turn chiemHuu', 'turn choVay', 'turn daoLua', 'turn gatGio', 'turn hackNao', 'turn khoMau',
+    'turn liDon', 'turn quayXe', 'turn quyNhap', 'turn suyLuan', 'turn tienTri', 'turn traHang', 'turn xoaSo',
   ]);
 });
 

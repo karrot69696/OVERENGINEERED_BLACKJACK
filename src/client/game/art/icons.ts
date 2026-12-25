@@ -21,6 +21,14 @@ export const SKILL_COLOUR: Record<SkillId, string> = {
   batBai: '#b9cbe0',
   liDon: '#ff6b6b',
   anhEm: '#f0338f',
+  chiemHuu: '#4f6bd8',
+  quyNhap: '#c8353f',
+  xoaSo: '#ff7a2e',
+  bienHinh: '#c77dff',
+  khoMau: '#9b4dff',
+  chemDau: '#a8dcea',
+  suyLuan: '#d9a520',
+  tienTri: '#5cc7c0',
 };
 
 const ART = {

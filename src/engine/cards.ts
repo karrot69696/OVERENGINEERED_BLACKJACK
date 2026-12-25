@@ -19,7 +19,15 @@ export function freshDeck(): Face[] {
 /** Stable key for a printed card. The deck holds exactly one of each. */
 export const faceKey = (f: Face): string => `${f.rank}${f.suit}`;
 
-type Card = { face: Face; bonus: number };
+/** As it lies on the table: with what skills have done to it. */
+export interface Played {
+  face: Face;
+  bonus: number;
+  /** Struck out by Xoá Sổ: worth nothing, whatever is added to it. */
+  zero?: true;
+  /** Made by Biến Hình: an ace that is not from the deck and never goes there. */
+  fake?: true;
+}
 
 /**
  * Best total for a hand. Each ace counts as 11, 10 or 1, whichever gives the
@@ -28,10 +36,11 @@ type Card = { face: Face; bonus: number };
  * The original resolved aces one at a time, so A + A + K came out as 22. Trying
  * every split of the aces gives the 21 the rules promise.
  */
-export function handValue(cards: readonly Card[], limit = BUST_OVER): number {
+export function handValue(cards: readonly Played[], limit = BUST_OVER): number {
   let fixed = 0;
   let aces = 0;
-  for (const { face, bonus } of cards) {
+  for (const { face, bonus, zero } of cards) {
+    if (zero) continue;
     if (face.rank === 1) aces++;
     else fixed += Math.min(face.rank, 10);
     fixed += bonus;
@@ -53,13 +62,24 @@ export const HALF_LIMIT = BUST_OVER * 2 + 1;
  * What a hand counts for in a battle, and what its cards add up to. Halved, its
  * aces go for the best half, which can be a different total than usual.
  */
-export function battleValue(cards: readonly Card[], halved: boolean): { value: number; total: number } {
+export function battleValue(cards: readonly Played[], halved: boolean): { value: number; total: number } {
   const total = handValue(cards, halved ? HALF_LIMIT : BUST_OVER);
   return { value: halved ? Math.floor(total / 2) : total, total };
 }
 
 /** One card on its own, with J, Q and K as 10. */
-export const cardValue = ({ face, bonus }: Card, ace: 1 | 11): number => (face.rank === 1 ? ace : Math.min(face.rank, 10)) + bonus;
+export const cardValue = ({ face, bonus, zero }: Played, ace: 1 | 11): number => (zero ? 0 : (face.rank === 1 ? ace : Math.min(face.rank, 10)) + bonus);
+
+/** What it is worth in a Giao Kèo: J, Q and K go on to 11, 12, 13, and earlier changes count. */
+export const strengthOf = ({ face, bonus, zero }: Played): number => (zero ? 0 : face.rank + bonus);
+
+/** The hand that pays on the spot, if this is one. A fake ace adds to the total, but it is no card. */
+export function bonusHand(cards: readonly Played[]): 'blackjack' | 'fiveCards' | null {
+  if (handValue(cards) > BUST_OVER) return null;
+  const real = cards.filter((c) => !c.fake);
+  if (real.length === 2 && handValue(real) === BUST_OVER && !real.some((c) => c.zero)) return 'blackjack';
+  return real.length === 5 ? 'fiveCards' : null;
+}
 
 /** Counts per rank, for comparing and searching hands regardless of order or suit. */
 export function countRanks(ranks: readonly Rank[]): Map<Rank, number> {

@@ -85,7 +85,7 @@ export function Console({ game, view, coach }: { game: Game; view: Snapshot; coa
   const { panel } = view;
   const you = view.room!.you;
   const { hand, halved } = you === null ? { hand: [], halved: false } : view.table!.seats[you]!;
-  const sum = hand.length > 0 && hand.every((c) => c.face) ? battleValue(hand.map((c) => ({ face: c.face!, bonus: c.bonus })), halved) : null;
+  const sum = hand.length > 0 && hand.every((c) => c.face) ? battleValue(hand.map((c) => ({ ...c, face: c.face! })), halved) : null;
   const hint = panel ? (
     <p className="hint">{panel.hint}</p>
   ) : (
@@ -143,7 +143,7 @@ export function Skills({ game, view, inspected }: { game: Game; view: Snapshot; 
   const read = inspect === null ? null : seats[inspect];
   return (
     <>
-      {mine && !onStage(view) && (
+      {mine && !onStage(view) && view.showing !== 'scytheSwung' && (
         <button type="button" className="my-skill panel" style={{ right: bounds.right + 90, '--tone': SKILL_COLOUR[mine.skill] } as React.CSSProperties} onClick={() => inspected.set(you)}>
           <span className="crest"><Face id={mine.skill} size={34} /></span>
           <b>{vi.skills[mine.skill].name}</b>

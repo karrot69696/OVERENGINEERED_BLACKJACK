@@ -31,7 +31,8 @@ const id = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
 const Choice = v.variant('kind', [
   v.strictObject({ kind: v.literal('card'), card: id }),
   v.strictObject({ kind: v.literal('seats'), seats: v.pipe(v.array(seat), v.maxLength(SEATS)) }),
-  v.strictObject({ kind: v.literal('mode'), mode: v.picklist(['snapshot', 'rewind']) }),
+  v.strictObject({ kind: v.literal('mode'), mode: v.picklist(['snapshot', 'rewind', 'raise', 'light', 'accept', 'fold', 'hit', 'skill', 'battle', 'bust', 'alive', 'liar']) }),
+  v.strictObject({ kind: v.literal('sort'), top: v.pipe(v.array(id), v.maxLength(8)), bottom: v.pipe(v.array(id), v.maxLength(8)) }),
 ]);
 
 const Answer = v.variant('do', [
@@ -50,8 +51,15 @@ const Run = v.strictObject({
   tick: count, x: metres, y: metres, vy: metres, grounded: v.boolean(), down: count, hang: count, early: count, flag: count, best: metres, crashes: count, steered: v.boolean(),
 });
 
-/** For trying out the minigames: the leader gets the skill for them in every round, or nobody ever does. They can be made shorter, too. */
-const Rig = v.strictObject({ deal: v.nullable(v.picklist([...MINIGAME_IDS, 'any', 'never'])), playMs: v.optional(count) });
+/**
+ * For trying out the minigames: the leader gets the skill for them in every round, or nobody ever does. They can be made
+ * shorter, too. `gifts` does the same for any skill, seat by seat.
+ */
+const Rig = v.strictObject({
+  deal: v.nullable(v.picklist([...MINIGAME_IDS, 'any', 'never'])),
+  playMs: v.optional(count),
+  gifts: v.optional(v.pipe(v.array(v.nullable(v.picklist(SKILL_IDS))), v.maxLength(SEATS))),
+});
 export type Rig = v.InferOutput<typeof Rig>;
 
 const AskTime = v.picklist(ASK_TIMES);

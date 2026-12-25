@@ -20,6 +20,7 @@ await document.fonts.load('16px "LastDeal Pixel"', 'Ắ');
 let game!: Game;
 const stage = await Stage.create(document.getElementById('table')!, {
   onCard: (id) => game.tapCard(id),
+  onPeeked: (index) => game.tapPeeked(index),
   onSeat: (seat) => {
     if (!game.tapSeat(seat) && !game.plain) inspected.set(seat);
   },

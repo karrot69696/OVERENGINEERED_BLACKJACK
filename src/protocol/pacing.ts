@@ -7,6 +7,18 @@
  */
 import type { TableEvent } from '../engine/index.ts';
 
+/**
+ * The two big effects, beat by beat. The server only needs the sum of each, and plays no part in them: it has settled
+ * everything before the first beat, and no browser can make it wait longer than this.
+ */
+export const EFFECTS = {
+  /** Chém Đầu. She has the same time for her walk past two players as for one past four. */
+  scythe: { enter: 600, walk: 2200, windUp: 450, slash: 200, freeze: 150, fall: 700, leave: 500 },
+  /** Biến Hình: the wand, the trail to whoever gets the ace, the spin in the air, and the landing. */
+  star: { wand: 450, trail: 350, spin: 450, land: 250 },
+} as const;
+const lengthOf = (beats: Readonly<Record<string, number>>): number => Object.values(beats).reduce((a, b) => a + b);
+
 export function durationOf(e: TableEvent): number {
   switch (e.t) {
     case 'roundStarted':
@@ -45,7 +57,7 @@ export function durationOf(e: TableEvent): number {
     case 'cardsSwapped':
       return 950;
     case 'cardsRevealed':
-      return { battle: 700, skill: 1100, blackjack: 1500, fiveCards: 1700 }[e.reason];
+      return { battle: 700, skill: 1100, blackjack: 1500, fiveCards: 1700, expose: 1000 }[e.reason];
     case 'cardsHidden':
       return 400;
     case 'cardBoosted':
@@ -62,6 +74,46 @@ export function durationOf(e: TableEvent): number {
       return e.mode === 'snapshot' ? 500 : 1000;
     case 'skillCancelled':
       return 1300;
+    case 'pointsMoved':
+      return 1100;
+    case 'cardVoided':
+      return 1000;
+    case 'fakeAdded':
+      return lengthOf(EFFECTS.star);
+    case 'fakeBroken':
+      return 600;
+    case 'crushPicked':
+      return 500;
+    case 'crushShown':
+      return 1100;
+    case 'talismanSet':
+      return 900;
+    case 'possessed':
+      return 1200;
+    case 'duelAnswered':
+      return 1100;
+    case 'battleFolded':
+      return 1100;
+    case 'duelStarted':
+      return 900;
+    case 'duelResolved':
+      return 2900;
+    case 'scytheRaised':
+      return 700;
+    case 'scytheSwung':
+      return lengthOf(EFFECTS.scythe);
+    case 'severedTaken':
+      return 900;
+    case 'severedBuried':
+      return 450;
+    case 'accused':
+      return 1900;
+    case 'usesLost':
+      return 900;
+    case 'usesHidden':
+      return 0; // a pause would tell the others that something is up
+    case 'deckSorted':
+      return 900;
     case 'unmasked':
       return 2800;
     case 'rematch':

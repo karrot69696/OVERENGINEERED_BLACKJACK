@@ -44,6 +44,9 @@ export class Controls {
   cards: number[] = [];
   seats: Seat[] = [];
   #skill: SkillId | null = null;
+  /** Tiên Tri: the cards in the order they would come, and those that go under the deck. */
+  #order: number[] = [];
+  #low = new Set<number>();
   readonly #changed: () => void;
   readonly #answer: (ask: TableAsk, answer: TableAnswer) => void;
 
@@ -67,6 +70,8 @@ export class Controls {
     this.seats = [];
     this.#skill = null;
     const spec = this.spec;
+    this.#low.clear();
+    this.#order = spec?.kind === 'sort' ? [...Array(spec.count).keys()] : [];
     if (spec?.kind === 'card' && spec.cards.length === 1) this.cards = [...spec.cards];
     if (spec?.kind === 'seats' && spec.seats.length === (spec.atLeast ?? spec.count)) this.seats = [...spec.seats];
   }
@@ -131,7 +136,21 @@ export class Controls {
         return enough(spec, this.seats) ? { kind: 'seats', seats: this.seats } : null;
       case 'mode':
         return null; // every mode has a button of its own
+      case 'sort':
+        return { kind: 'sort', ...this.sorting! };
     }
+  }
+
+  get sorting(): { top: number[]; bottom: number[] } | null {
+    if (this.spec?.kind !== 'sort') return null;
+    return { top: this.#order.filter((i) => !this.#low.has(i)), bottom: this.#order.filter((i) => this.#low.has(i)) };
+  }
+
+  /** From the top to the bottom, or back. */
+  place(index: number): void {
+    if (this.spec?.kind !== 'sort') return;
+    if (!this.#low.delete(index)) this.#low.add(index);
+    this.#changed();
   }
 
   #confirm(): void {
@@ -171,8 +190,8 @@ export class Controls {
     const skill = ask.kind === 'action' ? onHand(this.#table!.seats[ask.seat]!).skill : ask.skill;
     const buttons = this.#picking(skill);
     if (ask.kind === 'action') buttons.push({ id: 'cancel', label: vi.buttons.cancel, tone: 'quiet', key: 'Escape', press: () => this.#open('open') });
-    if (ask.kind === 'react') buttons.push({ id: 'pass', label: vi.buttons.skip, tone: 'quiet', key: 'Escape', press: () => this.#send({ do: 'pass' }) });
-    return { hint: this.#hint(ask, skill), buttons, canMute: ask.kind === 'react' };
+    if (ask.kind === 'react' || (ask.kind === 'pick' && ask.optional)) buttons.push({ id: 'pass', label: vi.buttons.skip, tone: 'quiet', key: 'Escape', press: () => this.#send({ do: 'pass' }) });
+    return { hint: this.#hint(ask, skill), buttons, canMute: ask.kind === 'react' && ask.puppet === undefined };
   }
 
   /** Which skill to play with. Choosing it and being sure are two steps here as well. */
@@ -210,18 +229,40 @@ export class Controls {
     const ask = this.#ask!;
     const { spec } = this;
     if (spec?.kind === 'mode') {
+      const { modes } = vi;
+      const own = { label: vi.skills[skill].confirm, tone: 'skill', skill } as const;
+      const puppet = 'puppet' in ask && ask.puppet !== undefined ? this.#table!.seats[ask.puppet]! : null;
       const looks: Record<TimeMode, Pick<Button, 'label' | 'tone' | 'key' | 'skill'>> = {
-        snapshot: { label: vi.buttons.snapshot, tone: 'go', key: 'l' },
-        rewind: { label: vi.skills[skill].confirm, tone: 'skill', key: 'r', skill },
+        snapshot: { label: modes.snapshot, tone: 'go', key: 'l' },
+        rewind: { ...own, key: 'r' },
+        raise: { ...own, key: 'Enter' },
+        light: { ...own, key: 'Enter' },
+        accept: { label: modes.accept, tone: 'battle', key: 'Enter' },
+        fold: { label: modes.fold, tone: 'quiet', key: 'Escape' },
+        hit: { label: modes.hit, tone: 'hit', key: 'r' },
+        skill: { label: modes.skill, tone: 'skill', key: 's', ...(puppet && { skill: onHand(puppet).skill }) },
+        battle: { label: modes.battle, tone: 'battle', key: 'd' },
+        bust: { label: modes.bust, tone: 'battle', key: '1' },
+        alive: { label: modes.alive, tone: 'go', key: '2' },
+        liar: { label: modes.liar, tone: 'stand', key: '3' },
       };
       const buttons: Button[] = spec.modes.map((mode) => ({ id: mode, press: () => this.#choose({ kind: 'mode', mode }), ...looks[mode] }));
       if (this.#fake) buttons.push({ id: 'rewind', press: () => {}, blocked: vi.disguise.blocked, ...looks.rewind });
       return buttons;
     }
+    if (spec?.kind === 'sort') {
+      const { top, bottom } = this.sorting!;
+      const all = this.#order.toSorted((a, b) => a - b);
+      const faces = (ask.kind === 'pick' && ask.faces) || [];
+      const buttons = all.map((i): Button => ({ id: `place-${i}`, label: vi.buttons.place(faces[i] ? RANK_TEXT[faces[i].rank] : String(i + 1), this.#low.has(i)), tone: this.#low.has(i) ? 'battle' : 'go', key: String(i + 1), press: () => this.place(i) }));
+      if (top.length > 1 || bottom.length > 1) buttons.push({ id: 'turn', label: vi.buttons.turnAround, tone: 'quiet', key: 't', press: () => (this.#order.reverse(), this.#changed()) });
+      buttons.push({ id: 'confirm', label: vi.buttons.sort(bottom.length), tone: 'hit', key: 'Enter', press: () => this.#confirm() });
+      return buttons;
+    }
     const label =
       this.#mode === 'battle'
         ? this.seats.length > 0 ? vi.buttons.battleWith(this.#names(this.seats[0]!).toUpperCase()) : vi.buttons.battle
-        : ask.kind === 'pick' ? vi.buttons[ask.step] : vi.skills[skill].confirm;
+        : ask.kind === 'pick' && ask.step !== 'sort' ? vi.buttons[ask.step] : vi.skills[skill].confirm;
     return [
       {
         id: 'confirm', label, tone: this.#mode === 'battle' ? 'battle' : 'go', key: 'Enter',
@@ -232,6 +273,9 @@ export class Controls {
 
   #hint(ask: Exclude<TableAsk, DraftAsk>, skill: SkillId): string {
     if (this.#mode === 'battle') return vi.hints.pickFoe;
+    if (ask.kind === 'react' && ask.puppet !== undefined) return vi.hints.possess(this.#names(ask.puppet));
+    if (skill === 'quyNhap' && ask.kind === 'react' && !ask.decoy && ask.choices.kind === 'seats') return vi.hints.talisman(this.#names(ask.choices.seats[0]!));
+    if (skill === 'quyNhap' && this.#table!.seats[ask.seat]!.skill === skill && this.#fake) return vi.hints.noTalisman;
     if (this.#fake) return ask.kind === 'action' ? vi.disguise.save : vi.disguise.react(vi.skills[skill].name);
     if (ask.kind === 'pick') return this.#step(ask);
     const { about = null, against } = ask.kind === 'react' ? ask : {};
@@ -249,9 +293,31 @@ export class Controls {
     });
   }
 
-  #step({ step, by, seat, choices }: PickAsk): string {
+  #step({ step, by, seat, choices, skill, target, puppet }: PickAsk): string {
     const who = this.#names(by);
+    if (puppet !== undefined) {
+      const whom = this.#names(puppet);
+      if (step === 'sort') return vi.hints.sortBlind(whom);
+      if (step === 'puppet') return skill === 'quyNhap' ? vi.hints.puppetFoe(whom) : vi.hints.puppet(whom, vi.skills[skill].name);
+      if (choices.kind === 'card') return vi.hints.puppetCard(whom);
+    }
     switch (step) {
+      case 'puppet':
+        return '';
+      case 'trade':
+        return vi.hints.trade(by === seat ? null : who);
+      case 'duel':
+      case 'stake':
+        return vi.hints[step](who);
+      case 'guess':
+        return vi.hints.guess(this.#names(target!));
+      case 'crush':
+      case 'claim':
+      case 'give':
+      case 'toss':
+      case 'expose':
+      case 'sort':
+        return vi.hints[step];
       case 'reveal':
         return vi.hints.reveal(who);
       case 'boost':

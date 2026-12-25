@@ -53,6 +53,40 @@ export function describe(e: TableEvent, name: (seat: Seat) => string): { text: s
       return line(vi.log.refused[e.hand]);
     case 'deckPeeked':
       return line(vi.log.deck(name(e.viewer)));
+    case 'pointsMoved':
+      return line(vi.log.paid(name(e.from), name(e.to), e.amount));
+    case 'crushPicked':
+      return line(vi.log.crushPicked(name(e.seat)));
+    case 'crushShown':
+      return line(vi.log.crush(name(e.seat), name(e.target)), true);
+    case 'talismanSet':
+      return line(vi.log.talisman(name(e.by), name(e.seat)));
+    case 'possessed':
+      return line((e.deed ? vi.log.possessed[e.deed] : vi.log.talismanOff)(name(e.seat)), e.deed !== null);
+    case 'cardVoided':
+      return line(vi.log.struckOut(name(e.seat)));
+    case 'fakeAdded':
+      return line(vi.log.fake(name(e.seat)));
+    case 'fakeBroken':
+      return line(vi.log.fakeGone(name(e.seat)));
+    case 'duelAnswered':
+      return line(e.accepted ? vi.log.duelOn(name(e.seat), name(e.by)) : vi.log.duelOff(name(e.seat)));
+    case 'battleFolded':
+      return line(vi.log.duelOff(name(e.foe)));
+    case 'duelResolved':
+      return line(vi.log.duel(name(e.by), e.byValue, name(e.foe), e.foeValue), true);
+    case 'scytheRaised':
+      return line(vi.log.scythe(name(e.seat)), true);
+    case 'scytheSwung':
+      return line(e.cuts.length === 0 ? vi.log.spared : e.cuts.map((c) => vi.log.cut(name(c.seat), RANK_TEXT[c.face.rank])).join(', '), true);
+    case 'severedTaken':
+      return line(vi.log.severed(name(e.seat)));
+    case 'accused':
+      return line(vi.log.accused[e.guess](name(e.seat), name(e.target)) + vi.log.verdict(e.right), true);
+    case 'usesLost':
+      return line(vi.log.usesLost(name(e.seat)));
+    case 'deckSorted':
+      return line(vi.log.sorted(name(e.seat), e.bottom));
     case 'minigameEnded':
       return line(vi.log.minigame(vi.minigames[e.game].name, e.scores.map((n, seat) => `${name(seat)} ${vi.minigames[e.game].score(n)}`).join(', ')), true);
     default:

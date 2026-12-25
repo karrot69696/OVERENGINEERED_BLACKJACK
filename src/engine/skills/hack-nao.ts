@@ -1,7 +1,5 @@
+import { strengthOf } from '../cards.ts';
 import { cardIds, cardIn, seatsIn, type KnownCard, type Skill } from '../skill.ts';
-
-/** Ace is 1, J Q K are 11 12 13, and earlier boosts count, so boosts can snowball. */
-const strength = (c: KnownCard): number => c.face.rank + c.bonus;
 
 /**
  * Giao Kèo: two players each reveal a card. You pick one of the
@@ -30,7 +28,7 @@ export const hackNao: Skill = {
       const [boosted] = yield* g.askEach([
         { seat: g.me, step: 'boost', choices: { kind: 'card', cards: pair } },
       ]);
-      g.boost(cardIn(boosted), Math.abs(strength(a) - strength(b)));
+      g.boost(cardIn(boosted), Math.abs(strengthOf(a) - strengthOf(b)));
       g.hide(wereHidden);
     },
   },

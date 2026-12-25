@@ -96,6 +96,16 @@ export class Pix {
     return this;
   }
 
+  /** Puts an edge of one pixel around everything drawn so far. */
+  edge(colour: string): this {
+    const { data } = this.ctx.getImageData(0, 0, this.w, this.h);
+    const on = (x: number, y: number): boolean => x >= 0 && y >= 0 && x < this.w && y < this.h && data[(y * this.w + x) * 4 + 3]! > 0;
+    for (let y = 0; y < this.h; y++) {
+      for (let x = 0; x < this.w; x++) if (!on(x, y) && (on(x - 1, y) || on(x + 1, y) || on(x, y - 1) || on(x, y + 1))) this.dot(x, y, colour);
+    }
+    return this;
+  }
+
   draw(other: Pix, x: number, y: number): this {
     this.ctx.drawImage(other.canvas, x, y);
     return this;

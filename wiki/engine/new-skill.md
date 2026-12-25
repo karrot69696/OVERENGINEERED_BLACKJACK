@@ -45,6 +45,17 @@ To ask **yes or no**, offer a single option. It is already selected, so the play
 | that the host never gets it (`neverHost`), or that it hides behind others (`disguises`) | [liDon](../../src/engine/skills/li-don.ts) |
 | that anything from one player to a few may be chosen (`atLeast`) | [daoLua](../../src/engine/skills/dao-lua.ts) |
 
+| that something happens once a round at most (`once`) | [chiemHuu](../../src/engine/skills/chiem-huu.ts) |
+| that it asks even somebody without uses, because being asked would tell the others something (`bluff`) | [quyNhap](../../src/engine/skills/quy-nhap.ts) |
+
+It can also listen for two moments that are not events, because nothing changes on the table: `turnNext`, right before a turn,
+and `battleClosed`, once a battle is over for good.
+
+## Trying it out
+
+In a room on the computer the game is made on, the leader can choose which skill they are dealt, under *Thử kỹ năng*. A test
+does the same with `gifts` in the rules.
+
 ## When it needs something the game cannot do yet
 
 | It needs | Add | `npm run typecheck` then asks for |
@@ -62,5 +73,8 @@ To ask **yes or no**, offer a single option. It is already selected, so the play
 - [peekDeck](../../src/engine/skill.ts) shows its owner the next cards and waits until they have seen enough. That is a
   question too, with "go on" as its only answer, so bots and time running out need nothing special.
 - A reaction can be skipped. A question halfway cannot. When time runs out its `fallback` is taken, or else chance decides.
+- [Quỷ Nhập](../game/skills.md#quỷ-nhập) can make somebody use any skill. Every question that skill asks its owner goes to
+  another player then, who cannot see the cards. So a question whose list of cards says something about them needs a `blind` one
+  as well: [choVay](../../src/engine/skills/cho-vay.ts) is the example.
 - Not checked by the compiler, because not everything needs one: a line in the log
   ([describe](../../src/client/game/log.ts)) and a hint above the buttons ([#hint](../../src/client/game/controls.ts)).

@@ -5,15 +5,18 @@
  */
 import { Application, Container, Sprite, Texture } from 'pixi.js';
 import {
-  battleValue, BUST_OVER, DEFAULT_RULES, HALF_LIMIT, handValue, type Disguise, type EventOf, type Face, type Seat, type SkillId, type Table, type TableCard, type TableEvent,
+  battleValue, BUST_OVER, DEFAULT_RULES, HALF_LIMIT, handValue, type Disguise, type EventOf, type Face, type Played, type Seat, type SkillId, type Table, type TableCard, type TableEvent,
 } from '../../engine/index.ts';
 import type { SeatView as SeatInfo } from '../../protocol/messages.ts';
 import { sfx } from '../audio/sfx.ts';
 import { vi } from '../i18n/vi.ts';
+import { EFFECTS } from '../../protocol/pacing.ts';
+import { isCalm } from '../settings.ts';
 import { SKILL_COLOUR } from './art/icons.ts';
 import { C, hex } from './art/palette.ts';
 import { sunburst } from './art/light.ts';
 import { portrait } from './art/portraits.ts';
+import { link, scythe, talisman, wand } from './art/props.ts';
 import { Background } from './background.ts';
 import { CardView, type Spot } from './cardView.ts';
 import { Fx, type Point } from './fx.ts';
@@ -23,6 +26,7 @@ import {
 import type { Person } from './minigame/cube.ts';
 import type { Contest } from './minigame/contest.ts';
 import { Show } from './minigame/show.ts';
+import { Reaper, REAPER_BEATS } from './reaper.ts';
 import { SeatView } from './seatView.ts';
 import { clamp } from './spring.ts';
 import { PixelText, popIn, type TextLook } from './text.ts';
@@ -44,6 +48,8 @@ export interface StageView {
   about: number | null;
   /** The top of the deck, while you are being shown it. Blank for somebody who only pretends to look. */
   peek: readonly (Face | null)[] | null;
+  /** Tiên Tri is sorting those cards: which go back on top, and which to the bottom, by their number. */
+  sorting: { top: readonly number[]; bottom: readonly number[] } | null;
   clocks: readonly { seat: Seat; ends: number; ms: number }[];
   /** The minigame that hides the table, until its results have been shown. */
   contest: Contest | null;
@@ -52,16 +58,22 @@ export interface StageView {
 export interface StageHooks {
   onCard(id: number): void;
   onSeat(seat: Seat): void;
+  /** One of the cards held up from the deck, by its number. */
+  onPeeked(index: number): void;
 }
 
 const NOTHING: StageView = {
-  table: null, you: null, seats: [], plain: false, goal: 0, cards: new Set(), targets: new Set(), chosenCards: [], chosenSeats: [], about: null, peek: null, clocks: [], contest: null,
+  table: null, you: null, seats: [], plain: false, goal: 0, cards: new Set(), targets: new Set(), chosenCards: [], chosenSeats: [], about: null, peek: null, sorting: null, clocks: [], contest: null,
 };
+/** Biến Hình's colours. */
+const STARS = [C.gold, C.pink, C.cream, C.violet] as const;
 const WARM: [number, number, number] = [1, 0.85, 0.35];
 const COOL: [number, number, number] = [0.35, 0.8, 1];
 /** Events that belong to a battle, or to cards held up for everyone, without ending it. */
-const DURING_BATTLE = new Set<TableEvent['t']>(['cardsRevealed', 'battleResolved', 'pointsGained']);
+const DURING_BATTLE = new Set<TableEvent['t']>(['cardsRevealed', 'battleResolved', 'duelResolved', 'pointsGained', 'pointsMoved']);
 const DURING_SHOW = new Set<TableEvent['t']>(['cardsRevealed', 'cardBoosted', 'pointsLent', 'thinking']);
+/** What a card counts for, for somebody who can see its face. */
+const played = (c: TableCard): Played => ({ ...c, face: c.face! });
 /** In a minigame everyone is a cube in the colour of their place at the table. */
 const TEAM: Record<Place, Omit<Person, 'name' | 'portrait'>> = {
   me: { colour: C.gold, shade: C.amber, suit: 'D' },
@@ -138,6 +150,16 @@ export class Stage {
   /** From the moment they get up until they are back in their seat. */
   #entrance: Entrance | null = null;
   #peeked: CardView[] = [];
+  /** Cards that an effect is about to move: they stay where they were in a hand until then, or out of sight if they had no place yet. */
+  #held = new Map<number, { seat: Seat; index: number; open: boolean } | null>();
+  /** Chém Đầu on her way: whom she passes, and what ends it. */
+  #scene: { lit: readonly Seat[]; end(): void } | null = null;
+  /** Whoever escaped her is choosing one of the cards she cut off. */
+  #claiming = false;
+  /** While a blade hits, everything stands still for this many seconds. */
+  #still = 0;
+  /** Her scythe, stuck in the table until she comes for it. */
+  #omen: Sprite | null = null;
   readonly #minigame = new Show(this.fx);
 
   private constructor(app: Application, hooks: StageHooks) {
@@ -193,25 +215,44 @@ export class Stage {
     this.#arrange();
     if (view.peek && this.#peeked.length === 0) this.#holdUp(view.peek);
     if (!view.peek && this.#peeked.length > 0) this.#putBack();
+    this.#sort();
     if (view.contest === this.#minigame.contest) return;
     if (view.contest) this.#minigame.open(view.contest, view.seats.map((s, seat) => ({ name: s.name, portrait: this.#face(seat), ...TEAM[this.#place(seat)] })), view.you);
     else this.#minigame.close();
   }
 
+  /** Call before the event is applied to the table. Some of them must not show until their effect has got that far. */
+  brace(e: TableEvent): void {
+    this.#endScene();
+    const { table } = this.#view;
+    if (!table) return;
+    if (e.t === 'fakeAdded') this.#held.set(e.cardId, null);
+    if (e.t === 'fakeBroken') this.#broken = e.cardId;
+    if (e.t === 'severedBuried') this.#broken = e.cards.find((c) => c.fake)?.cardId ?? null;
+    if (e.t !== 'scytheSwung') return;
+    for (const { seat, cardId } of e.cuts) {
+      const { hand } = table.seats[seat]!;
+      const index = hand.findIndex((c) => c.id === cardId);
+      this.#held.set(cardId, { seat, index, open: hand[index]!.faceUp });
+    }
+  }
+
   /** Has every card of this hand arrived? */
   landed(seat: Seat): boolean {
+    if (this.#held.size > 0) return false; // what the hand has become is still a secret
     return this.#view.table?.seats[seat]?.hand.every((c) => this.#cards.get(c.id)?.landed) ?? true;
   }
 
   /** Forget anything in progress. Used when the whole table arrives at once. */
   reset(table: Table | null): void {
     this.#later = [];
+    this.#endScene();
     for (const act of this.#acts.splice(0)) act.end();
     this.#endBattle();
     this.#endShow();
     this.#endShuffle();
     this.#endEntrance();
-    this.#choosing = false; // so that `show` sets it up again
+    this.#choosing = this.#claiming = false; // so that `show` sets it up again
     for (const card of this.#peeked.splice(0)) this.#discard(card);
     this.#veilTo(0);
     this.#thinking = null;
@@ -256,19 +297,31 @@ export class Stage {
       view.slab.dim = options.size > 0 && !can && !o.focus && !about ? 0.75 : 0;
     };
     const pile = poolSpots(this.#shuffling.size, true, b);
+    const cut = table.severed?.cards ?? [];
     table.seats.forEach((s, seat) => {
       const place = this.#place(seat);
       const fighting = this.#battle !== null && (seat === this.#battle.host || seat === this.#battle.foe);
+      const lit = this.#scene?.lit.includes(seat) ?? false;
+      const hand: (TableCard | null)[] = s.hand.filter((c) => !this.#held.has(c.id));
+      const kept = [...this.#held].flatMap(([id, from]) => (from?.seat === seat ? [{ id, ...from }] : []));
+      for (const { id, index } of kept) {
+        // Still theirs, for all we show. So it lies in the light with the others, or it would be plain to see which one it is.
+        hand.splice(index, 0, null);
+        alive.add(id);
+        const root = this.#cards.get(id)?.root;
+        if (lit && root && root.parent !== this.#focusLayer) this.#focusLayer.addChild(root);
+      }
       const spots = fighting
-        ? battleSpots(this.#side(seat), s.hand.length, b)
+        ? battleSpots(this.#side(seat), hand.length, b)
         : place === 'me'
-          ? mySpots(s.hand.length, b)
-          : theirSpots(place, s.hand.length, s.hand.some((c) => c.faceUp), b);
-      s.hand.forEach((card, i) => {
+          ? mySpots(hand.length, b)
+          : theirSpots(place, hand.length, s.hand.some((c) => c.faceUp) || kept.some((c) => c.open), b);
+      hand.forEach((card, i) => {
+        if (!card) return;
         const held = this.#showing.indexOf(card.id);
         const mixed = [...this.#shuffling].indexOf(card.id);
         const spot = held >= 0 ? showSpots(this.#showing.length, b)[held]! : mixed >= 0 ? pile[mixed]! : spots[i]!;
-        lay(card, spot, { own: seat === you && mixed < 0, focus: fighting || held >= 0, marked: !fighting || held >= 0, z: i });
+        lay(card, spot, { own: seat === you && mixed < 0, focus: fighting || lit || held >= 0, marked: !fighting || held >= 0, z: i });
       });
       this.#seat(seat, place === 'me' ? 'right' : place === 'top' ? 'center' : place, fighting);
       this.#total(seat, spots, fighting || place === 'me');
@@ -278,12 +331,20 @@ export class Stage {
     this.#chooseFromPool(pool !== null && pool.by === you && !taken);
     const row = !pool ? [] : this.#choosing ? showSpots(pool.cards.length, b) : poolSpots(pool.cards.length, taken, b);
     pool?.cards.forEach((card, i) => lay(card, row[i]!, { own: this.#choosing, focus: this.#choosing, marked: true, z: 40 + i }));
+    const severed = cut.filter((c) => !this.#held.has(c.id));
+    const claiming = severed.some((c) => options.has(c.id));
+    if (claiming !== this.#claiming) this.#veilTo((this.#claiming = claiming) ? 0.5 : 0);
+    const block = showSpots(severed.length, b);
+    severed.forEach((card, i) => lay(card, { ...block[i]!, scale: 0.82, lift: 10 }, { own: true, focus: claiming || this.#scene !== null, marked: true, z: 40 + i }));
     for (const [id, card] of this.#cards) {
       if (alive.has(id)) continue;
       if (this.#pooled.has(id)) this.#cards.delete(id), card.destroy(); // shuffled: another one comes out of the pile for it
       else this.#leave(id, card);
     }
     this.#pooled = new Set(pool?.cards.map((c) => c.id));
+    this.#omen ??= this.#seatLayer.addChildAt(new Sprite({ texture: scythe(), anchor: { x: 0.35, y: 0.6 }, scale: 0.75 }), 0);
+    this.#omen.visible = table.scythe !== null;
+    this.#omen.position.set(arena(b).x, arena(b).y);
     this.#deckCount.set(String(table.deckCount));
     this.#deck.forEach((d, i) => (d.root.visible = table.deckCount > i * 8));
   }
@@ -334,8 +395,11 @@ export class Stage {
       acting: table!.turn === seat,
       battled: s.battled && table!.phase === 'host' && !entrance, // no tag over a face that everyone should see
       status: entrance ? 'waiting' : s.status,
-      bust: open && battleValue(s.hand.map((c) => ({ face: c.face!, bonus: c.bonus })), s.halved).value > BUST_OVER,
+      bust: open && battleValue(s.hand.map(played), s.halved).value > BUST_OVER,
       snapshot: s.snapshot !== null,
+      talisman: s.talisman !== null,
+      crush: table!.seats.some((o) => o.crush?.seat === seat),
+      duel: s.duel !== null || table!.seats.some((o) => o.duel === seat),
       side,
     });
     const throne = entrance?.forward ? throneSpot(this.bounds, this.scale) : null;
@@ -351,9 +415,10 @@ export class Stage {
 
   /** What is known of someone else's total, above their cards. */
   #total(seat: Seat, spots: readonly Point[], hide: boolean): void {
+    if (this.#held.size > 0) return; // the old one stays until the cards have moved
     const text = (this.#totals[seat] ??= this.#totalLayer.addChild(new PixelText('')));
     const { hand, halved } = this.#view.table!.seats[seat]!;
-    const seen = hand.flatMap((c) => (c.face ? [{ face: c.face, bonus: c.bonus }] : []));
+    const seen = hand.filter((c) => c.face).map(played);
     text.visible = !hide && hand.length > 0 && (seen.length > 0 || halved);
     if (!text.visible) return;
     const { value, total } = battleValue(seen, halved);
@@ -389,9 +454,22 @@ export class Stage {
     view.root.eventMode = 'none';
     view.hover(false);
     view.slab.outline.on = false;
+    if (id === this.#broken) return this.#burst(view);
     view.turn(false);
     view.go({ ...deckSpot(this.bounds), size: 'small' });
     this.#act(0.55, (t) => (view.slab.dissolve = id === this.#onTop ? 0 : Math.max(0, t * 1.5 - 0.5)), () => {
+      this.#leaving.delete(view);
+      view.destroy();
+    });
+  }
+
+  /** Biến Hình's ace has no deck to go back to: it breaks into stars where it lies. */
+  #broken: number | null = null;
+  #burst(view: CardView): void {
+    const at = { x: view.slab.x.x, y: view.slab.y.x };
+    if (!isCalm()) this.fx.stars(at, STARS, 22, 110);
+    view.slab.scale.to = isCalm() ? 1 : 1.25;
+    this.#act(0.45, (t) => (view.root.alpha = 1 - t), () => {
       this.#leaving.delete(view);
       view.destroy();
     });
@@ -653,6 +731,138 @@ export class Stage {
         // Its owner is holding the cards already, see `peek`.
         if (!e.faces) this.fx.say({ x: deckSpot(b).x - 50, y: 60 }, `${nameOf(e.viewer)} ${vi.table.peeking}`, { colour: C.sky, align: 'right' }, 1.6, 6);
         break;
+      case 'pointsMoved':
+        this.#collect(e, seatAt(e.from), seatAt(e.to));
+        break;
+      case 'cardVoided': {
+        this.#arrange();
+        const card = this.#cards.get(e.cardId)?.slab;
+        if (!card) break;
+        const at = { x: card.x.to, y: card.y.to };
+        card.juice(1.4);
+        card.hit([1, 0.4, 0.15], 1);
+        this.fx.burst(at, [SKILL_COLOUR.xoaSo, C.ink, C.cream], 24, 130);
+        this.fx.say({ x: at.x, y: at.y - (this.#place(e.seat) === 'me' ? 80 : 40) }, vi.table.struckOut, { size: 2, colour: C.red }, 1, 14);
+        this.fx.rumble(0.3);
+        sfx.play('hit');
+        break;
+      }
+      case 'fakeAdded':
+        this.#conjure(e);
+        break;
+      case 'fakeBroken':
+        this.#arrange();
+        sfx.play('sparkle');
+        break;
+      case 'crushPicked':
+        this.#arrange();
+        this.#about(e.seat, vi.shouts.crushPicked, { colour: C.pink }, 1.2, 10);
+        if (e.target !== null) this.#seats[e.target]?.slab.juice(1);
+        break;
+      case 'crushShown':
+        this.#arrange();
+        this.fx.beam(seatAt(e.seat), seatAt(e.target), C.pink);
+        banner(vi.shouts.crushShown(name(e.target)), C.pink, 1.1);
+        this.#after(0.3, () => (this.#seats[e.target]?.slab.juice(1.2), this.#seats[e.target]?.slab.hit([1, 0.4, 0.65], 0.9)));
+        sfx.play('chiemHuu');
+        break;
+      case 'talismanSet': {
+        this.#arrange();
+        const slab = this.#seats[e.seat]?.slab;
+        slab?.juice(1.5);
+        slab?.hit([1, 0.85, 0.35], 0.9);
+        this.fx.burst({ x: seatAt(e.seat).x, y: seatAt(e.seat).y - 34 }, ['#ffe27a', C.red, C.ink], 18, 110);
+        this.#about(e.seat, vi.shouts.haunted, { size: 2, colour: '#ffe27a' }, 0.9, 8);
+        this.fx.rumble(0.2);
+        sfx.play('thud');
+        break;
+      }
+      case 'possessed': {
+        this.#arrange();
+        this.#shed(seatAt(e.seat));
+        if (e.deed) banner(vi.shouts.possessed[e.deed](name(e.seat)), SKILL_COLOUR.quyNhap, 1.1);
+        else this.fx.say(middle, vi.shouts.possessed.none, { size: 2, colour: C.ash, maxWidth: b.w - 190 }, 1.1, 6);
+        if (e.deed) this.#seats[e.seat]?.slab.angle.kick(6);
+        sfx.play(e.deed ? 'quyNhap' : 'whoosh');
+        break;
+      }
+      case 'duelAnswered':
+      case 'battleFolded': {
+        this.#arrange();
+        const accepted = e.t === 'duelAnswered' && e.accepted;
+        const who = e.t === 'duelAnswered' ? e.seat : e.foe;
+        banner(accepted ? vi.shouts.duelOn : vi.shouts.duelOff(name(who)), accepted ? SKILL_COLOUR.khoMau : C.ash, 1.05);
+        this.#seats[who]?.slab.juice(1.3);
+        if (accepted) this.fx.rumble(0.35);
+        sfx.play(accepted ? 'thud' : 'lose');
+        break;
+      }
+      case 'duelStarted':
+        this.#battle = { host: e.by, foe: e.foe };
+        this.#background.mood = 'battle';
+        this.#arrange();
+        this.#veilTo(0.58);
+        this.#battleSigns(name);
+        this.fx.say({ x: middle.x, y: middle.y + 46 }, vi.table.duel, { size: 2, colour: SKILL_COLOUR.khoMau }, 2.4, 4);
+        sfx.play('khoMau');
+        break;
+      case 'duelResolved':
+        this.#fight({ host: e.by, foe: e.foe, hostValue: e.byValue, foeValue: e.foeValue, halfOf: null, winner: e.winner });
+        break;
+      case 'scytheRaised':
+        this.#arrange();
+        this.fx.burst(middle, [SKILL_COLOUR.chemDau, C.ink, C.cream], 20, 120);
+        this.fx.say({ x: middle.x, y: middle.y + 40 }, vi.shouts.scythe, { colour: SKILL_COLOUR.chemDau }, 1.1, 6);
+        this.fx.rumble(0.25);
+        sfx.play('thud');
+        break;
+      case 'scytheSwung':
+        this.#execute(e);
+        break;
+      case 'severedTaken':
+        this.#travel([e.cardId]);
+        this.#drag(e.cardId, handAt(e.seat));
+        this.#about(e.seat, vi.shouts.severed, { colour: SKILL_COLOUR.chemDau }, 1, 8);
+        sfx.play('chains');
+        break;
+      case 'severedBuried':
+        this.#arrange();
+        sfx.play('whoosh');
+        break;
+      case 'accused': {
+        this.#arrange();
+        this.fx.beam(seatAt(e.seat), seatAt(e.target), SKILL_COLOUR.suyLuan);
+        this.fx.say({ x: middle.x, y: middle.y - 46 }, `${name(e.target)}:`, { size: 2, maxWidth: b.w - 190 }, 1.8, 2);
+        this.fx.say(middle, vi.table.bubble[e.guess], { size: 3, colour: SKILL_COLOUR.suyLuan, maxWidth: b.w - 190 }, 1.8, 2);
+        this.#after(0.75, () => {
+          this.fx.say({ x: middle.x, y: middle.y + 40 }, e.right ? vi.table.right : vi.table.wrong, { size: 3, colour: e.right ? C.jade : C.red, wave: e.right ? 1.5 : 0 }, 1.05, 2);
+          const slab = this.#seats[e.right ? e.target : e.seat]?.slab;
+          slab?.angle.kick(5);
+          slab?.hit([1, 0.25, 0.3], 0.9);
+          this.fx.rumble(0.3);
+          sfx.play(e.right ? 'hit' : 'error');
+        });
+        break;
+      }
+      case 'usesLost':
+        this.#arrange();
+        this.#seats[e.seat]?.slab.juice(0.8);
+        this.#about(e.seat, vi.shouts.usesLost, { colour: C.red }, 1, 8);
+        this.fx.burst(this.#crest(e.seat), [C.red, C.ink, C.cream], 16, 110);
+        sfx.play('error');
+        break;
+      case 'usesHidden':
+        // No sound, for the same reason as `bonusRefused`.
+        this.#arrange();
+        this.fx.say(middle, vi.shouts.usesHidden, { size: 2, colour: SKILL_COLOUR.quyNhap, maxWidth: b.w - 190 }, 2.4, 6);
+        this.fx.say({ x: middle.x, y: middle.y + 22 }, vi.shouts.onlyYou, {}, 2.4, 6);
+        break;
+      case 'deckSorted':
+        this.#arrange();
+        for (const d of this.#deck) d.slab.lift.kick(e.bottom > 0 ? 150 : 60);
+        this.fx.say({ x: deckSpot(b).x - 24, y: 60 }, vi.shouts.sorted(e.bottom), { colour: SKILL_COLOUR.tienTri, align: 'right' }, 1.2, 6);
+        sfx.play(e.bottom > 0 ? 'shuffle' : 'card');
+        break;
       case 'minigameStarted':
         this.#minigame.announce();
         break;
@@ -685,6 +895,206 @@ export class Stage {
   #crest(seat: Seat): Point {
     const at = seatSpot(this.#place(seat), this.bounds);
     return { x: at.x - 30, y: at.y - 40 };
+  }
+
+  /** A few words about somebody, beside them: towards the middle of the table, where there is room. */
+  #about(seat: Seat, text: string, look: TextLook, life: number, rise: number): void {
+    const place = this.#place(seat);
+    const { x, y } = seatSpot(place, this.bounds);
+    const side = place === 'top' ? 0 : place === 'left' ? 1 : -1;
+    const at = side === 0 ? { x, y: y + 62 } : { x: x + side * 44, y: y - 40 };
+    this.fx.say(at, text, { align: side === 0 ? 'center' : side > 0 ? 'left' : 'right', maxWidth: 170, ...look }, life, rise);
+  }
+
+  /** The paper comes off and sails away. */
+  #shed(from: Point): void {
+    const paper = this.#signs.addChild(new Sprite({ texture: talisman(), anchor: 0.5 }));
+    this.#act(0.9, (t, age) => {
+      paper.position.set(from.x + Math.sin(age * 6) * 14, from.y - 30 + t * t * 90);
+      paper.rotation = Math.sin(age * 5) * 0.6;
+      paper.alpha = 1 - t * t;
+    }, () => paper.destroy());
+  }
+
+  /** Somebody pays somebody else: as many stars as there are points, from one portrait to the other. */
+  #collect(e: EventOf<'pointsMoved'>, from: Point, to: Point): void {
+    const update = (seat: Seat, points: number, change: string, colour: string, at: Point, flash: [number, number, number]): void => {
+      this.#points[seat] = points;
+      this.#seats[seat]?.slab.juice(1.2);
+      this.#seats[seat]?.slab.hit(flash, 0.8);
+      this.fx.say({ x: at.x, y: Math.max(54, at.y - 30) }, change, { size: 3, colour }, 1, 20);
+      this.#arrange();
+    };
+    update(e.from, e.left, `-${e.amount}`, C.red, from, [1, 0.25, 0.3]);
+    this.#shower(e.amount, from, to);
+    this.#after(0.5, () => update(e.to, e.points, `+${e.amount}`, C.gold, to, WARM));
+    this.#after(0.8, () => this.#endBattle());
+  }
+
+  /** A chain pulls the card to its new owner. */
+  #drag(cardId: number, to: Point): void {
+    const card = this.#cards.get(cardId);
+    if (!card || isCalm()) return;
+    const links = Array.from({ length: 26 }, () => this.#signs.addChild(new Sprite({ texture: link(), anchor: 0.5 })));
+    this.#act(0.75, (t) => {
+      const [x, y] = [card.slab.x.x, card.slab.y.x];
+      const angle = Math.atan2(to.y - y, to.x - x);
+      const count = Math.floor(Math.hypot(to.x - x, to.y - y) / 11);
+      links.forEach((l, i) => {
+        l.visible = i < count;
+        l.position.set(to.x - Math.cos(angle) * i * 11, to.y - Math.sin(angle) * i * 11 + Math.sin(i * 1.3 + t * 30) * 1.5);
+        l.rotation = angle + Math.PI / 2;
+        l.alpha = 1 - Math.max(0, t - 0.8) * 5;
+      });
+    }, () => links.forEach((l) => l.destroy()));
+  }
+
+  /** Chém Đầu: see `Reaper` for what she does. The cards do what they do when her blades come down, and not before. */
+  #execute(e: EventOf<'scytheSwung'>): void {
+    const b = this.bounds;
+    const calm = isCalm();
+    const mirrored = (seat: Seat): boolean => ['me', 'right'].includes(this.#place(seat));
+    const stand = (seat: Seat): Point => {
+      const { x, y } = seatSpot(this.#place(seat), b);
+      return { x: x + (this.#place(seat) === 'left' ? 48 : -48), y: y + 40 };
+    };
+    const above = (seat: Seat) => {
+      const { x, y } = seatSpot(this.#place(seat), b);
+      return { x, y: y - 14, mirrored: mirrored(seat) };
+    };
+    const hits = e.cuts.map((c) => c.seat);
+    const reaper = new Reaper({
+      bounds: b, face: this.#face(e.by), calm,
+      stops: e.checked.map(stand),
+      hits: hits.filter((seat) => seat !== e.by).map(above),
+      // On the side where a swing to the left or to the right ends in her player.
+      own: hits.includes(e.by) ? { ...stand(e.by), mirrored: this.#place(e.by) !== 'left' } : null,
+    });
+    const scene = {
+      lit: e.checked,
+      end: (): void => {
+        reaper.destroy();
+        for (const seat of e.checked) if (this.#entrance?.seat !== seat) this.#seatLayer.addChild(this.#seats[seat]!.root);
+      },
+    };
+    this.#scene = scene;
+    for (const seat of e.checked) this.#focusLayer.addChild(this.#seats[seat]!.root);
+    this.#signs.addChild(reaper.root);
+    this.#veilTo(0.66);
+    this.#arrange();
+    sfx.play('chains');
+    const beat = (seconds: number, run: () => void): void => this.#after(seconds, () => this.#scene === scene && run());
+    this.#act(REAPER_BEATS.gone, (_, age) => this.#scene === scene && reaper.update(age), () => this.#scene === scene && this.#endScene());
+
+    if (hits.length === 0) return beat(REAPER_BEATS.walked + 0.1, () => {
+      const { x, y } = e.checked.length > 0 ? stand(e.checked.at(-1)!) : arena(b);
+      this.fx.say({ x: clamp(x, 130, b.w - 130), y: y + 28 }, vi.shouts.nobody, { size: 2, colour: SKILL_COLOUR.chemDau, maxWidth: 240 }, 1.3, 6);
+    });
+    beat(REAPER_BEATS.raised, () => sfx.play('slash'));
+    beat(REAPER_BEATS.slashed, () => {
+      for (const { cardId } of e.cuts) {
+        const slab = this.#cards.get(cardId)?.slab;
+        if (calm && slab) [slab.outline.on, slab.outline.colour] = [true, [1, 0.25, 0.3]];
+        else slab?.hit([1, 1, 1], 1);
+      }
+      if (!calm) this.#still = EFFECTS.scythe.freeze / 1000;
+    });
+    beat(REAPER_BEATS.thawed + (calm ? 0.3 : 0), () => {
+      const cut = e.cuts.map((c) => this.#cards.get(c.cardId)?.slab);
+      this.#held.clear();
+      this.#arrange();
+      if (calm) return;
+      for (const slab of cut) {
+        if (!slab) continue;
+        this.fx.burst({ x: slab.x.x, y: slab.y.x }, [SKILL_COLOUR.chemDau, C.red, C.cream], 18, 170);
+        slab.lift.kick(520);
+        slab.angle.kick(14);
+      }
+      this.fx.rumble(0.5);
+    });
+    beat(REAPER_BEATS.thawed + 0.35, () => sfx.play('card'));
+  }
+
+  #endScene(): void {
+    this.#still = 0;
+    const scene = this.#scene;
+    this.#scene = null;
+    const waiting = this.#held.size > 0;
+    this.#held.clear();
+    if (scene) {
+      scene.end();
+      this.#veilTo(0);
+    }
+    if ((scene || waiting) && this.#view.table) this.#arrange();
+  }
+
+  /** Biến Hình: she swings her wand, a trail of stars finds its way to a hand, and there is one more card in it. */
+  #conjure(e: EventOf<'fakeAdded'>): void {
+    const { hand: cards } = this.#view.table!.seats[e.seat]!;
+    const place = this.#place(e.seat);
+    const [spot, high] = place === 'me'
+      ? [mySpots(cards.length, this.bounds).at(-1)!, 92]
+      : [theirSpots(place, cards.length, cards.some((c) => c.faceUp), this.bounds).at(-1)!, 26];
+    /** Where the card appears: right above its place, and on the screen. */
+    const hand = { x: spot.x, y: Math.max(44, spot.y - high) };
+    const { wand: swing, trail, spin, land } = EFFECTS.star;
+    const [cast, there, down] = [swing / 1000, (swing + trail) / 1000, (swing + trail + spin) / 1000];
+    const beat = (seconds: number, run: () => void): void => this.#after(seconds, () => this.#cards.has(e.cardId) || this.#held.has(e.cardId) ? run() : undefined);
+    const by = this.#view.table!.seats.findIndex((s) => s.skill === 'bienHinh');
+    const calm = isCalm();
+    const middle = arena(this.bounds);
+    const root = this.#signs.addChild(new Container({ x: middle.x, y: middle.y }));
+    for (const [size, tint] of [[4, C.ink], [2, C.pink]] as const) {
+      const edge = root.addChild(new Sprite({ texture: Texture.WHITE, tint: hex(tint), anchor: 0.5 }));
+      edge.setSize(64 + size * 2, 80 + size * 2);
+    }
+    const stick = new Sprite({ texture: wand(), anchor: { x: 0.5, y: 0.95 }, position: { x: 44, y: 34 }, scale: 1.2 });
+    void portrait(this.#face(Math.max(0, by))).then((art) => {
+      if (root.destroyed) return;
+      root.addChild(new Sprite({ texture: Texture.from(art), anchor: 0.5 })).texture.source.scaleMode = 'nearest';
+      root.addChild(stick);
+    });
+    const tip = { x: middle.x + 66, y: middle.y - 20 };
+    let drawn = 0;
+    this.#act(down, (_, age) => {
+      root.alpha = calm ? Math.min(1, age * 4, (down - age) * 4) : Math.min(1, (down - age) * 6);
+      if (calm) return;
+      root.scale.set(Math.max(0.01, popIn(age / 0.22)));
+      stick.rotation = -0.9 + 1.7 * popIn(clamp((age - 0.18) / 0.27, 0, 1));
+      // A ribbon that winds around the line from the wand to the hand, with stars in it.
+      for (const goal = clamp((age - cast) / (there - cast), 0, 1); drawn < goal; drawn += 0.035) {
+        const along = { x: tip.x + (hand.x - tip.x) * drawn, y: tip.y + (hand.y - tip.y) * drawn - Math.sin(drawn * Math.PI) * 46 };
+        const wave = Math.sin(drawn * 16) * 9;
+        this.fx.trail({ x: along.x, y: along.y + wave }, C.pink);
+        this.fx.trail({ x: along.x, y: along.y - wave }, C.violet);
+        this.fx.stars(along, STARS, 1, 16);
+      }
+    }, () => root.destroy({ children: true }));
+    beat(cast, () => sfx.play('sparkle'));
+    beat(there, () => {
+      this.#held.delete(e.cardId);
+      this.#arrange();
+      const card = this.#cards.get(e.cardId);
+      if (!card) return;
+      const { slab } = card;
+      if (calm) {
+        for (const s of [slab.x, slab.y, slab.scale]) s.snap(s.to);
+        this.#act(0.4, (t) => !card.root.destroyed && (card.root.alpha = t), () => {});
+        return;
+      }
+      slab.x.snap(hand.x);
+      slab.y.snap(hand.y);
+      slab.flip.snap(slab.flip.to + Math.PI * 6);
+      slab.lift.kick(500);
+    });
+    beat(down, () => {
+      const slab = this.#cards.get(e.cardId)?.slab;
+      if (!slab || calm) return;
+      this.fx.stars({ x: slab.x.to, y: slab.y.to }, STARS, 20, 105);
+      slab.hit([1, 0.85, 0.97], 0.8);
+      slab.juice(1.2);
+      this.fx.rumble(land / 1500);
+    });
   }
 
   /** A few words beside the deck. */
@@ -850,16 +1260,19 @@ export class Stage {
   }
 
   /** Both hands count up card by card, then one side wins. */
-  #fight(e: EventOf<'battleResolved'>): void {
+  #fight(e: Omit<EventOf<'battleResolved'>, 't'>): void {
     const { table } = this.#view;
     const battle = this.#battle;
     // On a slow device the battle can be over before the last of these are due.
     const beat = (seconds: number, run: () => void): void => this.#after(seconds, () => battle && this.#battle === battle && run());
     // Of a halved hand the whole is counted first, and then it is cut.
     const sides = [
-      { seat: e.host, final: e.hostValue, half: null },
-      { seat: e.foe, final: e.foeValue, half: e.halfOf },
-    ].map((s) => ({ ...s, hand: table!.seats[s.seat]!.hand, limit: s.half === null ? BUST_OVER : HALF_LIMIT }));
+      { seat: e.host, final: e.hostValue },
+      { seat: e.foe, final: e.foeValue },
+    ].map(({ seat, final }) => {
+      const { hand, halved } = table!.seats[seat]!;
+      return { seat, final, half: halved ? battleValue(hand.map(played), true).total : null };
+    }).map((s) => ({ ...s, hand: table!.seats[s.seat]!.hand, limit: s.half === null ? BUST_OVER : HALF_LIMIT }));
     const longest = Math.max(...sides.map((s) => s.hand.length));
     const pause = Math.min(0.17, 1 / longest);
     for (let i = 0; i < longest; i++) {
@@ -869,7 +1282,7 @@ export class Stage {
           if (!card?.face) continue;
           const view = this.#cards.get(card.id);
           view?.slab.juice(0.9);
-          const soFar = i === hand.length - 1 ? (half ?? final) : handValue(hand.slice(0, i + 1).map((c) => ({ face: c.face!, bonus: c.bonus })), limit);
+          const soFar = i === hand.length - 1 ? (half ?? final) : handValue(hand.slice(0, i + 1).map(played), limit);
           this.#scores[seat]?.set(String(soFar), soFar > limit ? C.red : C.cream);
         }
         sfx.play('count', i);
@@ -916,8 +1329,22 @@ export class Stage {
 
   /** Points fly to the portrait, and the beads fill up when they land. */
   #gain(e: EventOf<'pointsGained'>, from: Point, to: Point): void {
-    const start = this.#battle ? { ...battleTitle(this.#side(e.seat), this.bounds) } : from;
-    for (let i = 0; i < Math.min(e.amount, 9); i++) {
+    this.#shower(e.amount, this.#battle ? { ...battleTitle(this.#side(e.seat), this.bounds) } : from, to);
+    this.#after(0.44, () => {
+      this.#points[e.seat] = e.points;
+      const seat = this.#seats[e.seat];
+      seat?.slab.juice(1.2);
+      seat?.slab.hit(WARM, 0.8);
+      this.fx.say({ x: to.x, y: Math.max(54, to.y - 30) }, `+${e.amount}`, { size: 3, colour: C.gold }, 1, 20);
+      // A tie pays both sides, the host first.
+      if (this.#battle && (e.reason === 'battle' || e.seat === this.#battle.foe)) this.#endBattle();
+      this.#arrange();
+    });
+  }
+
+  /** One star for every point. */
+  #shower(amount: number, start: Point, to: Point): void {
+    for (let i = 0; i < Math.min(amount, 9); i++) {
       const star = this.#signs.addChild(new PixelText('★', { colour: C.gold }));
       const [sx, sy] = [start.x + (Math.random() - 0.5) * 50, start.y + (Math.random() - 0.5) * 26];
       const delay = i * 0.05;
@@ -933,16 +1360,6 @@ export class Stage {
         sfx.play('coin', i);
       });
     }
-    this.#after(0.44, () => {
-      this.#points[e.seat] = e.points;
-      const seat = this.#seats[e.seat];
-      seat?.slab.juice(1.2);
-      seat?.slab.hit(WARM, 0.8);
-      this.fx.say({ x: to.x, y: Math.max(54, to.y - 30) }, `+${e.amount}`, { size: 3, colour: C.gold }, 1, 20);
-      // A tie pays both sides, the host first.
-      if (this.#battle && (e.reason === 'battle' || e.seat === this.#battle.foe)) this.#endBattle();
-      this.#arrange();
-    });
   }
 
   // ------------------------------------------------------------ set pieces
@@ -1101,6 +1518,7 @@ export class Stage {
       const view = new CardView(deckSpot(b));
       view.face = face;
       view.root.eventMode = 'none';
+      view.root.on('pointertap', () => this.#hooks.onPeeked(i));
       this.#focusLayer.addChild(view.root);
       this.#leaving.add(view);
       view.go(spots[i]!);
@@ -1110,9 +1528,31 @@ export class Stage {
     });
   }
 
+  /** Tiên Tri: what stays on top on the left, what goes under the deck on the right and lower, and above each card where it goes. */
+  #sorted = '';
+  #sort(): void {
+    const { sorting } = this.#view;
+    const key = sorting && this.#peeked.length > 0 ? JSON.stringify([sorting, this.bounds]) : '';
+    if (key === this.#sorted) return;
+    this.#sorted = key;
+    this.#dismiss('sort');
+    if (!key) return;
+    this.#dismiss('peek'); // what goes where says more
+    const spots = showSpots(this.#peeked.length, this.bounds);
+    [...sorting!.top, ...sorting!.bottom].forEach((card, i) => {
+      const low = i >= sorting!.top.length;
+      const [view, { x, y }] = [this.#peeked[card]!, spots[i]!];
+      if (view.root.eventMode !== 'static') view.slab.interactive();
+      view.go({ ...spots[i]!, y: y + (low ? -2 : -14), scale: low ? 0.88 : 1.08 });
+      this.#sign(low ? vi.table.underDeck : vi.table.onDeck, { x, y: y - (low ? 62 : 84) }, { colour: low ? C.red : C.jade, maxWidth: 82 }, 'sort');
+    });
+  }
+
   #putBack(): void {
     this.#veilTo(0);
     this.#dismiss('peek');
+    this.#dismiss('sort');
+    this.#sorted = '';
     const cards = this.#peeked.splice(0);
     for (const card of cards) {
       card.turn(false);
@@ -1190,7 +1630,10 @@ export class Stage {
     this.#acts = this.#acts.filter((a) => !over.includes(a));
     for (const act of over) act.end();
 
-    const quick = real * Math.min(2.5, this.speed);
+    const frozen = this.#still > 0;
+    this.#still -= dt;
+    const quick = frozen ? 0 : real * Math.min(2.5, this.speed);
+    if (this.#omen?.visible && !isCalm()) this.#omen.rotation = Math.sin(this.#time * 1.4) * 0.05;
     for (const card of [...this.#cards.values(), ...this.#leaving, ...this.#deck, ...this.#ornaments]) card.update(quick, this.#time);
     const now = performance.now();
     this.#seats.forEach((view, seat) => {
@@ -1204,7 +1647,7 @@ export class Stage {
     });
     this.#turnTag.update(real);
     this.#minigame.update(real, dt, now);
-    this.fx.update(dt);
+    this.fx.update(frozen ? 0 : dt);
     this.#veil.alpha += (this.#veilGoal - this.#veil.alpha) * Math.min(1, real * 9);
     this.#tableTop.visible = !this.#minigame.covers;
     if (this.#tableTop.visible) this.#background.update(real, this.#app.renderer);

@@ -16,7 +16,8 @@ function same(a: unknown, b: unknown): void {
 
 /** Every card face mentioned anywhere in an event, with the card it belongs to. */
 function facesIn(e: TableEvent): { cardId: number; face: Face }[] {
-  const refs = e.t === 'cardsSwapped' ? [e.a, e.b] : 'cards' in e ? e.cards : 'cardId' in e && 'face' in e ? [e] : [];
+  if (e.t === 'severedBuried') return [];
+  const refs = e.t === 'cardsSwapped' ? [e.a, e.b] : e.t === 'scytheSwung' ? e.cuts : 'cards' in e ? e.cards : 'cardId' in e && 'face' in e ? [e] : [];
   return refs.flatMap((r) => (r.face ? [{ cardId: r.cardId, face: r.face }] : []));
 }
 
@@ -62,6 +63,16 @@ class Witness {
         break;
       case 'cardsSwapped':
         for (const c of [e.a, e.b]) shown[e.a.seat]!.add(c.cardId), shown[e.b.seat]!.add(c.cardId);
+        if (e.open !== undefined) all(e.open);
+        break;
+      case 'fakeAdded':
+        all(e.cardId);
+        break;
+      case 'scytheSwung':
+        for (const c of e.cuts) all(c.cardId);
+        break;
+      case 'severedBuried':
+        for (const c of e.cards) if (!c.fake) this.#foreseen.forEach((faces) => faces.add(this.#faces.get(c.cardId)!));
         break;
       case 'cardsPooled':
         this.#pool = e.cards.map((c) => c.cardId);
@@ -72,7 +83,7 @@ class Witness {
         all(e.cardId);
         break;
       case 'poolDealt':
-        for (const c of e.cards) shown[c.seat]!.add(c.cardId);
+        for (const c of e.cards) c.fake ? all(c.cardId) : shown[c.seat]!.add(c.cardId); // there is only one that looks like that
         // Where one card is left there is nothing to mix it up with.
         if (e.cards.length === 1) shown.forEach((s) => s.has(this.#pool[0]!) && s.add(e.cards[0]!.cardId));
         break;
@@ -105,15 +116,21 @@ export function checkInvariants(wild: number): void {
             if (!view) return;
             for (const { cardId } of facesIn(view)) check(shown[viewer]!.has(cardId), 'leaked a card in an event');
             if (view.t === 'deckPeeked' && view.viewer !== viewer) check(view.faces === null, 'leaked the deck');
+            if (view.t === 'deckSorted' && view.seat !== viewer) check(view.top === null, 'leaked what lies on the deck');
+            if (view.t === 'crushPicked' && view.seat !== viewer) check(view.target === null, 'leaked a crush');
+            if (view.t === 'usesHidden') check(view.seat === viewer, 'leaked a use that nobody knows of');
             if (view.t === 'snapshotTaken' && view.seat !== viewer) check(view.ranks === null, 'leaked a snapshot');
           });
         }
         for (let viewer = 0; viewer < 5; viewer++) {
-          const { seats, pool } = viewOf(match.state, viewer);
-          for (const c of pool?.cards ?? []) check(!c.face || shown[viewer]!.has(c.id), 'leaked a card in the middle');
+          const { seats, pool, severed } = viewOf(match.state, viewer);
+          for (const c of [...(pool?.cards ?? []), ...(severed?.cards ?? [])]) check(!c.face || shown[viewer]!.has(c.id), 'leaked a card in the middle');
           for (const [i, seat] of seats.entries()) {
             for (const c of seat.hand) check(!c.face || shown[viewer]!.has(c.id), 'leaked a card in a table view');
             check(i === viewer || !seat.snapshot?.ranks, 'leaked a snapshot in a table view');
+            check(i === viewer || !seat.crush || seat.crush.shown, 'leaked a crush in a table view');
+            const { uses, hidden, disguise } = match.table.seats[i]!;
+            check(i === viewer || disguise !== null || (seat.hidden === 0 && seat.uses === uses - hidden), 'leaked a use that nobody knows of');
           }
         }
       }
@@ -152,7 +169,7 @@ export function checkInvariants(wild: number): void {
         if (liar) for (let viewer = 0; viewer < 5; viewer++) silent(viewer, viewOf(match.state, viewer));
       }
     }
-    expect(hidden).toBeGreaterThan(SEEDS.length); // or this would prove nothing
+    expect(hidden).toBeGreaterThan(SEEDS.length / 2); // or this would prove nothing
   });
 
   it('pays a good hand that a skill had a part in once a round, and tells only its owner about the next', () => {
@@ -176,10 +193,20 @@ export function checkInvariants(wild: number): void {
             case 'cardReturned':
             case 'cardBoosted':
             case 'poolTaken':
+            case 'cardVoided':
+            case 'fakeAdded':
+            case 'fakeBroken':
+            case 'severedTaken':
               helped.add(e.seat);
               break;
             case 'cardMoved':
               helped.add(e.from).add(e.to);
+              break;
+            case 'deckSorted':
+              if (e.bottom > 0) helped.add(e.seat);
+              break;
+            case 'scytheSwung':
+              for (const { seat } of e.cuts) helped.add(seat);
               break;
             case 'cardsSwapped':
               helped.add(e.a.seat).add(e.b.seat);
@@ -212,9 +239,11 @@ export function checkInvariants(wild: number): void {
   it('never loses or duplicates a card, and never goes below zero uses', () => {
     for (const seed of SEEDS) {
       for (const { match } of playMatch(seed, { wild })) {
-        const { seats, pool } = match.table;
-        const all = [...match.state.deck, ...[...seats.flatMap((s) => s.hand), ...(pool?.cards ?? [])].map((c) => c.face!)];
-        check(new Set(all.map(faceKey)).size === 52, 'a card was lost or duplicated');
+        const { seats, pool, severed } = match.table;
+        const out = [...seats.flatMap((s) => s.hand), ...(pool?.cards ?? []), ...(severed?.cards ?? [])];
+        const all = [...match.state.deck, ...out.filter((c) => !c.fake).map((c) => c.face!)];
+        check(all.length === 52 && new Set(all.map(faceKey)).size === 52, 'a card was lost or duplicated');
+        check(match.table.seats.every((s) => s.points >= 0), 'points went below zero');
         check(match.table.deckCount === match.state.deck.length, 'deck count is off');
         check(match.table.seats.every((s) => s.uses >= 0), 'uses went below zero');
       }

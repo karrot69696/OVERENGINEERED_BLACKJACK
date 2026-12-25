@@ -15,6 +15,14 @@ The old names are in [REGISTRY.md](../../REGISTRY.md#skills), for whoever still 
 | Tố Giác `batBai` | | 3 | Someone else pays for a skill | Cancels it, for one of your cards |
 | Quyết Đấu `liDon` | | 1 | You lose to the host, by itself | A new hand, a new turn and a second battle |
 | Vũ Hội `anhEm` | | 1 | Your turn | Everyone plays a minigame, and the best three get points |
+| Chiếm Hữu `chiemHuu` | | 2 | Your turn, and by itself | A secret crush, whose wins pay you, and with whom you swap cards |
+| Quỷ Nhập `quyNhap` | | 1 | Your turn, or right before someone else's | Decides what another player does first |
+| Xoá Sổ `xoaSo` | | 1 | Your turn | Any card in any hand is worth 0 |
+| Biến Hình `bienHinh` | | 2 | Your turn | Adds a fake ace to any hand |
+| Khô Máu `khoMau` | | 1 | Your turn | A duel for 2 points, or a battle for double as the host |
+| Chém Đầu `chemDau` | | 1 | Your turn | The best hand loses its best card before the first battle |
+| Suy Luận `suyLuan` | | 2 | Your turn | Guess what somebody is hiding |
+| Tiên Tri `tienTri` | | 3 | Your turn | Sorts the next two cards of the deck |
 
 ## True for all of them
 
@@ -26,6 +34,8 @@ The old names are in [REGISTRY.md](../../REGISTRY.md#skills), for whoever still 
 - Whatever costs a use can be cancelled by [Tố Giác](#tố-giác) between paying and the effect. Whatever is free cannot.
 - A Xì dách or Ngũ linh that a skill had a part in pays [once each per round](rules.md#points).
 - A card that changes hands lands face-down, but whoever had seen it still knows it.
+- Points that go from one player to another are never more than the first one has. Nobody drops below 0.
+- The eight skills from Chiếm Hữu to Tiên Tri leave a player alone who was dealt a Xì dách and is out of the round.
 
 ## Giả Kim Thuật
 
@@ -47,7 +57,8 @@ The old names are in [REGISTRY.md](../../REGISTRY.md#skills), for whoever still 
 - Points added to a card or taken from it belong to that card **on the table**. They are public and written on it even when
   it lies face-down, have no limit, and stay on it when it is swapped, deflected or goes through a pool.
 - The deck holds printed cards only. A card that goes back into it loses them, so nobody can ever draw an altered card, not
-  even with Vùng Ký Ức.
+  even with Vùng Ký Ức. The same goes for a card that [Xoá Sổ](#xoá-sổ) struck out, and a [fake ace](#biến-hình) does not go
+  into the deck at all.
 
 ## Đoạt Mệnh
 
@@ -140,6 +151,95 @@ The old names are in [REGISTRY.md](../../REGISTRY.md#skills), for whoever still 
 - Where everyone keeps their skill, somebody has it for the whole match or nobody does. If somebody has, there can be a
   minigame in every round.
 
+## Chiếm Hữu
+
+- Once everyone has two cards you pick another player as your crush, the host included. The table sees that you have picked,
+  not whom. Whoever was dealt a Xì dách can neither pick nor be picked.
+- For free, when your crush beats the host you get 1 point. As the host you get it when your crush beats you.
+- For free, when your crush loses a battle and you still have one ahead of you, the two of you swap a card. That includes a
+  crush who hosts and loses to somebody else.
+- Each of the two happens once a round at most. If the crush comes back with a [Quyết Đấu](#quyết-đấu), only the second battle
+  counts.
+- On your turn you pay a use for the same swap.
+- In every swap both choose what they give, and the card that **you** get turns up for the whole table and stays that way.
+- The first swap or point tells everyone who your crush is.
+
+## Quỷ Nhập
+
+- Paste a talisman on a player whose turn is yet to come. Everyone sees it, and nobody can wear two. You can do that in your own
+  turn, and you are asked right before every other player's turn. A player who comes back with a Quyết Đấu has a turn to come.
+- When their turn starts, you have 5 seconds to choose what they do first:
+  - **Hit.** They draw one card, and everything that reacts to a hit does.
+  - **Use their skill.** They pay for it, and you choose everything about it. You see their cards only as backs, and what
+    the skill shows its owner is shown to them, not to you. It is offered only if they could use it right now.
+  - **Battle**, for a host: they have to take on the player you choose.
+- Standing is never offered. After that the talisman falls off and the turn is theirs. If you do not choose in time, or if
+  there is nothing they could do, it falls off and nothing happens.
+- For free, the first time you go over 21 in a round you gain a use. Going over 21 is a secret, so **only you** know of that use
+  until you pay it. Being asked before somebody's turn would give it away as well. So you are asked with it only when everyone
+  saw a skill change your cards after you stood, and then you are asked whether or not you have one.
+
+## Xoá Sổ
+
+- Any card on the table, your own or somebody else's. You choose cards you have not seen by their backs, and they stay
+  face-down.
+- It is worth 0 until the round is over, whatever was added to it, and everyone sees the cross on it. It keeps that when it
+  changes hands.
+- It still is a card for a Ngũ linh. A Xì dách cannot be made with one.
+
+## Biến Hình
+
+- A fake ace for any hand, your own and those of players who stood included. Everyone sees whose it is, and that it is an ace.
+- It counts like any ace: 11, 10 or 1, whichever is best. So a hand of 21 whose own ace counts as 11 can take it as well.
+- It is never a card for a Xì dách or a Ngũ linh. Five real cards and a fake ace are a Ngũ linh, two real cards that make 21 only
+  with its help are not a Xì dách.
+- It can be swapped, sent on, stolen or given up like any card. Where another card would go into the deck, it breaks into stars.
+- Vùng Ký Ức does not save it: going back gives real cards only.
+
+## Khô Máu
+
+- **On your turn** you challenge another player who is not the host. They accept, or pay you 1 point to get out of it. Saying
+  nothing is paying.
+- An accepted duel is settled after the last battle, with the hands as they are then. Whoever wins takes 2 points from the
+  other. A tie moves nothing, and no bonus is paid for a hand.
+- **As the host** you pay the use to battle somebody for double: 4 points for the winner, or 2 each in a tie. Bonuses for hands
+  stay as they are. They can pay you 1 point instead, and then that battle counts as done. Saying nothing is accepting.
+- Backing out is neither a loss nor a win, so nothing that waits for one happens.
+- Tố Giác stops the duel. For a host it stops the battle too, and the turn goes on.
+
+## Chém Đầu
+
+- You announce it, and her scythe stays on the table until the host's first battle. After that battle it is too late.
+- Right before it the best hand that is not over 21 is found among the players, and the host too if the host used the skill. If
+  several share it, all of them are hit.
+- Each of them loses their highest card, where an ace is 11 and points added to a card count. Everyone sees it. They
+  draw another one for it that only they see, and it can put them over 21. Nobody can react to that draw.
+- If you were not hit, you may swap one of your cards for one that was cut off, even when you are over 21. Your card goes to the
+  bottom of the deck. If you were hit, you get nothing.
+- What nobody takes goes to the bottom of the deck. A fake ace that was cut off can be taken too, or it breaks.
+- How it looks: [the table](../client/table-and-animation.md#chém-đầu).
+
+## Suy Luận
+
+- Say about another player that they are over 21 (**quắc**), that they are not (**chưa quắc**), or that they are really a
+  **Quyết Đấu**. Everyone hears what you say and whether it is right.
+- Right about over 21: you take 1 point from them. Right about not over 21: you put one of your cards at the bottom of the
+  deck. Right about Quyết Đấu: they are unmasked and their use is gone.
+- Where somebody has [Quỷ Nhập](#quỷ-nhập), a Quyết Đấu can give itself away for free: made to use a false skill, it cannot do
+  what the real one could. So in such a round being right about it unmasks them, but they keep their use, and you put a card
+  at the bottom of the deck instead.
+- Wrong: you turn up one of your cards for good. If all of them are up already, nothing more happens.
+- You can accuse everyone once a round, but nobody whose cards all lie face-up. Cards that a skill showed for a moment
+  and turned back do not count as shown.
+- The three choices are the same whether or not a Quyết Đấu is about, so the menu tells you nothing.
+
+## Tiên Tri
+
+- You see the top two cards of the deck, and put each on the top or at the bottom, in the order you like.
+- For every card that went to the bottom you have to hit once. Those are hits like any other, so others can react to them. They
+  count as [made with a skill](rules.md#points).
+- Everyone sees how many cards went to the bottom. If you do not decide in time, both stay on top as they were.
+
 ## When skills meet
 
 One hit, with everything in play:
@@ -157,12 +257,19 @@ Whenever one of them pays a use, Tố Giác is asked before anything happens. Th
 - **Owner:** Giao Kèo shows both cards to the whole table, then they turn back.
 - **Owner:** reactions are asked one by one in seat order, with a switch to skip them until the next turn.
 - **Owner:** Chí Mạng's owner gets time to look at the three cards, and a button to go on sooner.
-- **Owner:** the names of all eleven, in plain words.
+- **Owner:** the names of all nineteen, in plain words.
 - **Owner:** everything written above about Giấu Bài, Nợ Máu, Lừa Đảo, Tố Giác and Quyết Đấu, except what is listed
   below as a detail.
 - **Owner:** no Quyết Đấu where everyone keeps their skill. Vũ Hội may be there.
 - **Owner:** what Vũ Hội does. The decisions about its games are with the [minigames](minigames.md#decisions).
 - **Owner:** a false Vùng Ký Ức can save, and the save does nothing.
+- **Owner:** everything written above about the eight from Chiếm Hữu to Tiên Tri, except what is listed below as a detail.
+- **Owner:** a crush can be the host.
+- **Owner:** Suy Luận cannot accuse somebody whose cards everyone has seen for good. Cards that were shown and turned back count
+  as unseen.
+- **Owner:** Quỷ Nhập may make a false Vùng Ký Ức use its skill, although that makes its owner look suspicious. Where the two and
+  Suy Luận meet, a Quyết Đấu that is found out keeps its use, and the guess is worth a card.
+- Only its owner knows of the use that Quỷ Nhập gains by going over 21, because it would tell everyone about that.
 - The false skill is the one that was turned down. Chosen by chance, it could be one that somebody else had turned down, and they
   would know.
 - Chí Mạng also works on your own draw.
@@ -171,3 +278,6 @@ Whenever one of them pays a use, Tố Giác is asked before anything happens. Th
 - Details that nobody has asked for yet: a cancelled loan does not count as the last one, players who are already out can be
   asked for a card, the card taken from a pool stays face-up, and after a second battle the host is free to choose who is
   next.
+- Details of the eight newest: the crush is picked after dealing, whoever decides for a possessed player sees nothing of their
+  cards, backing out with no points to pay is free, somebody who does not answer a host's Khô Máu is battled, a tie for the
+  highest card is broken by chance, and the cards that Tiên Tri draws count as made with a skill.

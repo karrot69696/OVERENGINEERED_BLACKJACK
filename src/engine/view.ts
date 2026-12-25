@@ -6,10 +6,12 @@ interface Held {
   skill: SkillId;
   uses: number;
   disguise: Disguise | null;
+  /** Uses that nobody else may know of. */
+  hidden: number;
 }
 
 /** What somebody else takes a player's skill for. */
-const fromOutside = ({ skill, uses, disguise }: Held): Held => ({ ...(disguise ?? { skill, uses }), disguise: null });
+const fromOutside = ({ skill, uses, disguise, hidden }: Held): Held => ({ ...(disguise ?? { skill, uses: uses - hidden }), disguise: null, hidden: 0 });
 
 /**
  * One event as one viewer may see it, or null if it is not for them at all.
@@ -24,13 +26,15 @@ export function redact(e: TableEvent, viewer: number, { knownBy, table }: MatchS
   switch (e.t) {
     case 'skillsDealt': {
       const held = e.skills.map((skill, seat) => {
-        const real = { skill, uses: e.uses[seat]!, disguise: e.disguises[seat]! };
+        const real = { skill, uses: e.uses[seat]!, disguise: e.disguises[seat]!, hidden: 0 };
         return seat === viewer ? real : fromOutside(real);
       });
       return { ...e, skills: held.map((h) => h.skill), uses: held.map((h) => h.uses), disguises: held.map((h) => h.disguise) };
     }
     case 'skillUsed': // somebody in disguise saves a hand, and seems to have as many uses left as before
-      return e.seat === viewer ? e : { ...e, uses: table.seats[e.seat]!.disguise?.uses ?? e.uses };
+      return e.seat === viewer ? e : { ...e, uses: fromOutside(table.seats[e.seat]!).uses };
+    case 'usesGained':
+      return e.seat === viewer ? e : { ...e, uses: fromOutside(table.seats[e.seat]!).uses };
     case 'cardDrawn':
     case 'cardMoved':
       return mask(e);
@@ -45,6 +49,11 @@ export function redact(e: TableEvent, viewer: number, { knownBy, table }: MatchS
       return e.viewer === viewer ? e : { ...e, faces: null };
     case 'snapshotTaken':
       return e.seat === viewer ? e : { ...e, ranks: null };
+    case 'crushPicked': // the table sees that somebody has made up their mind, and no more
+      return e.seat === viewer ? e : { ...e, target: null };
+    case 'deckSorted':
+      return e.seat === viewer ? e : { ...e, top: null };
+    case 'usesHidden': // or everyone would know that they are over 21
     case 'bonusRefused': // or everyone would know what they are holding
       return e.seat === viewer ? e : null;
 
@@ -69,7 +78,23 @@ export function redact(e: TableEvent, viewer: number, { knownBy, table }: MatchS
     case 'skillCancelled':
     case 'unmasked':
     case 'rematch':
-    case 'usesGained':
+    case 'cardVoided': // which card, but not what is on it
+    case 'fakeAdded':
+    case 'fakeBroken':
+    case 'pointsMoved':
+    case 'crushShown':
+    case 'talismanSet':
+    case 'possessed':
+    case 'duelAnswered':
+    case 'battleFolded':
+    case 'duelStarted':
+    case 'duelResolved':
+    case 'scytheRaised':
+    case 'scytheSwung':
+    case 'severedTaken':
+    case 'severedBuried':
+    case 'accused':
+    case 'usesLost':
     case 'minigameStarted':
     case 'minigameEnded':
     case 'thinking':
@@ -87,6 +112,7 @@ export function viewOf(state: MatchState, viewer: number): Table {
     if (i === viewer) return;
     Object.assign(seat, fromOutside(seat));
     if (seat.snapshot) seat.snapshot.ranks = null;
+    if (!seat.crush?.shown) seat.crush = null;
   });
   return table;
 }

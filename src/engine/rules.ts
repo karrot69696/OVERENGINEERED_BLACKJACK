@@ -32,6 +32,19 @@ export interface Rules {
   foresight: number;
   /** Nút that Nợ Máu moves from one card to another. */
   loan: number;
+  /** Chiếm Hữu: for you when your crush beats the host. */
+  crushPoints: number;
+  /** Khô Máu: what the loser of a duel pays, and what it costs to back out of one. */
+  duelPoints: number;
+  foldPoints: number;
+  /** Khô Máu as the host: how many times over a battle counts. */
+  stakes: number;
+  /** Suy Luận: taken from somebody who is caught over 21. */
+  stealPoints: number;
+  /** Uses Quỷ Nhập gets for going over 21, once a round. */
+  bustUses: number;
+  /** Cards Tiên Tri looks at. */
+  visions: number;
   /** For the first, the second and the third in a minigame. Whoever is tied gets what the better place is worth. */
   minigamePoints: readonly number[];
 
@@ -47,6 +60,10 @@ export interface Rules {
   dropMs: number;
   /** Lừa Đảo: which card to put in. */
   poolMs: number;
+  /** Quỷ Nhập: what somebody has to do first. */
+  possessMs: number;
+  /** Every other question of the eight skills that came last. */
+  answerMs: number;
   /** A disguise's prompts close by themselves after a random time between these two. */
   decoyMs: readonly [number, number];
   /** Before a minigame, and the minigame itself. */
@@ -55,6 +72,8 @@ export interface Rules {
 
   /** For trying things out: who is dealt Vũ Hội every round, and which game it starts. The published game never sets this. */
   rigged: { seat: Seat; game: MinigameId | null } | 'never' | null;
+  /** The same for skills: what each seat gets every round without being asked. Whoever is not on the list picks as usual. */
+  gifts: readonly (SkillId | null)[] | null;
 }
 
 export const DEFAULT_RULES: Rules = {
@@ -68,10 +87,20 @@ export const DEFAULT_RULES: Rules = {
 
   shuffleSkills: true,
   skillChoices: 2,
-  uses: { traHang: 3, hackNao: 2, latKeo: 3, quayXe: 3, beLai: 3, gatGio: 3, choVay: 3, daoLua: 3, batBai: 3, liDon: 1, anhEm: 1 },
+  uses: {
+    traHang: 3, hackNao: 2, latKeo: 3, quayXe: 3, beLai: 3, gatGio: 3, choVay: 3, daoLua: 3, batBai: 3, liDon: 1, anhEm: 1,
+    chiemHuu: 2, quyNhap: 1, xoaSo: 1, bienHinh: 2, khoMau: 1, chemDau: 1, suyLuan: 2, tienTri: 3,
+  },
   restock: { player: 1, host: 3 },
   foresight: 3,
   loan: 3,
+  crushPoints: 1,
+  duelPoints: 2,
+  foldPoints: 1,
+  stakes: 2,
+  stealPoints: 1,
+  bustUses: 1,
+  visions: 2,
   minigamePoints: [3, 2, 1],
 
   draftMs: 40_000,
@@ -81,9 +110,12 @@ export const DEFAULT_RULES: Rules = {
   lookMs: 10_000,
   dropMs: 16_000,
   poolMs: 6_000,
+  possessMs: 5_000,
+  answerMs: 16_000,
   decoyMs: [3_000, 5_000],
   countdownMs: 3_000,
   minigameMs: 30_000,
 
   rigged: null,
+  gifts: null,
 };

@@ -1,6 +1,7 @@
 /** Sparks, beams, floating words and screen shake. */
 import { Container, Sprite, Texture } from 'pixi.js';
 import { C, hex } from './art/palette.ts';
+import { star } from './art/props.ts';
 import { PixelText, type TextLook } from './text.ts';
 
 interface Spark {
@@ -50,9 +51,10 @@ export class Fx {
     this.#trauma = Math.min(1, this.#trauma + amount);
   }
 
-  #spark(at: Point, colour: string, o: { vx: number; vy: number; gravity: number; life: number; size: number }): void {
+  #spark(at: Point, colour: string, o: { vx: number; vy: number; gravity: number; life: number; size: number }, texture: Texture = Texture.WHITE): void {
     if (this.#sparks.length >= MAX_SPARKS) return;
     const sprite = this.#pool.pop() ?? new Sprite({ texture: Texture.WHITE, anchor: 0.5 });
+    sprite.texture = texture;
     sprite.tint = hex(colour);
     sprite.position.set(at.x, at.y);
     this.#sparkLayer.addChild(sprite);
@@ -70,6 +72,21 @@ export class Fx {
         life: 0.45 + Math.random() * 0.45,
         size: 2 + Math.floor(Math.random() * 3),
       });
+    }
+  }
+
+  /** Little stars that hang in the air for a while before they go out. */
+  stars(at: Point, colours: readonly string[], count = 12, power = 70): void {
+    for (let i = 0; i < count; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = power * (0.3 + Math.random() * 0.9);
+      this.#spark(at, colours[i % colours.length]!, {
+        vx: Math.cos(a) * v,
+        vy: Math.sin(a) * v - power * 0.2,
+        gravity: 45,
+        life: 0.55 + Math.random() * 0.5,
+        size: 6 + Math.floor(Math.random() * 3) * 2,
+      }, star());
     }
   }
 
@@ -113,6 +130,7 @@ export class Fx {
 
   #dot(at: Point, colour: string): Sprite {
     const sprite = this.#pool.pop() ?? new Sprite({ texture: Texture.WHITE, anchor: 0.5 });
+    sprite.texture = Texture.WHITE;
     sprite.tint = hex(colour);
     sprite.position.set(at.x, at.y);
     sprite.visible = false;

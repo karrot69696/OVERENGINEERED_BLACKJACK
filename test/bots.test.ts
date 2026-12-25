@@ -23,7 +23,7 @@ it('a bot can answer every kind of question, and does not pass on all of them', 
     const event: Ask = { ...base, kind: 'react', skill: 'beLai', choices, about: null };
     const aboutCard: Ask = { ...event, about: unseen };
     const cancel: Ask = { ...event, skill: 'batBai', against: { seat: 1, skill: 'hackNao' } };
-    const steps: PickStep[] = ['reveal', 'boost', 'lend', 'borrow', 'pool', 'take', 'drop'];
+    const steps: PickStep[] = ['reveal', 'boost', 'lend', 'borrow', 'pool', 'take', 'drop', 'trade', 'toss', 'expose', 'puppet'];
     const halfway = steps.map((step): Ask => ({ ...base, kind: 'pick', skill: 'hackNao', step, by: 1, choices }));
     for (const ask of [own, event, aboutCard, cancel, ...halfway]) {
       const answers = Array.from({ length: 200 }, () => botAnswer(ask, table, random));
@@ -38,7 +38,7 @@ it('a bot can answer every kind of question, and does not pass on all of them', 
 
 it('bots get something out of every skill', () => {
   const used = new Map<SkillId, number>(SKILL_IDS.map((id) => [id, 0]));
-  for (let seed = 1; seed <= 60; seed++) {
+  for (let seed = 1; seed <= 100; seed++) {
     for (const { output } of playMatch(seed)) {
       for (const { event: e } of output) if (e.t === 'skillUsed' && e.mode !== 'snapshot') used.set(e.skill, used.get(e.skill)! + 1);
     }
