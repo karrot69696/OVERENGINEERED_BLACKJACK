@@ -95,6 +95,11 @@ export const pickCard = (card: number): TableAnswer => ({ do: 'pick', choice: { 
 export const pickSeat = (...seats: Seat[]): TableAnswer => ({ do: 'pick', choice: { kind: 'seats', seats } });
 export const pickMode = (mode: Mode): TableAnswer => ({ do: 'pick', choice: { kind: 'mode', mode } });
 
+/** Tiên Tri: these cards of the hand for those of the deck, by their number. */
+export const trade = (give: number[], take: number[]): TableAnswer => ({ do: 'pick', choice: { kind: 'exchange', give, take } });
+/** Khô Máu: whose hand gets the points, and whose hand loses them. */
+export const tag = (plus: Seat | null, minus: Seat | null): TableAnswer => ({ do: 'pick', choice: { kind: 'tags', plus, minus } });
+
 /** Your own skill, on your own turn: a card id, a list of seats, or a mode. */
 export function skill(target: number | Seat[] | Mode): TableAnswer {
   if (Array.isArray(target)) return { do: 'skill', choice: { kind: 'seats', seats: target } };

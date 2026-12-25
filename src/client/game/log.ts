@@ -9,6 +9,7 @@ export function describe(e: TableEvent, name: (seat: Seat) => string): { text: s
     case 'roundStarted':
       return line(vi.log.round(e.round, name(e.host)), true);
     case 'cardDrawn':
+      if (e.reason === 'fate') return line(vi.log.echo(name(e.seat)));
       if (e.reason !== 'hit') return null;
       return line((e.from === 'bottom' ? vi.log.hitBottom : vi.log.hit)(name(e.seat)));
     case 'stood':
@@ -22,10 +23,11 @@ export function describe(e: TableEvent, name: (seat: Seat) => string): { text: s
     case 'snapshotTaken':
       return line(vi.log.saved(name(e.seat)));
     case 'cardReturned':
+      if (e.reason === 'rage') return line(vi.log.raged(name(e.seat)));
       if (e.reason !== 'skill') return null;
       return line((e.to === 'top' ? vi.log.placed : vi.log.returned)(name(e.seat)));
     case 'cardMoved':
-      return line(vi.log.moved(name(e.from), name(e.to)));
+      return line(e.stolen ? vi.log.robbed(name(e.to), name(e.from)) : vi.log.moved(name(e.from), name(e.to)));
     case 'cardsSwapped':
       return line(vi.log.swapped(name(e.a.seat), name(e.b.seat)));
     case 'cardBoosted':
@@ -85,8 +87,12 @@ export function describe(e: TableEvent, name: (seat: Seat) => string): { text: s
       return line(vi.log.accused[e.guess](name(e.seat), name(e.target)) + vi.log.verdict(e.right), true);
     case 'usesLost':
       return line(vi.log.usesLost(name(e.seat)));
-    case 'deckSorted':
-      return line(vi.log.sorted(name(e.seat), e.bottom));
+    case 'deckTraded':
+      return line(vi.log.exchanged(name(e.seat), e.count));
+    case 'cardFated':
+      return line(vi.log.fated(name(e.seat)));
+    case 'handsTagged':
+      return line(vi.log.tagged(e.tags.map((t) => ({ whom: name(t.seat), n: vi.table.tag(t.amount) }))), true);
     case 'minigameEnded':
       return line(vi.log.minigame(vi.minigames[e.game].name, e.scores.map((n, seat) => `${name(seat)} ${vi.minigames[e.game].score(n)}`).join(', ')), true);
     default:

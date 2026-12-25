@@ -38,12 +38,15 @@ flowchart TD
 - J, Q and K count 10. An ace counts 11, 10 or 1, whichever gives the best total that is not over 21. So two aces make 21.
 - Points that a skill [added to a card or took from it](skills.md#boosts-and-loans) count as well.
 - A card that [Xoá Sổ](skills.md#xoá-sổ) struck out is worth 0. A [fake ace](skills.md#biến-hình) is worth what an ace is.
+- The +3 and −3 of [Áp Chế](skills.md#khô-máu) are added to the total itself, after everything else, and only in that battle or duel.
 - In the second battle of a Quyết Đấu only half of the hand counts, rounded down, and an ace is worth whatever gives the
   best half. So 42 and 43 are 21, and 44 is over. Everything else goes by the whole hand.
 
 ## Battles
 
 - Both hands turn face-up and the higher total wins. A hand over 21 counts as nothing, so two of them tie.
+- Right before the cards turn up, some skills get a last chance: first [Áp Chế](skills.md#khô-máu), then
+  [Tiên Tri](skills.md#tiên-tri) and [Cuồng Nộ](skills.md#quyết-đấu). The same goes for a duel.
 - The host's cards stay face-up. Cards the host draws after that are hidden until the next battle.
 
 ## Points
@@ -56,6 +59,7 @@ flowchart TD
 | Ngũ linh: exactly five cards, 21 or less | 5 |
 | A host who is dealt a Xì dách | 9, and the round ends there |
 | The best three in a [minigame](minigames.md#true-for-all-of-them) | 3, 2 and 1 |
+| Giving that party with [Vũ Hội](skills.md#vũ-hội) | 1 |
 | Your [crush](skills.md#chiếm-hữu) beats the host | 1 |
 | A battle the host plays for double with [Khô Máu](skills.md#khô-máu) | 4, or 2 for both |
 
@@ -103,10 +107,13 @@ until someone leads alone.
 | Your turn | 60 s | Stand. A host battles the next player in line. |
 | A chance to react | 16 s | Pass |
 | What a [possessed](skills.md#quỷ-nhập) player does first | 5 s | The talisman falls off |
+| Whether a possessed player's skill reacts | 16 s | It does not, and the talisman falls off |
 | Picking a crush, cards for a crush, a card to drop or show for Suy Luận | 16 s | One by chance |
 | A duel with [Khô Máu](skills.md#khô-máu) | 16 s | Back out. A battle for double goes ahead |
-| Taking a card that [Chém Đầu](skills.md#chém-đầu) cut off | 40 s | Take none |
-| Sorting cards for [Tiên Tri](skills.md#tiên-tri) | 16 s | Both stay on top |
+| Taking a card that [Án Tử](skills.md#án-tử) cut off | 40 s | Take none |
+| Swapping cards with [Tiên Tri](skills.md#tiên-tri) | 16 s | None are swapped |
+| Where the tags of [Áp Chế](skills.md#khô-máu) go | 16 s | Nowhere |
+| Dropping a card with [Cuồng Nộ](skills.md#quyết-đấu) | 16 s | None is dropped |
 | Choosing a card for a Giao Kèo or a loan | 40 s | A random card, out of those allowed |
 | Taking a card out of Lừa Đảo's pool | 40 s | The one that makes your best hand |
 | Dropping one of Tố Giác's three cards | 16 s | You keep the two that are worth most |

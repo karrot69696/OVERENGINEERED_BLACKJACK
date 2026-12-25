@@ -22,7 +22,8 @@ export function randomAnswer(ask: Ask, random: () => number): Answer {
   if (ask.kind !== 'action') {
     const picked: Answer = { do: 'pick', choice: randomChoice(ask.choices, random) };
     // Somebody in disguise is asked without having anything to choose.
-    return ask.kind === 'react' && (random() < 0.3 || !isLegal(ask, picked)) ? { do: 'pass' } : picked;
+    const free = ask.kind === 'react' || ask.optional === true;
+    return free && (random() < 0.3 || !isLegal(ask, picked)) ? { do: 'pass' } : picked;
   }
   const options: Answer[] = [];
   if (ask.hit) options.push({ do: 'hit' });

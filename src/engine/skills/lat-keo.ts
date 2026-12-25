@@ -3,9 +3,18 @@ import { cardIds, cardIn, onEvent, type Ctx, type Skill } from '../skill.ts';
 /** Chí Mạng may already have sent the card elsewhere, even to us. */
 const heldByOther = (g: Ctx, cardId: number): boolean => ![null, g.me].includes(g.holderOf(cardId));
 
-/** Đoạt Mệnh: when someone else draws, swap one of your cards for theirs. */
+/** Đoạt Mệnh: when someone else draws, swap one of your cards for theirs. In your own turn, just take one, for more. */
 export const latKeo: Skill = {
   id: 'latKeo',
+  active: {
+    price: (rules) => rules.robbery,
+    // Nobody misses a card once they have been battled, and theirs lie open.
+    choices: ({ me, table }) => {
+      const cards = table.seats.flatMap(({ hand, status, battled }, seat) => (seat === me || status === 'out' || battled ? [] : cardIds(hand)));
+      return cards.length > 0 ? { kind: 'card', cards } : null;
+    },
+    run: (g, choice) => g.steal(cardIn(choice)),
+  },
   triggers: [
     // Passive: you always see what others draw, even with no uses left.
     onEvent('cardDrawn', {

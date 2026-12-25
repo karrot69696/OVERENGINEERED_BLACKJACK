@@ -38,7 +38,7 @@ So a card that is drawn, swapped and deflected in one go is **one** change to ea
 |---|---|---|
 | [onEvent](../../src/engine/skill.ts) | Something happened | Đoạt Mệnh: someone hit |
 | [onChange](../../src/engine/skill.ts) | Something is different now, whatever caused it | Vùng Ký Ức: my total changed |
-| [Signal](../../src/engine/skill.ts), with `onEvent` | A moment that changes nothing on the table, so no browser hears of it | Chiếm Hữu: a battle is over for good |
+| [Signal](../../src/engine/skill.ts), with `onEvent` | A moment that changes nothing on the table, so no browser hears of it | Chiếm Hữu: a battle is over for good. Tiên Tri: my battle is about to start |
 
 - The condition is checked before the question **and** again before the effect. If something else changed it in between,
   the reaction is dropped and costs nothing.
@@ -47,7 +47,11 @@ So a card that is drawn, swapped and deflected in one go is **one** change to ea
 - Somebody in disguise listens twice, for the real skill and for the false one, whose code runs without telling them
   anything. See [a hidden skill](hidden-cards.md#a-hidden-skill).
 - Whoever pays for a skill is not always the one who chooses: with [Quỷ Nhập](../game/skills.md#quỷ-nhập) the questions of a skill go
-  to somebody else, and everything else about it stays with its owner.
+  to somebody else, and everything else about it stays with its owner. The question whether it reacts at all goes there too, if that
+  costs a use.
+- [Duyên](../game/skills.md#duyên) is not a skill that listens. It belongs to the card, and the engine follows it wherever a card leaves
+  a hand ([#fatesIn](../../src/engine/match.ts)), so it works whoever holds the card and whatever took it. A new way to lose a card has
+  to be added there.
 - Two skills that keep setting each other off stop the match with an error after 500 steps, instead of hanging it.
 
 ## Saving a match
@@ -56,7 +60,7 @@ So a card that is drawn, swapped and deflected in one go is **one** change to ea
   when it wakes. Chance comes from the saved state too, so the result is identical.
 - What happens inside a [minigame](../game/minigames.md) is not an answer, only the score at its end is. So changing a course
   or how a cube moves never needs a new version. It changes what bots score, but their scores are kept as answers. A new
-  minigame does need one, because chance then picks another game.
+  minigame does not need one either, because which one is played is an answer as well.
 - [ENGINE_VERSION](../../src/engine/match.ts) must go up when a change would make old answers play out differently.
   Rounds in progress are then dealt again, and points are kept. Forget it, and matches running while you publish break.
 - A match keeps the points and times it started with, so new values count from the next match. A rule that did not exist

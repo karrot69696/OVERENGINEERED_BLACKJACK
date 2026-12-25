@@ -1,4 +1,4 @@
-/** SỐT ĐẤT: whoever slides onto a tile owns it, until somebody else does. */
+/** CƯỚP ĐẤT: whoever slides onto a tile owns it, until somebody else does. */
 import type { Seat } from '../table.ts';
 import { COLUMNS, CORNERS, ROWS, slide, tileAt, type Board, type Play } from './grid.ts';
 import { landlord } from './landlord.ts';

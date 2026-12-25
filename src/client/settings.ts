@@ -5,7 +5,8 @@ export interface Settings {
   /** Volumes from 0 to 1. */
   music: number;
   sfx: number;
-  crt: boolean;
+  /** The stripes of an old television, over everything. */
+  scanlines: boolean;
   shake: boolean;
   /** How fast animations play. 1 is normal. */
   pace: number;
@@ -17,7 +18,7 @@ const KEY = 'lastdeal.settings';
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 /** Somebody who asked their device for less motion. Big effects fade for them instead of flying about. */
 export const isCalm = (): boolean => still.matches;
-const defaults: Settings = { music: 0.5, sfx: 0.7, crt: true, shake: !isCalm(), pace: 1, askTime: 1 };
+const defaults: Settings = { music: 0.5, sfx: 0.7, scanlines: false, shake: !isCalm(), pace: 1, askTime: 1 };
 
 function read(): Settings {
   try {

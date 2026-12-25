@@ -78,8 +78,10 @@ class Mind {
     return { do: 'battle', seat };
   }
 
-  react({ choices, about, against, decoy, puppet }: ReactAsk): Answer {
-    if (puppet !== undefined && choices.kind === 'mode') return pick(mode(this.#possess(choices.modes, puppet)));
+  react({ choices, about, against, decoy, puppet, skill }: ReactAsk): Answer {
+    if (puppet !== undefined && skill === 'quyNhap' && choices.kind === 'mode') return pick(mode(this.#possess(choices.modes, puppet)));
+    // Their skill, and their use. Cancelling somebody costs them a card as well.
+    if (puppet !== undefined) return this.#random() < 0.8 ? pick(this.#drive(choices)) : { do: 'pass' };
     const drawn = this.#find(about?.cardId);
     let choice: Choice | null;
     if (decoy && choices.kind !== 'mode') choice = null; // a disguise has nothing to offer here
@@ -96,11 +98,20 @@ class Mind {
     if (step === 'crush' && choices.kind === 'seats') return pick(seat(this.#any(choices.seats.filter((s) => s !== this.#table.host)) ?? choices.seats[0]!));
     if (step === 'duel' || step === 'stake') {
       // Backing out costs a point, unless there is none to lose. Then there is nothing to be afraid of either.
-      const brave = this.#seat.points === 0 || (this.#value <= BUST_OVER && this.#value >= (step === 'duel' ? 17 : 14));
+      // Áp Chế makes sure that most of these are lost.
+      const brave = this.#seat.points === 0 || (this.#value <= BUST_OVER && this.#value >= (step === 'duel' ? 19 : 16) && this.#random() < 0.5);
       return pick(mode(brave ? 'accept' : 'fold'));
     }
     if (step === 'guess' && choices.kind === 'mode') return pick(mode(this.#suspect(ask.target!)));
-    if (step === 'sort') return pick(this.#sort(ask.faces!));
+    if (choices.kind === 'exchange') {
+      const trade = this.#exchange(choices.cards, ask.faces!);
+      return trade ? pick(trade) : { do: 'pass' };
+    }
+    if (choices.kind === 'tags') return pick(this.#tag(choices, ask.target!));
+    if (step === 'rage' && choices.kind === 'card') {
+      const best = choices.cards.reduce((x, y) => (score(this.#without(y)) > score(this.#without(x)) ? y : x));
+      return score(this.#without(best)) > score(this.#value) ? pick(card(best)) : { do: 'pass' };
+    }
     if (step === 'claim' || step === 'give') {
       const trade = this.#trade();
       return trade && this.#gainsBy(trade) > 0 ? pick(card(step === 'claim' ? trade.taken : trade.given)) : { do: 'pass' };
@@ -176,15 +187,16 @@ class Mind {
   }
 
   #skill(choices: ChoiceSpec): Choice | null {
-    if (choices.kind === 'sort') return null; // never the first thing a skill asks
+    if (choices.kind === 'exchange' || choices.kind === 'tags') return null; // never the first thing a skill asks
     if (choices.kind === 'mode') {
-      // Whoever has a good hand had better leave the scythe alone.
-      if (choices.modes.includes('raise')) return this.#value < 18 || this.#value > BUST_OVER ? mode('raise') : null;
-      if (choices.modes.includes('light')) return this.#wantsCard() ? mode('light') : null;
+      if (choices.modes.includes('raise')) return mode('raise'); // it never hits the one who raised it
+      if (choices.modes.includes('light')) return score(this.#value) < 18 ? mode('light') : null;
+      if (this.#seat.skill === 'anhEm') return mode(this.#any(choices.modes)!); // points to win, and nothing to lose
       const travel = this.#timeTravel(choices.modes);
       return travel && mode(travel);
     }
     if (choices.kind === 'card' && this.#seat.skill === 'xoaSo') return this.#strikeOut(choices.cards);
+    if (choices.kind === 'card' && this.#seat.skill === 'latKeo') return this.#rob(choices.cards);
     if (choices.kind === 'card') {
       const bust = this.#value > BUST_OVER;
       const stiff = this.#value >= 12 && this.#value <= 16 && this.#hand.length < 4;
@@ -198,16 +210,19 @@ class Mind {
     }
     if (this.#seat.skill === 'choVay') return this.#lend(choices);
     if (this.#seat.skill === 'daoLua') return this.#dig(choices);
-    if (this.#seat.skill === 'anhEm') return { kind: 'seats', seats: choices.seats }; // points to win, and nothing to lose
     if (this.#seat.skill === 'bienHinh') {
       const better = score(this.#worth([...this.#hand.map(known), FAKE])) - score(this.#value);
       return better >= 3 || (better > 0 && !this.#wantsCard()) ? seat(this.#me) : null; // one point more is worth it for somebody who is done
     }
-    if (this.#seat.skill === 'khoMau') return this.#value >= 18 && this.#value <= BUST_OVER ? seat(this.#strongest(choices.seats, -1)) : null;
+    if (this.#seat.skill === 'khoMau') {
+      const worthIt = choices.seats.filter((s) => this.#me === this.#table.host || this.#table.seats[s]!.points > 0);
+      return worthIt.length > 0 && this.#value >= 14 && this.#value <= BUST_OVER + 2 ? seat(this.#strongest(worthIt, -1)) : null;
+    }
     if (this.#seat.skill === 'suyLuan') return this.#accuse(choices.seats);
     if (this.#seat.skill === 'quyNhap') {
       const prey = choices.seats.filter((s) => this.#isEnemy(s));
-      return prey.length > 0 && this.#random() < 0.85 ? seat(this.#strongest(prey)) : null;
+      if (prey.length > 0 && this.#random() < 0.85) return seat(this.#strongest(prey));
+      return this.#random() < 0.3 ? seat(this.#any(choices.seats)!) : null;
     }
     // Giao Kèo: worth it against an enemy still to be battled.
     const targets = choices.seats.filter((s) => this.#isEnemy(s));
@@ -258,17 +273,44 @@ class Mind {
     return this.#guess(target) > BUST_OVER + 1 ? 'bust' : 'alive';
   }
 
-  /** Tiên Tri: a card that helps goes on top, and the other one away, so that it comes at once. */
-  #sort(faces: readonly (Played['face'] | null)[]): Choice {
-    const all = [...faces.keys()];
-    if (faces.some((f) => f === null)) return { kind: 'sort', top: [], bottom: all }; // somebody else has to draw them
-    const after = (i: number): number => score(this.#worth([...this.#hand.map(known), { face: faces[i]!, bonus: 0 }]));
-    const best = all.reduce((a, b) => (after(b) > after(a) ? b : a), 0);
-    if (all.length > 1 && after(best) > score(this.#value)) return { kind: 'sort', top: [best], bottom: all.filter((i) => i !== best) };
-    return { kind: 'sort', top: all, bottom: [] };
+  /** Tiên Tri: of all the ways to trade, the one that leaves the best hand. The fewer cards the better, when it makes no difference. */
+  #exchange(cards: readonly number[], faces: readonly (Played['face'] | null)[]): Choice | null {
+    if (faces.some((f) => f === null)) return { kind: 'exchange', give: [this.#any(cards)!], take: [0] }; // for somebody else, and unseen
+    let best = { choice: null as Choice | null, score: score(this.#value) };
+    for (const give of subsets(cards)) {
+      const kept = this.#hand.filter((c) => !give.includes(c.id)).map(known);
+      for (const take of subsets([...faces.keys()]).filter((t) => t.length === give.length && t.length > 0)) {
+        const total = score(this.#worth([...kept, ...take.map((i) => ({ face: faces[i]!, bonus: 0 }))]));
+        if (total > best.score + 0.5 * take.length) best = { choice: { kind: 'exchange', give, take }, score: total };
+      }
+    }
+    return best.choice;
   }
 
-  /** Chém Đầu: the best that we could do with a card that was cut off. */
+  /** Khô Máu: whatever wins against what the other hand looks like. */
+  #tag({ seats, amount }: Extract<ChoiceSpec, { kind: 'tags' }>, foe: Seat): Choice {
+    const [mine, theirs] = [this.#value, this.#guess(foe)];
+    const spots = [null, ...seats];
+    let best = { plus: null as Seat | null, minus: null as Seat | null, lead: score(mine) - score(theirs) };
+    for (const plus of spots) {
+      for (const minus of spots) {
+        const on = (seat: Seat): number => (plus === seat ? amount : 0) - (minus === seat ? amount : 0);
+        const lead = score(mine + on(this.#me)) - score(theirs + on(foe));
+        if (lead > best.lead) best = { plus, minus, lead };
+      }
+    }
+    return { kind: 'tags', plus: best.plus, minus: best.minus };
+  }
+
+  /** Đoạt Mệnh: with room for another card, take one from somebody we have to beat. Stealing costs too much to do it for nothing. */
+  #rob(cards: readonly number[]): Choice | null {
+    if (this.#value > 11 || this.#random() < 0.2) return null;
+    const theirs = this.#table.seats.flatMap((s, i) => (this.#isEnemy(i) ? s.hand : [])).filter((c) => cards.includes(c.id));
+    const fits = (c: TableCard): number => score(this.#value + Math.min(strength(c), 10));
+    return theirs.length === 0 ? null : card(theirs.reduce((x, y) => (fits(y) > fits(x) ? y : x)).id);
+  }
+
+  /** Án Tử: the best that we could do with a card that was cut off. */
   #trade(): { taken: number; given: number } | null {
     const pairs = (this.#table.severed?.cards ?? []).flatMap((c) => this.#hand.map((own) => ({ taken: c.id, given: own.id })));
     return pairs.length === 0 ? null : pairs.reduce((a, b) => (this.#gainsBy(b) > this.#gainsBy(a) ? b : a));
@@ -377,6 +419,8 @@ class Mind {
   }
 }
 
+/** Every way to choose some of these, up to three. The order of the ones chosen stays as it is. */
+const subsets = <T>(all: readonly T[]): T[][] => all.reduce<T[][]>((sets, x) => [...sets, ...sets.filter((s) => s.length < 3).map((s) => [...s, x])], [[]]);
 const known = (c: TableCard): Played => {
   if (!c.face) throw new Error('the bot tried to read a card it has not seen');
   return { ...c, face: c.face };

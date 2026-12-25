@@ -6,12 +6,10 @@ interface Held {
   skill: SkillId;
   uses: number;
   disguise: Disguise | null;
-  /** Uses that nobody else may know of. */
-  hidden: number;
 }
 
 /** What somebody else takes a player's skill for. */
-const fromOutside = ({ skill, uses, disguise, hidden }: Held): Held => ({ ...(disguise ?? { skill, uses: uses - hidden }), disguise: null, hidden: 0 });
+const fromOutside = ({ skill, uses, disguise }: Held): Held => ({ ...(disguise ?? { skill, uses }), disguise: null });
 
 /**
  * One event as one viewer may see it, or null if it is not for them at all.
@@ -26,7 +24,7 @@ export function redact(e: TableEvent, viewer: number, { knownBy, table }: MatchS
   switch (e.t) {
     case 'skillsDealt': {
       const held = e.skills.map((skill, seat) => {
-        const real = { skill, uses: e.uses[seat]!, disguise: e.disguises[seat]!, hidden: 0 };
+        const real = { skill, uses: e.uses[seat]!, disguise: e.disguises[seat]! };
         return seat === viewer ? real : fromOutside(real);
       });
       return { ...e, skills: held.map((h) => h.skill), uses: held.map((h) => h.uses), disguises: held.map((h) => h.disguise) };
@@ -51,9 +49,8 @@ export function redact(e: TableEvent, viewer: number, { knownBy, table }: MatchS
       return e.seat === viewer ? e : { ...e, ranks: null };
     case 'crushPicked': // the table sees that somebody has made up their mind, and no more
       return e.seat === viewer ? e : { ...e, target: null };
-    case 'deckSorted':
-      return e.seat === viewer ? e : { ...e, top: null };
-    case 'usesHidden': // or everyone would know that they are over 21
+    case 'deckTraded':
+      return e.seat === viewer ? e : { ...e, top: e.top.map(() => null) };
     case 'bonusRefused': // or everyone would know what they are holding
       return e.seat === viewer ? e : null;
 
@@ -79,6 +76,8 @@ export function redact(e: TableEvent, viewer: number, { knownBy, table }: MatchS
     case 'unmasked':
     case 'rematch':
     case 'cardVoided': // which card, but not what is on it
+    case 'cardFated':
+    case 'handsTagged':
     case 'fakeAdded':
     case 'fakeBroken':
     case 'pointsMoved':

@@ -16,7 +16,7 @@ const wild = (seed: number, seat: number, beats: number): Turn[] =>
     .filter((beat) => chance(seed, seat, beat) < 0.4)
     .map((beat) => ({ beat, dir: DIRS[Math.floor(chance(seed, seat, beat, 1) * 4)]! }));
 
-describe('SỐT ĐẤT', () => {
+describe('CƯỚP ĐẤT', () => {
   it('has everyone in a corner of their own, on their own tile, and whoever never moves has nothing', () => {
     const arena = new Arena(game(), PEOPLE);
     expect(arena.beats).toBe(180);

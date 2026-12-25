@@ -17,6 +17,9 @@ flowchart LR
   [juice](../../src/client/game/slab.ts) is the small wobble that says "this one".
 - Every card and portrait is a [Slab](../../src/client/game/slab.ts): flat pixel art on a mesh that tilts, flips and bends in
   real perspective, catches light and throws a shadow. Boosted cards shimmer. Cards going back to the deck burn up.
+- A portrait is a slab with a window: the pixel frame around it stays sharp, and the painting behind the window stays smooth.
+- The stripes of an old television can be laid over everything in the settings. They are off unless somebody wants them, because they
+  run across the girls too.
 - A page in the background draws nothing, but the match goes on. When its player comes back, what they missed is skipped and
   the table appears as it is now.
 - The table is drawn in "art pixels", at least 640 × 360 of them, scaled up in crisp steps.
@@ -36,8 +39,10 @@ flowchart LR
 | A strip of yellow paper on a forehead | A talisman: somebody else decides what this player does first |
 | A heart beside a portrait | A crush. Only its owner sees it until it is out in the open |
 | Crossed swords beside two portraits | They have a duel to settle after the last battle |
-| A scythe stuck in the middle of the table | Somebody loses a card before the host's first battle |
-| 27 → 13, or TÍNH NỬA over hidden cards | Only half of this hand counts, see [Quyết Đấu](../game/skills.md#quyết-đấu) |
+| A small girl with a scythe next to somebody | They used [Án Tử](../game/skills.md#án-tử): somebody loses a card before the host's first battle |
+| A red thread tied around a card, on its front or its back | [Duyên](../game/skills.md#duyên): whoever loses it gets another one of its rank |
+| A big +3 or −3 over a portrait, or next to a total in a battle | A tag of [Áp Chế](../game/skills.md#khô-máu) on the whole hand |
+| 27 → 13, or GIẢM NỬA SỐ NÚT over hidden cards | Only half of this hand counts, see [Quyết Đấu](../game/skills.md#quyết-đấu) |
 
 - **A new round** begins with its host. Their portrait comes to the middle, grows, is crowned, gets a joke, and goes back to
   its seat in the gold frame. Then everyone picks, and all four
@@ -46,26 +51,43 @@ flowchart LR
   that the ranks stay as small numbers next to the deck, with a question mark for a card that went on top since.
 - **Lừa Đảo's cards** lie face-down in the middle of the table. Whoever chooses sees them large, open and with names. The one
   they take is held up for everyone, and the rest is mixed as a pile before it is dealt back.
-- **Tiên Tri's two cards** are held up the same way. Above each it says whether it goes on top or to the bottom, and the one on the
-  left comes first. Tapping a card sends it to the other place.
+- **Tiên Tri's three cards** are held up the same way, and the own hand is lit as well. Chosen cards rise, and the one that will have
+  Duyên wears the thread already.
+- **Duyên at work:** a red beam runs from the deck to whoever lost the card, and a new one flies after it. Whoever knows the card
+  reads its rank, the others only that one came.
+- **In a battle with tags** both hands are counted first, and the tags are added at the end, with the verdict.
 - **Quyết Đấu** shows itself the way a host is crowned: the portrait steps forward with the false skill, somebody smells a
   rat, and it turns into the real one. Buttons, totals and panels stay out of the way until it is over.
 - **Where a card comes from** can be seen: a hit from the bottom slides out from under the deck, and a card put on top lands on
   it instead of burning up.
 
-## Chém Đầu
+## When a skill is used
 
-- Before the host's first battle the table goes dark, chains rattle at the edges, and her portrait slides in. She steps out of it as
-  a small figure with a scythe on her shoulder and butterflies behind her, walks past everyone who could be hit, in seat order,
-  and stops at each for the same time.
-- Every card of the player she stands at is lit alike. Your own skill panel makes room for her while she is there.
-- Nobody can tell who is hit until she has passed them all. Then a scythe appears above everyone who is, and all of them swing
-  at once. Everything stands still for a moment, the table shakes, and the cards fly to the middle, face-up.
-- Until the blades come down the cut cards stay in their hands on screen, and totals do not move, although the browser knows
+- A stripe in the colour of the skill crosses the table with its name and a shout. The girl of that skill slides in on the left, large
+  and without a background. She stands on the lower edge of the stripe and reaches almost to the top of the screen, and the table
+  behind her gets darker. The last lines of the log, which are written where she stands, are out of sight until she has left.
+- It takes 1.3 seconds, enough to read the longest shout. Saving a hand with Vùng Ký Ức has no stripe, only a flash.
+- She always belongs to the name beside her. Quyết Đấu's girl only appears once everyone knows who she is, because a false skill
+  never costs a use and so has no stripe.
+
+## Án Tử
+
+- The moment she is called, she appears next to her player as a small figure with a scythe. She stands there and breathes, and blinks
+  now and then, until the host's first battle.
+- Then the table goes dark and chains rattle at the edges. She walks a round through the middle of the table with butterflies
+  behind her, past everyone who could be hit, in seat order, and stops for each of them for the same time.
+- Only the player she is looking at is in the light, with all of their cards lit alike.
+- Nobody can tell who is hit until she has passed them all. Then she is gone, and the whole table is dark. The next moment she stands
+  before whoever it is, leaps, and brings the scythe down on the card. Everything stands still for a moment, the table shakes,
+  and the card flies to the middle, face-up.
+- If several players share the best hand, there is one of her before each of them, and all of them strike at once. She
+  walks past neither her own player nor the host, because she never hits them. If nobody is hit, she closes her eyes and leaves.
+- Until the blade comes down the cut cards stay in their hands on screen, and totals do not move, although the browser knows
   better.
-- If her own player is hit she turns around and does it herself. If nobody is, she shrugs and leaves.
-- She takes 4.8 seconds for two players as for four. The cards that replace the cut ones are dealt after that, face-down,
-  and only then does her player get to choose one of the cut ones. A chain pulls it to their hand.
+- It takes 4 seconds when she has two players to look at, and 5 when the host has used her and there are three. How many are hit
+  makes no difference. The cards that replace the cut ones are dealt after that, face-down, and only then does her player
+  get to choose one of the cut ones. A chain pulls it to their hand.
+- Your own skill panel makes room for her while she is on her way.
 
 ## Biến Hình
 
@@ -77,8 +99,9 @@ flowchart LR
 
 ## Less motion
 
-For somebody whose device asks for less motion, these two fade instead of flying about: a picture that comes and goes, a red
-line around the cards that are cut, and an ace that simply appears. It takes the same time, so nobody waits longer or shorter.
+For somebody whose device asks for less motion, the girl on the stripe fades in where she stands. Án Tử and Biến Hình fade as well
+instead of flying about: a picture that comes and goes, a red line around the cards that are cut, and an ace that simply appears. It
+takes the same time, so nobody waits longer or shorter.
 The screen does not shake for them unless they switch that on.
 
 ## During a minigame
@@ -113,7 +136,7 @@ landed, however slow the device. A log line appears when its event is over, and 
 | How much things bounce | [juice](../../src/client/game/slab.ts), [Spring](../../src/client/game/spring.ts) |
 | How long something takes | [durationOf](../../src/protocol/pacing.ts). The server waits for it too, see [time](../protocol/messages-and-time.md#time) |
 | Shouts, sparks, beams, confetti, screen shake | [play](../../src/client/game/stage.ts), [Fx](../../src/client/game/fx.ts) |
-| The stripe with the hero when a skill is used | [#cutIn](../../src/client/game/stage.ts) |
+| The stripe when a skill is used, where its girl stands and how large she is | [#cutIn](../../src/client/game/stage.ts), [cutIn](../../src/client/game/art/cutins.ts) |
 | A battle | [#battleSigns](../../src/client/game/stage.ts), [#fight](../../src/client/game/stage.ts) |
 | The player cards: gold frame, beads, stamps, name, uses, time bar | [SeatView](../../src/client/game/seatView.ts) |
 | The points and their glow | [ScoreChip](../../src/client/game/scoreChip.ts) |
@@ -122,11 +145,14 @@ landed, however slow the device. A log line appears when its event is over, and 
 | Chí Mạng's three cards | [#holdUp](../../src/client/game/stage.ts) |
 | Lừa Đảo's pool | [#chooseFromPool](../../src/client/game/stage.ts), [#shuffle](../../src/client/game/stage.ts), [poolSpots](../../src/client/game/layout.ts) |
 | Points moving from card to card | [#lend](../../src/client/game/stage.ts) |
+| Tiên Tri's choice, the thread of Duyên | [#markTaken](../../src/client/game/stage.ts), [tie](../../src/client/game/cardView.ts) |
+| The tags of Áp Chế | [#stampTags](../../src/client/game/stage.ts) |
 | Quyết Đấu showing itself | [#unmask](../../src/client/game/stage.ts) |
 | How long each part of the two big effects takes | [EFFECTS](../../src/protocol/pacing.ts) |
-| Chém Đầu's walk, chains, blades and butterflies | [Reaper](../../src/client/game/reaper.ts), [#execute](../../src/client/game/stage.ts) |
+| Án Tử's walk, chains and butterflies, and where she strikes | [Reaper](../../src/client/game/reaper.ts), [#execute](../../src/client/game/stage.ts) |
+| Her pictures, her size and her steps | [Figure](../../src/client/game/art/figure.ts) |
 | Biến Hình's cast, the look of the ace | [#conjure](../../src/client/game/stage.ts), [starFace](../../src/client/game/art/cards.ts), [#glitter](../../src/client/game/cardView.ts) |
-| Pictures of a scythe, a chain, a wand, a talisman, and Chém Đầu's small figure | [props.ts](../../src/client/game/art/props.ts) |
+| Pictures of a chain, a butterfly, a wand, a talisman and a knot | [props.ts](../../src/client/game/art/props.ts) |
 | A minigame: curtain, title, countdown | [Show](../../src/client/game/minigame/show.ts) |
 | The course as it is drawn, the camera, sparks | [Track](../../src/client/game/minigame/track.ts) |
 | The board as it is drawn, the arrow, streaks | [Field](../../src/client/game/minigame/field.ts) |
@@ -146,6 +172,10 @@ landed, however slow the device. A log line appears when its event is over, and 
   table and has a gilded frame, and a floating tag points at whoever's turn it is.
 - **Owner:** altered cards keep their number while face-down, Quyết Đấu shows itself with a big banner, and a halved hand
   always shows both numbers.
-- **Owner:** what Chém Đầu and Biến Hình look like, as written above, with at most two bright flashes a second.
-- Only she leaves her frame, because a framed picture that slides along does not look like somebody walking. The figure is drawn in
-  code after her picture, and faces the player she stands at.
+- **Owner:** when a skill is used, its girl appears without a background next to its name and shout. The owner supplied the pictures.
+- **Owner:** Án Tử waits next to her player and not in the middle of the table. She stands there as a small figure, walks past everyone,
+  and then suddenly appears before the one she hits. The owner supplied her pictures.
+- **Owner:** what Án Tử and Biến Hình look like, as written above, with at most two bright flashes a second.
+- Her feet go by the distance and not by the clock, so they never slide. That is why she walks a small round in the middle instead of
+  going up to every portrait: on a wide screen she would have to run.
+- One of her for everyone who is hit, instead of one blow after another, so that a tie takes no longer and gives nothing away.

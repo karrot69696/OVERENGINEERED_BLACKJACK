@@ -63,6 +63,20 @@ export function throneSpot(b: Bounds, pixel: number): Point & { zoom: number; re
   return { x: b.w / 2, y: b.h * 0.37, zoom, reach: (FRAME.h / 2 + 8) * zoom };
 }
 
+/** Where Án Tử waits next to her player, with her feet at `y`: behind their cards, or behind the panel with your skill. Her blade is on the side of the table. */
+export function waitSpot(place: Place, b: Bounds): Point & { way: 1 | -1 } {
+  const { x, y } = seatSpot(place, b);
+  const way = place === 'left' ? -1 : 1;
+  return { x: x - way * 80, y: { me: y - FRAME.h / 2 + 16, right: y, left: y, top: y + 40 }[place], way };
+}
+
+/** Where she stops to look at somebody: on a small ring in the middle, on their side of it. */
+export function lookSpot(place: Place, b: Bounds): Point & { way: 1 | -1 } {
+  const { x, y } = arena(b);
+  const [dx, dy, way] = ({ me: [0, 96, 1], right: [100, 68, 1], top: [0, 40, -1], left: [-100, 68, -1] } as const)[place];
+  return { x: x + dx, y: y + dy, way };
+}
+
 export const deckSpot = (b: Bounds): Point => ({ x: b.w - b.right - 26, y: 34 });
 
 /** Your hand: big, slightly fanned, along the bottom. */

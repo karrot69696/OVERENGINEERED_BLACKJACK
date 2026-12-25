@@ -24,8 +24,8 @@ A fix that makes the code do what the wiki already says needs no change there.
 - Behaviour and decisions only, in the present tense. No code retold, no line numbers. Delete what stopped being true.
 - When the owner decides something, write it down as a decision marked **Owner**.
 - A new skill, event, sound or word people will use gets a row in REGISTRY.md.
-- The registry refreshes its own line numbers after every edit. When it reports a problem, fix the row or the page it
-  names. `npm run registry` runs it by hand.
+- `npm run registry` refreshes the line numbers and checks every link. Run it once your change is complete, not after each edit. The
+  tests and every commit run it too. When it reports a problem, fix the row or the page it names.
 
 ## Commands
 

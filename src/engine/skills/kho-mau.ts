@@ -1,6 +1,7 @@
 import { modeIn, seatsIn, type Skill } from '../skill.ts';
 
-/** Khô Máu: a duel with another player, settled when the round is over. The host raises the stakes of a battle instead. */
+/** Khô Máu: a duel with another player, settled when the round is over. The host raises the stakes of a battle instead.
+ * Áp Chế, the points for either hand before the two are compared, is up to the engine. */
 export const khoMau: Skill = {
   id: 'khoMau',
   active: {

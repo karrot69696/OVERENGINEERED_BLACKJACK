@@ -49,7 +49,7 @@ class Rescue extends Component<{ children: ReactNode }, { broken: boolean }> {
 
 export function App({ game, stage, inspected }: { game: Game; stage: Stage; inspected: Store<Seat | null> }) {
   const { w, h, unit } = useStore(viewport);
-  const { crt } = useStore(settings);
+  const { scanlines } = useStore(settings);
   const { me, ready } = useStore(session);
   const [place, setPlace] = useState(placeInUrl);
 
@@ -82,7 +82,7 @@ export function App({ game, stage, inspected }: { game: Game; stage: Stage; insp
           )}
         </Rescue>
       </div>
-      {crt && <div className="crt" aria-hidden />}
+      <div className={scanlines ? 'glass scanlines' : 'glass'} aria-hidden />
       <div className="rotate" role="alert"><span>⟳</span>{vi.misc.rotate}</div>
     </>
   );

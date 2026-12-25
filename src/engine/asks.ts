@@ -8,17 +8,21 @@ export type ChoiceSpec =
   /** Exactly `count` players, or anything from `atLeast` up to that. */
   | { kind: 'seats'; seats: Seat[]; count: number; atLeast?: number }
   | { kind: 'mode'; modes: Mode[] }
-  /** So many cards, to be laid out in two rows. */
-  | { kind: 'sort'; count: number };
+  /** Some of these for as many of the next `count` cards of the deck. */
+  | { kind: 'exchange'; cards: number[]; count: number }
+  /** Points to add to one of these hands, and to take off one of them. */
+  | { kind: 'tags'; seats: Seat[]; amount: number };
 
 export type Choice =
   | { kind: 'card'; card: number }
   | { kind: 'seats'; seats: Seat[] }
   | { kind: 'mode'; mode: Mode }
-  /** Every card is in one of the two, by its number. The next one to be drawn comes first, and the very last card of the deck last. */
-  | { kind: 'sort'; top: number[]; bottom: number[] };
+  /** As many of the one as of the other. `take` counts from the top of the deck, and the last one gets Duyên. */
+  | { kind: 'exchange'; give: number[]; take: number[] }
+  /** Either of them can stay unused. */
+  | { kind: 'tags'; plus: Seat | null; minus: Seat | null };
 
-export type SkillBlock = 'reactiveOnly' | 'automatic' | 'noUses' | 'noTarget';
+export type SkillBlock = 'reactiveOnly' | 'automatic' | 'noUses' | 'fewUses' | 'noTarget';
 
 /** Before the cards are dealt: which skill to play this round with. Nobody else is offered any of these. */
 export interface DraftAsk {
@@ -53,7 +57,7 @@ export interface ReactAsk {
   about: { seat: Seat; cardId: number } | null;
   /** The skill that could be cancelled, and whose it is. */
   against?: { seat: Seat; skill: SkillId };
-  /** Quỷ Nhập: whose first deed this is. */
+  /** Quỷ Nhập answers this for somebody else: what they do first, or whether their skill reacts. */
   puppet?: Seat;
   /** Only for show, see `Disguise`. The choices are what the disguise can really do, which may be nothing. */
   decoy?: true;
@@ -73,7 +77,7 @@ export interface PickAsk {
   fallback?: Choice;
   /** This one can be skipped, and is when the clock runs out. */
   optional?: true;
-  /** Tiên Tri: the cards to be sorted, the next one first. */
+  /** Tiên Tri: the next cards of the deck, the very next one first. */
   faces?: (Face | null)[];
   /** Quỷ Nhập answers this for somebody else. */
   puppet?: Seat;
@@ -94,12 +98,14 @@ export type PickStep =
   | 'puppet' // Quỷ Nhập: what somebody else's skill is aimed at
   | 'duel' // Khô Máu: accept, or pay to get out of it
   | 'stake' // Khô Máu as the host: the same for a battle
-  | 'claim' // Chém Đầu: a card that was cut off
-  | 'give' // Chém Đầu: the card to leave for it
+  | 'tags' // Khô Máu: points for either hand
+  | 'rage' // Quyết Đấu: a card to get rid of before a battle
+  | 'claim' // Án Tử: a card that was cut off
+  | 'give' // Án Tử: the card to leave for it
   | 'guess' // Suy Luận: what to accuse them of
   | 'toss' // Suy Luận, right: a card to get rid of
   | 'expose' // Suy Luận, wrong: a card to show
-  | 'sort'; // Tiên Tri: what goes where
+  | 'exchange'; // Tiên Tri: which cards change places
 
 /** Cards only you may see. The table waits until you pass, which here means "seen enough". */
 export interface LookAsk {
@@ -149,8 +155,13 @@ export function choiceFits(spec: ChoiceSpec, choice: Choice): boolean {
       return choice.kind === 'card' && spec.cards.includes(choice.card);
     case 'mode':
       return choice.kind === 'mode' && spec.modes.includes(choice.mode);
-    case 'sort':
-      return choice.kind === 'sort' && [...choice.top, ...choice.bottom].sort().join() === [...Array(spec.count).keys()].join();
+    case 'exchange': {
+      if (choice.kind !== 'exchange' || choice.give.length !== choice.take.length || choice.give.length === 0) return false;
+      const apart = (xs: readonly number[]): boolean => new Set(xs).size === xs.length;
+      return apart(choice.give) && apart(choice.take) && choice.give.every((id) => spec.cards.includes(id)) && choice.take.every((i) => Number.isInteger(i) && i >= 0 && i < spec.count);
+    }
+    case 'tags':
+      return choice.kind === 'tags' && [choice.plus, choice.minus].every((s) => s === null || spec.seats.includes(s));
     case 'seats':
       return choice.kind === 'seats' && enough(spec, choice.seats) && choice.seats.every((s) => spec.seats.includes(s));
   }
@@ -202,14 +213,13 @@ export function randomChoice(spec: ChoiceSpec, random: () => number): Choice {
       return { kind: 'card', card: pick(spec.cards) };
     case 'mode':
       return { kind: 'mode', mode: pick(spec.modes) };
-    case 'sort': {
-      const [top, bottom]: [number[], number[]] = [[], []];
-      for (let i = 0; i < spec.count; i++) {
-        const row = random() < 0.5 ? top : bottom;
-        row.splice(Math.floor(random() * (row.length + 1)), 0, i);
-      }
-      return { kind: 'sort', top, bottom };
+    case 'exchange': {
+      const some = (from: number[], n: number): number[] => Array.from({ length: n }, () => from.splice(Math.floor(random() * from.length), 1)[0]!);
+      const n = 1 + Math.floor(random() * Math.min(spec.cards.length, spec.count));
+      return { kind: 'exchange', give: some(spec.cards.slice(), n), take: some([...Array(spec.count).keys()], n) };
     }
+    case 'tags':
+      return { kind: 'tags', plus: pick([null, ...spec.seats]), minus: pick([null, ...spec.seats]) };
     case 'seats': {
       const left = spec.seats.slice();
       const seats: Seat[] = [];

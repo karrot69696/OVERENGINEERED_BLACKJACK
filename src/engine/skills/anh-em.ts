@@ -1,17 +1,18 @@
-import type { Skill } from '../skill.ts';
+import { MINIGAME_IDS, type MinigameId } from '../minigames/index.ts';
+import { modeIn, type Skill } from '../skill.ts';
 
 /**
- * Vũ Hội: cards down, everybody plays a round of something else. The better you do, the more
- * points you get, and then the game goes on as if nothing had happened.
+ * Vũ Hội: cards down, everybody plays a round of something else, and you say what. The better you do, the more
+ * points you get, with one on top for giving the party. Then the game goes on as if nothing had happened.
  */
 export const anhEm: Skill = {
   id: 'anhEm',
   active: {
-    choices: (g) => {
-      const others = g.seats().filter((s) => s !== g.me);
-      return { kind: 'seats', seats: others, count: others.length }; // nobody can stay out of it
+    choices: ({ rules: { rigged } }) => ({ kind: 'mode', modes: rigged && rigged !== 'never' && rigged.game ? [rigged.game] : [...MINIGAME_IDS] }),
+    *run(g, choice) {
+      yield* g.minigame(modeIn(choice) as MinigameId);
+      g.gain(g.rules.partyPoints, 'party');
     },
-    run: (g) => g.minigame(),
   },
   triggers: [],
 };

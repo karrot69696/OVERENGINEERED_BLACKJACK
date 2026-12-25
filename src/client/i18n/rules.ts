@@ -1,7 +1,7 @@
 /** The rules screen. Kept apart from the rest because it is long. */
 import { BUST_OVER, DEFAULT_RULES } from '../../engine/index.ts';
 
-const { winPoints, battle, tie, blackjack, hostBlackjack, fiveCards, helpedBonuses, minigamePoints, draftMs, skillChoices, crushPoints, duelPoints, foldPoints, stealPoints, stakes } = DEFAULT_RULES;
+const { partyPoints, winPoints, battle, tie, blackjack, hostBlackjack, fiveCards, helpedBonuses, minigamePoints, draftMs, skillChoices, crushPoints, duelPoints, foldPoints, stealPoints, stakes } = DEFAULT_RULES;
 
 export const RULES: { title: string; lines: string[] }[] = [
   {
@@ -15,30 +15,31 @@ export const RULES: { title: string; lines: string[] }[] = [
   {
     title: 'Lượt chơi',
     lines: [
-      'Tới lượt: dùng kỹ năng, Rút thêm hoặc Dằn. Làm bao nhiêu lần cũng được tới khi dằn.',
-      'Nhà cái không dằn. Nhà cái xét bài từng người, mỗi người một lần, giữa chừng vẫn được rút thêm. Chỉ có Quyết Đấu mới bắt nhà cái xét lại lần hai.',
+      'Tới lượt: dùng kỹ năng, Rút thêm hoặc Dằn. Rút bao nhiêu lần cũng được. Dằn chỉ khi muốn kết thúc lượt.',
+      'Nhà cái không dằn. Nhà cái xét bài từng người, mỗi người một lần, giữa chừng vẫn được rút thêm. Ngoại lệ: kỹ năng Quyết Đấu có thể bắt nhà cái xét lại lần hai.',
     ],
   },
   {
     title: 'Điểm thưởng',
     lines: [
-      `Thắng xét bài: +${battle}. Hòa: mỗi bên +${tie}. Cả hai cùng quắc cũng là hòa.`,
-      `Xì dách (2 lá ${BUST_OVER} nút): +${blackjack}. Ngũ linh (5 lá không quắc): +${fiveCards}. Được chia hay tự rút ra thì tay bài mới nào cũng được thưởng. Vẫn mấy lá đó mà đổi số nút thì không được thưởng lại.`,
-      `Có kỹ năng nhúng tay vào thì mỗi ván chỉ được thưởng ${helpedBonuses} lần xì dách và ${helpedBonuses} lần ngũ linh. Kỹ năng vừa đổi bài của bạn mà bạn rút tiếp trong lượt đó thì vẫn tính là nhờ kỹ năng.`,
-      `Được chia xì dách ngay đầu ván: lật bài ăn điểm, khỏi xét. Nhà cái được chia xì dách: +${hostBlackjack} và hết ván luôn.`,
-      `Trò chơi của Vũ Hội: nhất +${minigamePoints[0]}, nhì +${minigamePoints[1]}, ba +${minigamePoints[2]}, bằng nhau thì ăn như nhau. Rớt mạng mà không kịp vô lại thì trắng tay.`,
-      `Mất điểm cho nhau: thua Khô Máu -${duelPoints}, không dám chơi -${foldPoints}, bị Suy Luận bắt quả tang quắc -${stealPoints}. Không ai xuống dưới 0, có bao nhiêu mất bấy nhiêu.`,
-      `Nhà cái Khô Máu thì điểm thắng, hòa của lần xét đó nhân ${stakes}. Crush của Chiếm Hữu thắng nhà cái: +${crushPoints} cho người thầm thương.`,
+      `Sau khi xét bài: +${battle} điểm cho người thắng. +${tie} cho cả hai nếu hòa điểm. Cả hai cùng quắc thì vẫn tính là hòa.`,
+      `Xì dách (2 lá ${BUST_OVER} nút): Thưởng ${blackjack} điểm. Ngũ linh (5 lá không quắc): Thưởng ${fiveCards} điểm. Khi được xì dách hoặc ngũ linh nhờ rút bài thông thường thì được thưởng vô số lần.`,
+      `Khi có sự can thiệp của kỹ năng (thay đổi điểm, thêm bài, cướp bài, bài ánh sao, ...) thì mỗi ván chỉ được thưởng ${helpedBonuses} lần xì dách và ${helpedBonuses} lần ngũ linh.`,
+      `Khi được chia xì dách ngay đầu ván bạn sẽ bị buộc lật bài và ăn điểm. Nếu nhà cái được chia xì dách, họ +${hostBlackjack} điểm và ván đó kết thúc.`,
+      `Kỹ năng Vũ Hội có thể khiến cả bàn cùng tham gia 1 trò chơi nhỏ, thưởng điểm theo thứ hạng: nhất +${minigamePoints[0]}, nhì +${minigamePoints[1]}, ba +${minigamePoints[2]}, bằng nhau thì ăn điểm như nhau. Người dùng Vũ Hội luôn được +${partyPoints} điểm. Rớt mạng mà không kịp vô lại sẽ không được thưởng.`,
+      `Trường hợp cướp điểm: thua khi thách đấu với người dùng kỹ năng Khô Máu: -${duelPoints}, từ chối thách đấu: -${foldPoints}, bị Suy Luận bắt quả tang: -${stealPoints}. Điểm không thể thấp hơn 0.`,
+      `Nhà cái dùng kỹ năng Khô Máu thì điểm thắng hoặc hòa của lần xét đó nhân ${stakes}. Khi crush của Chiếm Hữu thắng nhà cái sẽ +${crushPoints} cho người dùng kỹ năng Chiếm Hữu.`,
     ],
   },
   {
     title: 'Kỹ năng',
     lines: [
-      `Trước khi chia bài, mỗi người có ${draftMs / 1000} giây để chọn 1 trong ${skillChoices} kỹ năng, hết giờ thì chọn đại. Không ai trùng ai, và chọn xong hết thì cả bàn mới thấy. Số lần dùng chỉ tính trong ván đó.`,
-      'Lá A giả của Biến Hình tính nút như A thật mà không được đếm là 1 lá. Lá bị Xoá Sổ thì ngược lại: 0 nút, nhưng vẫn đếm là 1 lá cho ngũ linh.',
-      'Được chia xì dách ngay đầu ván thì coi như xong việc: Chiếm Hữu, Quỷ Nhập, Xoá Sổ, Biến Hình, Khô Máu, Chém Đầu, Suy Luận không đụng tới được.',
-      'Lá bị cộng hay trừ nút luôn đeo số đó, úp xuống hay đổi chủ cũng còn. Về lại bộ bài thì hết.',
-      'Mà coi chừng: kỹ năng bạn thấy có khi là đồ giả, vì Quyết Đấu chuyên giả dạng người khác. Phòng tắt đổi kỹ năng mỗi ván thì chỉ chọn 1 lần, và không có Quyết Đấu.',
+      `Trước khi chia bài, mỗi người có ${draftMs / 1000} giây để chọn 1 trong ${skillChoices} kỹ năng. Nếu hết giờ, hệ thống sẽ chọn ngẫu nhiên. Không có 2 người nào trùng kỹ năng. Kỹ năng của cả bàn chỉ được công bố khi tất cả đã chọn xong. Số lần dùng chỉ có hiệu lực trong ván đó.`,
+      'Lá A ánh sao của Biến Hình được tính là 11, 10 hoặc 1 nút như lá A thường, nhưng không được tính vào số lượng bài khi xét xì dách, ngũ linh. Lá bị Xoá Sổ thì ngược lại: được tính là 0 nút, nhưng vẫn là 1 lá khi đếm ngũ linh.',
+      'Người được chia xì dách ngay đầu ván sẽ không bị ảnh hưởng bởi các kỹ năng sau trong ván đó: Chiếm Hữu, Quỷ Nhập, Xoá Sổ, Biến Hình, Khô Máu, Án Tử, Suy Luận.',
+      'Lá bị cộng hoặc trừ nút sẽ giữ nguyên hiệu ứng đó, kể cả khi bị úp xuống hoặc chuyển sang tay người khác. Khi về lại chồng bài, lá đó được thanh tẩy: mất hết số nút cộng trừ, hiệu ứng Xoá Sổ và dấu ấn Kỳ Duyên.',
+      'Khi lá mang dấu ấn Kỳ Duyên của Tiên Tri rời khỏi tay của bất kỳ ai, người đó nhận thêm 1 lá cùng số từ chồng bài, nếu trong chồng bài vẫn còn. Ngoại lệ: nếu lá đó được trả về chồng bài thì hiệu ứng này không kích hoạt.',
+      'Kỹ năng bạn thấy ở người khác có thể là giả. Người sở hữu Quyết Đấu sẽ giả dạng kỹ năng mà họ vừa từ chối, cho tới khi bắt đầu bị xét bài hoặc bị Suy Luận đoán trúng. Nếu phòng tắt "Đổi kỹ năng mỗi ván", mỗi người chỉ chọn kỹ năng 1 lần cho cả trận và Quyết Đấu sẽ không xuất hiện.',
     ],
   },
 ];

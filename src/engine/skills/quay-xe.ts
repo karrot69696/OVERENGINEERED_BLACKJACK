@@ -31,7 +31,11 @@ export const quayXe: Skill = {
       when: (g, change) => g.table.seats[g.me]!.status !== 'acting' && !change.causes.has('quayXe') && g.timeModes().length > 0,
       ask: (g) => ({ kind: 'mode', modes: g.timeModes() }),
       cost,
-      run: (g, _change, choice) => apply(g, choice),
+      run: (g, _change, choice) => {
+        apply(g, choice);
+        // The first time that somebody else's doing takes a use, it comes back.
+        if (modeIn(choice) === 'rewind' && g.first('quayXe.echo')) g.gainUses(g.rules.echo);
+      },
     }),
   ],
 };

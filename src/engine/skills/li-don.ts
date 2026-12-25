@@ -1,7 +1,7 @@
-import { onEvent, type Skill } from '../skill.ts';
+import { cardIds, cardIn, onEvent, type Skill } from '../skill.ts';
 
 /**
- * Quyết Đấu: lose to the host, and you are back with a new
+ * Quyết Đấu: fail to beat the host, and you are back with a new
  * hand, a new turn and one more battle, in which only half of your hand counts.
  */
 export const liDon: Skill = {
@@ -9,10 +9,21 @@ export const liDon: Skill = {
   neverHost: true, // there would be nobody to lose to
   disguises: ['latKeo', 'beLai', 'quayXe'],
   triggers: [
+    // Cuồng Nộ, before every battle and duel: the mask comes off, and one card may go. For free, so nobody can cancel it.
+    onEvent('battleNext', {
+      id: 'liDon.rage',
+      when: (g, e) => [e.a, e.b].includes(g.me) && !g.table.seats[g.me]!.spoiled,
+      *run(g) {
+        g.expose(g.me, false);
+        if (g.hand().length === 0) return;
+        const choice = yield* g.offer({ seat: g.me, step: 'rage', ms: g.rules.answerMs, choices: { kind: 'card', cards: cardIds(g.hand()) } });
+        if (choice) g.returnToDeck(cardIn(choice), 'bottom', 'rage');
+      },
+    }),
     // By itself, but not for free. So it can be cancelled, and it happens only once.
     onEvent('battleResolved', {
       id: 'liDon.again',
-      when: (g, e) => e.foe === g.me && e.winner === e.host && g.uses > 0,
+      when: (g, e) => e.foe === g.me && e.winner !== g.me && g.uses > 0,
       cost: () => 1,
       run: (g) => g.rematch(),
     }),

@@ -5,11 +5,15 @@
 - Choosing a card or a player takes two steps: tap it, then confirm with the button or by tapping it again. A slip of the
   thumb never costs a card. If there is only one possible choice, it is already chosen.
 - Where the number of players is open, as in Lừa Đảo, tapping someone again lets go of them, and only the button confirms.
-- Picking a skill before the round works the same way: tap a girl, then CHỌN or her again.
+- Picking a skill before the round works the same way: tap a girl, then CHỌN or her again. A skill with a long text gets more room
+  for it and shows less of its girl. If that is still not enough, the text scrolls, and its lower edge glows until the end is reached.
 - Hitting, standing, passing, saving and going back take one tap. So does answering a duel, an accusation, and what
   [Quỷ Nhập](../game/skills.md#quỷ-nhập) makes somebody do first.
-- Sorting cards (Tiên Tri) takes as many taps as you like. A card or its button sends it to the top or the bottom, ĐỔI THỨ TỰ turns the
-  order around, and the last button says how many cards you will have to draw.
+- Swapping with the deck (Tiên Tri): tap cards of your hand and as many of the three that are held up, in any order. Tapping one again
+  lets go of it. The one of the deck you tapped last is tied with the red thread of [Duyên](../game/skills.md#duyên). The button says
+  how many cards change places, and works once both sides are equal.
+- Putting tags on hands (Áp Chế): one button for each tag and hand. Pressing it again takes the tag off, and XONG is for being sure.
+- Picking the game for Vũ Hội works like picking a skill: tap a picture, then the button or the picture again.
 - On your turn as the host, tapping a player starts choosing them for a battle.
 - Tapping a portrait at any other time explains that player's skill.
 - A button that cannot be used stays where it is and says why.
@@ -28,15 +32,15 @@ server. The buttons themselves are drawn by [Hud](../../src/client/ui/hud.tsx).
 | R | Hit. After Vùng Ký Ức's button: go back |
 | D | Stand, or battle as the host |
 | L | Save your hand (Vùng Ký Ức) |
-| 1, 2, 3 | Suy Luận: the three things to accuse somebody of. Tiên Tri: send that card to the other place |
-| T | Tiên Tri: turn the order around |
+| 1, 2, 3 | Suy Luận: the three things to accuse somebody of. Vũ Hội: the four games |
+| 1 to 4 | Áp Chế: +3 for you, +3 for them, −3 for you, −3 for them |
 | Enter | Confirm, or go on |
 | Esc | Cancel, or let a reaction go |
 
 ### In a minigame
 
 - **In a race** there is one thing to do: press. The whole screen is the button, for a finger or a mouse, and so are the space
-  bar and ↑. In CHẠY NỢ, keep it down and the cube jumps again whenever it lands.
+  bar and ↑. In TRỐN NỢ, keep it down and the cube jumps again whenever it lands.
 - **On the board** you say which way: drag anywhere on the screen, or use the arrows or WASD. A short move of the finger is
   enough, and it need not leave the glass between two turns. An arrow at your cube shows at once where it is going to go, also
   while it cannot move.
@@ -53,6 +57,7 @@ server. The buttons themselves are drawn by [Hud](../../src/client/ui/hud.tsx).
 | Room before the match | [Lobby](../../src/client/ui/lobby.tsx) |
 | [Minigames](../game/minigames.md), drawn like the table and without any buttons | [Show](../../src/client/game/minigame/show.ts) |
 | Picking a skill | [Draft](../../src/client/ui/draft.tsx) |
+| Picking a game for Vũ Hội, from a picture of each | [Party](../../src/client/ui/party.tsx) |
 | The table, with buttons, log, phrases and timer | [Hud](../../src/client/ui/hud.tsx) |
 | Result after the match | [Results](../../src/client/ui/lobby.tsx) |
 

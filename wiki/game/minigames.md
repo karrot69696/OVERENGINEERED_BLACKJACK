@@ -1,13 +1,13 @@
 # Minigames
 
-[Vũ Hội](skills.md#vũ-hội) stops the round, and all four play one of these at the same moment. Chance decides
-which one. Then the round goes on where it stopped: same turn, same cards.
+[Vũ Hội](skills.md#vũ-hội) stops the round, and all four play one of these at the same moment. Whoever used it
+picks which one. Then the round goes on where it stopped: same turn, same cards.
 
 | Game | How it goes | The best one |
 |---|---|---|
-| CHẠY NỢ `chayNo` | The cube runs by itself. Press to jump over spikes, onto stacks of chips and below signs | got furthest |
+| TRỐN NỢ `chayNo` | The cube runs by itself. Press to jump over spikes, onto stacks of chips and below signs | got furthest |
 | LÁCH LUẬT `lachLuat` | The cube flies by itself and falls. Every press is a beat of its wings, to get through the gaps in the columns | got furthest |
-| SỐT ĐẤT `sotDat` | Cubes slide over a plan of building plots. Every plot you cross is yours, also when it was somebody else's | has the most plots |
+| CƯỚP ĐẤT `sotDat` | Cubes slide over a plan of building plots. Every plot you cross is yours, also when it was somebody else's | has the most plots |
 | CƯỚP NGÔI `cuopNgoi` | One crown for all four. Wearing it earns gold, and whoever touches the one who wears it takes it | earned the most gold |
 
 The first two are **races**: everyone runs the same course, on their own. The other two are played on **one board**, where one
@@ -23,6 +23,7 @@ flowchart LR
 - Everyone is a cube with their portrait on it, and cubes never get in each other's way.
 - First, second and third place are worth 3, 2 and 1 points. Whoever is tied gets what the better place is worth, and the
   next place comes after all of them. So after two winners with 3 points each, the next one gets 1.
+- Whoever used the skill gets 1 point on top, whatever their place.
 - A score of 0 is worth nothing, whatever the place. Somebody who never touched the controls has 0.
 - The points count at once, but a match can only be won [when its round is over](rules.md#winning).
 - The 3 and the 30 seconds are the same in every room, whatever its waiting time. Everyone starts at the same moment, so a
@@ -52,7 +53,7 @@ flowchart LR
 - What counts is the furthest point ever reached, in whole metres. A gold line shows where that was.
 - It can always be done without a crash. Every obstacle was tried with every jump there is, and in the tests somebody who
   knows the way runs one course after the other.
-- It forgives a little: what hurts is smaller than it looks, and a press just before landing counts. In CHẠY NỢ a finger that
+- It forgives a little: what hurts is smaller than it looks, and a press just before landing counts. In TRỐN NỢ a finger that
   stays down jumps again and again.
 
 ## The board
@@ -65,7 +66,7 @@ flowchart LR
 
 ### Plots
 
-In SỐT ĐẤT, whoever arrives on a plot has it. When several arrive on it in the same beat, it stays as it was.
+In CƯỚP ĐẤT, whoever arrives on a plot has it. When several arrive on it in the same beat, it stays as it was.
 
 ### The crown
 
@@ -105,7 +106,7 @@ the cube is.
   their colour only when they are nearly on it, and into yours sooner. The crown changes heads at the end of a beat.
 - When a message takes a tenth of a second or more each way, a page shows a robbery now and then that has not happened, about
   one in ten in simulated games. Then the crown goes back without a word.
-- What a bot does follows from an older board, so nothing has to be sent about it. In SỐT ĐẤT that board is 5 beats old, and no
+- What a bot does follows from an older board, so nothing has to be sent about it. In CƯỚP ĐẤT that board is 5 beats old, and no
   turn can come late enough to change it. In CƯỚP NGÔI it is 3 beats old, because whoever is slower than that catches nobody. So
   a turn that comes very late can change what a bot has done, and then its cube slides over like everybody else's.
 
@@ -130,20 +131,20 @@ it. The published game has no such switch, and its server ignores the message.
 
 ## Decisions
 
-- **Owner:** one random game for all four, the owner of the skill included. A countdown of 3 seconds, 30 seconds of play, the
+- **Owner:** one game for all four, the owner of the skill included, who picks it from four pictures of the games being played. A countdown of 3 seconds, 30 seconds of play, the
   results, and the round goes on exactly where it stopped. 3, 2 and 1 points, and tied players share the higher reward.
 - **Owner:** the cube with the portrait, touch and keyboard, and bots who play too.
 - **Owner:** somebody who is disconnected scores 0 and never holds up the game.
 - **Owner:** in a race the server sends one number for the course, every browser runs its own cube, and the server only checks
   what is possible. Whoever crashes goes back to the last flag, and the furthest distance wins.
-- **Owner:** in SỐT ĐẤT you own the tiles you move over, you can take those of others, and most tiles at the end win.
+- **Owner:** in CƯỚP ĐẤT you own the tiles you move over, you can take those of others, and most tiles at the end win.
 - **Owner:** in CƯỚP NGÔI holding the crown earns points over time. Touching the holder stuns them briefly and steals it, and
   after a steal the crown is safe for a short while. The holder is slightly slower, so they can be caught.
 - **Owner:** on the board the server moves everyone.
 - **Owner:** art and names of our own, none from the games that gave the idea.
 - **Owner:** a score of 0 earns nothing, no bot takes over, the waiting time changes nothing here, and a minigame that everybody
   left starts over.
-- **Owner:** 15 points still win, although a minigame gives away about 6. Matches between bots now take 4.3 rounds instead of
+- **Owner:** 15 points still win, although a minigame gives away about 7. Matches between bots now take 4.3 rounds instead of
   5.2.
 - The course has to be hard enough that two perfect runs are rare, because they are a tie.
 - The server does not send the board six times a second, although it might: turns are far fewer, and nobody has to wait for an

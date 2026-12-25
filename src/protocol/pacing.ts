@@ -8,12 +8,12 @@
 import type { TableEvent } from '../engine/index.ts';
 
 /**
- * The two big effects, beat by beat. The server only needs the sum of each, and plays no part in them: it has settled
+ * The two big effects, beat by beat. The server only needs how long each takes, and plays no part in them: it has settled
  * everything before the first beat, and no browser can make it wait longer than this.
  */
 export const EFFECTS = {
-  /** Chém Đầu. She has the same time for her walk past two players as for one past four. */
-  scythe: { enter: 600, walk: 2200, windUp: 450, slash: 200, freeze: 150, fall: 700, leave: 500 },
+  /** Án Tử: she sets out, has the same time for every player she passes, is gone, and strikes. `swing` is how long her pictures take until the blade is down. */
+  scythe: { setOut: 650, perPlayer: 800, vanish: 200, swing: 480, freeze: 120, fall: 700, leave: 400 },
   /** Biến Hình: the wand, the trail to whoever gets the ace, the spin in the air, and the landing. */
   star: { wand: 450, trail: 350, spin: 450, land: 250 },
 } as const;
@@ -26,7 +26,7 @@ export function durationOf(e: TableEvent): number {
     case 'skillsDealt':
       return 2000; // everyone turns into their skill
     case 'cardDrawn':
-      return { deal: 150, extra: 420, rewind: 220, hit: 620 }[e.reason];
+      return { deal: 150, extra: 420, rewind: 220, hit: 620, fate: 1100 }[e.reason];
     case 'dealtBlackjack':
       return 300;
     case 'handsDealt':
@@ -51,7 +51,7 @@ export function durationOf(e: TableEvent): number {
     case 'matchEnded':
       return 1800;
     case 'cardReturned':
-      return e.reason === 'skill' ? 650 : 180;
+      return { skill: 650, rage: 900, trade: 180, rewind: 180, rematch: 180 }[e.reason];
     case 'cardMoved':
       return 800;
     case 'cardsSwapped':
@@ -71,7 +71,7 @@ export function durationOf(e: TableEvent): number {
     case 'poolDealt':
       return 1200;
     case 'skillUsed':
-      return e.mode === 'snapshot' ? 500 : 1000;
+      return e.mode === 'snapshot' ? 500 : 1300; // long enough to read the shout
     case 'skillCancelled':
       return 1300;
     case 'pointsMoved':
@@ -101,7 +101,7 @@ export function durationOf(e: TableEvent): number {
     case 'scytheRaised':
       return 700;
     case 'scytheSwung':
-      return lengthOf(EFFECTS.scythe);
+      return lengthOf(EFFECTS.scythe) + EFFECTS.scythe.perPlayer * (e.checked.length - 1);
     case 'severedTaken':
       return 900;
     case 'severedBuried':
@@ -110,10 +110,12 @@ export function durationOf(e: TableEvent): number {
       return 1900;
     case 'usesLost':
       return 900;
-    case 'usesHidden':
-      return 0; // a pause would tell the others that something is up
-    case 'deckSorted':
-      return 900;
+    case 'deckTraded':
+      return e.count === 0 ? 700 : 300; // the cards themselves have been seen to move
+    case 'cardFated':
+      return 700;
+    case 'handsTagged':
+      return 1300;
     case 'unmasked':
       return 2800;
     case 'rematch':

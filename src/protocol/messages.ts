@@ -31,8 +31,9 @@ const id = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
 const Choice = v.variant('kind', [
   v.strictObject({ kind: v.literal('card'), card: id }),
   v.strictObject({ kind: v.literal('seats'), seats: v.pipe(v.array(seat), v.maxLength(SEATS)) }),
-  v.strictObject({ kind: v.literal('mode'), mode: v.picklist(['snapshot', 'rewind', 'raise', 'light', 'accept', 'fold', 'hit', 'skill', 'battle', 'bust', 'alive', 'liar']) }),
-  v.strictObject({ kind: v.literal('sort'), top: v.pipe(v.array(id), v.maxLength(8)), bottom: v.pipe(v.array(id), v.maxLength(8)) }),
+  v.strictObject({ kind: v.literal('mode'), mode: v.picklist(['snapshot', 'rewind', 'raise', 'light', 'accept', 'fold', 'hit', 'skill', 'bust', 'alive', 'liar', ...MINIGAME_IDS]) }),
+  v.strictObject({ kind: v.literal('exchange'), give: v.pipe(v.array(id), v.maxLength(8)), take: v.pipe(v.array(id), v.maxLength(8)) }),
+  v.strictObject({ kind: v.literal('tags'), plus: v.nullable(seat), minus: v.nullable(seat) }),
 ]);
 
 const Answer = v.variant('do', [

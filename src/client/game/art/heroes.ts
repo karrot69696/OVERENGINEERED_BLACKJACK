@@ -1,6 +1,6 @@
 /**
  * Everyone plays as the girl of their skill. Her picture is a file in `src/client/assets/skills`, named after the skill's id.
- * It is shown whole while a skill is picked, and as a small pixelated portrait at the table.
+ * It is shown whole while a skill is picked, and as a portrait at the table.
  */
 import { SKILL_IDS, type SkillId } from '../../../engine/table.ts';
 import { SKILL_COLOUR } from './icons.ts';
@@ -79,17 +79,20 @@ const faces = new Map<SkillId, Promise<string>>();
 /** Only the face, for places as small as a button. */
 export function faceUrl(id: SkillId): Promise<string> {
   let url = faces.get(id);
-  if (!url) faces.set(id, (url = crop(id, 128, 128, 1).then((art) => art.toDataURL())));
+  if (!url) faces.set(id, (url = crop(id, 192, 192, 1).then((art) => art.toDataURL())));
   return url;
 }
 
 /** Somebody in a hood, in front of diamonds. Stands in for a picture that is missing. */
-export function shadow(colour: string, w: number, h: number): HTMLCanvasElement {
+export function shadow(colour: string, width: number, height: number): HTMLCanvasElement {
+  const [w, h] = [64, Math.round((64 * height) / width)];
   const p = new Pix(w, h);
   p.rect(0, 0, w, h, C.ink);
   p.shape(0, 0, w, h, colour, (x, y) => (Math.floor(x / 16 + y / 24) + Math.floor(x / 16 - y / 24)) % 2 === 0);
   const [cx, top] = [w / 2, h * 0.18];
   p.shape(0, 0, w, h, C.ink, (x, y) => y > top && Math.abs(x - cx) < Math.min(w * 0.44, 4 + (y - top) * 0.62));
   p.rect(cx - 9, h * 0.44, 5, 2, colour).rect(cx + 4, h * 0.44, 5, 2, colour);
-  return p.canvas;
+  const large = new Pix(width, height); // this one is pixel art
+  large.ctx.drawImage(p.canvas, 0, 0, width, height);
+  return large.canvas;
 }

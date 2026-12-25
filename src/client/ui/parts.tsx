@@ -15,12 +15,14 @@ export function Btn(props: {
   tone?: Tone;
   big?: boolean;
   disabled?: boolean;
+  /** One of several that can be switched on. */
+  chosen?: boolean | undefined;
   title?: string | undefined;
   id?: string;
   href?: string;
   style?: CSSProperties;
 }) {
-  const { children, onClick, tone = 'quiet', big, disabled, title, id, href, style } = props;
+  const { children, onClick, tone = 'quiet', big, disabled, chosen, title, id, href, style } = props;
   const className = `btn ${tone}${big ? ' big' : ''}`;
   const label = <span>{children}</span>;
   if (href) return <a className={className} href={href} data-id={id} style={style}>{label}</a>;
@@ -29,6 +31,7 @@ export function Btn(props: {
       type="button"
       className={className}
       aria-disabled={disabled}
+      aria-pressed={chosen}
       title={title}
       data-id={id}
       style={style}
@@ -73,12 +76,12 @@ export function Portrait({ id, width = 64 }: { id: string; width?: number }) {
     void portrait(id).then((art) => {
       const ctx = ref.current?.getContext('2d');
       if (!live || !ctx) return;
-      ctx.clearRect(0, 0, 64, 80);
+      Object.assign(ctx.canvas, { width: art.width, height: art.height }); // which wipes it as well
       ctx.drawImage(art, 0, 0);
     });
     return () => void (live = false);
   }, [id]);
-  return <canvas ref={ref} className="pixel portrait" width={64} height={80} style={{ width, height: width * 1.25 }} />;
+  return <canvas ref={ref} className="portrait" style={{ width, height: width * 1.25 }} />;
 }
 
 /** A panel over everything. Escape or a tap outside closes it, when closing is allowed. */

@@ -11,11 +11,16 @@ type Options = Partial<Parameters<typeof rig>[0]>;
 const skills: [SkillId, SkillId, SkillId, SkillId] = ['liDon', 'traHang', 'hackNao', 'hackNao'];
 /** Seat 0 has 18 and the host 19. The two cards after that are the new hand. */
 const setup = (next: string, more: Options = {}): Match => rig({ hands: ['TS 8S', 'TH 6H', 'TD 4D', 'TC 9C'], next, skills, ...more });
+/** The host battles seat 0, who shows itself and keeps all of its cards. */
+const fight = (m: Match): void => {
+  say(m, 3, battle(0));
+  if (m.asks[0]?.kind === 'pick' && m.asks[0].step === 'rage') say(m, 0, pass);
+};
 /** Everyone stands, and the host starts with seat 0. */
 const lose = (m: Match): void => {
   for (const seat of [0, 1, 2]) say(m, seat, stand);
   m.takeOutput();
-  say(m, 3, battle(0));
+  fight(m);
 };
 const resolved = (m: Match): TableEvent | undefined => events(m).find((e) => e.t === 'battleResolved');
 const asked = (m: Match): unknown[] => m.asks.map((a) => [a.seat, a.kind]);
@@ -42,7 +47,7 @@ describe('Quyết Đấu', () => {
 
     // Once only. After that the host finishes the round as usual.
     m.takeOutput();
-    say(m, 3, battle(0));
+    fight(m);
     expect(resolved(m)).toMatchObject({ hostValue: 19, foeValue: 8, halfOf: 17, winner: 3 });
     expect(m.asks).toMatchObject([{ seat: 3, battle: [1, 2] }]);
     say(m, 3, hit);
@@ -53,14 +58,21 @@ describe('Quyết Đấu', () => {
     expect(m.table.round).toBe(2);
   });
 
-  it('does nothing after a win or a tie', () => {
-    for (const cards of ['TS KS', 'TS 9S']) {
-      const m = setup('5S 7S', { hands: [cards, 'TH 6H', 'TD 4D', 'TC 9C'] });
-      lose(m);
-      expect(kinds(m)).not.toContain('rematch');
-      expect(m.asks).toMatchObject([{ seat: 3, battle: [1, 2] }]);
-      expect(m.table.seats[0]).toMatchObject({ uses: 1, battled: true, halved: false });
-    }
+  it('does nothing after a win', () => {
+    const m = setup('5S 7S', { hands: ['TS KS', 'TH 6H', 'TD 4D', 'TC 9C'] });
+    lose(m);
+    expect(kinds(m)).not.toContain('rematch');
+    expect(m.asks).toMatchObject([{ seat: 3, battle: [1, 2] }]);
+    expect(m.table.seats[0]).toMatchObject({ uses: 1, battled: true, halved: false });
+  });
+
+  it('comes back from a tie as well, and both keep their point', () => {
+    const m = setup('5S 7S', { hands: ['TS 9S', 'TH 6H', 'TD 4D', 'TC 9C'] });
+    lose(m);
+    expect(points(m)).toEqual([1, 0, 0, 1]);
+    expect(hand(m, 0)).toBe('5S 7S');
+    expect(m.table.seats[0]).toMatchObject({ uses: 0, halved: true });
+    expect(asked(m)).toEqual([[0, 'action']]);
   });
 
   it('does nothing when somebody else loses', () => {
@@ -81,12 +93,13 @@ describe('Quyết Đấu', () => {
   it('can be the last one to be battled', () => {
     const m = setup('5S 7S');
     for (const seat of [0, 1, 2]) say(m, seat, stand);
-    for (const seat of [1, 2, 0]) say(m, 3, battle(seat));
+    for (const seat of [1, 2]) say(m, 3, battle(seat));
+    fight(m);
     expect(asked(m)).toEqual([[0, 'action']]);
     expect(m.table.round).toBe(1);
     say(m, 0, stand);
     expect(m.asks).toMatchObject([{ seat: 3, battle: [0] }]);
-    say(m, 3, battle(0));
+    fight(m);
     expect(m.table.round).toBe(2);
   });
 
@@ -132,7 +145,7 @@ describe('Quyết Đấu', () => {
         for (let i = 0; i < 3; i++) say(m, 0, hit);
         say(m, 0, stand);
         m.takeOutput();
-        say(m, 3, battle(0));
+        fight(m);
         expect(resolved(m)).toMatchObject({ foeValue, halfOf: 40 + Number(last[0]), winner });
       }
     });
@@ -144,7 +157,7 @@ describe('Quyết Đấu', () => {
       expect(m.table.seats[0]!.status).toBe('acting'); // paid, but not out: there is still a battle to come
       say(m, 0, stand);
       m.takeOutput();
-      say(m, 3, battle(0));
+      fight(m);
       expect(resolved(m)).toMatchObject({ foeValue: 10, halfOf: 21, winner: 3 });
 
       for (const [last, gain] of [['8H', 5], ['9H', 0]] as const) {
@@ -160,7 +173,8 @@ describe('Quyết Đấu', () => {
       lose(m);
       expect(resolved(m)).toMatchObject({ foeValue: 18, halfOf: null });
       say(m, 0, stand);
-      for (const seat of [0, 1, 2]) say(m, 3, battle(seat));
+      fight(m);
+      for (const seat of [1, 2]) say(m, 3, battle(seat));
       expect(m.table.round).toBe(2);
       expect(m.table.seats.some((s) => s.halved)).toBe(false);
     });
@@ -170,12 +184,90 @@ describe('Quyết Đấu', () => {
     const m = setup('2D 5S 7S', { skills: ['liDon', 'batBai', 'hackNao', 'traHang'], disguise: 'latKeo' });
     say(m, 1, pickCard(cardId(m, 1, '2D')));
     lose(m);
-    expect(kinds(m)).toContain('unmasked'); // or there would be nothing to cancel
+    expect(kinds(m)).toContain('unmasked');
     expect(m.asks).toMatchObject([{ seat: 1, kind: 'react', skill: 'batBai', against: { seat: 0, skill: 'liDon' } }]);
     say(m, 1, pickCard(cardId(m, 1, '6H')));
     expect(kinds(m)).toEqual(['skillUsed', 'cardReturned', 'skillCancelled']);
     expect(hand(m, 0)).toBe('TS 8S');
     expect(m.table.seats[0]).toMatchObject({ uses: 0, battled: true, halved: false });
+    expect(m.asks).toMatchObject([{ seat: 3, battle: [1, 2] }]);
+  });
+});
+
+describe('Cuồng Nộ', () => {
+  const start = (more: Options = {}, by: SkillId = 'traHang'): Match => {
+    const m = setup('2D 5S 7S', { hands: ['TS 8S', 'TH 6H', 'TD 4D', 'TC 9C'], skills: ['liDon', 'traHang', 'hackNao', by], disguise: 'latKeo', ...more });
+    say(m, 0, hit);
+    for (const seat of [0, 1, 2]) say(m, seat, stand);
+    m.takeOutput();
+    return m;
+  };
+
+  it('shows itself when its battle starts, and may drop a card before anything is turned up', () => {
+    const m = start({ next: '9S 5S 7S' }); // 27
+    say(m, 3, battle(0));
+    expect(kinds(m)).toEqual(['unmasked']);
+    expect(m.asks).toMatchObject([{ seat: 0, kind: 'pick', step: 'rage', optional: true, choices: { kind: 'card', cards: m.table.seats[0]!.hand.map((c) => c.id) } }]);
+    say(m, 0, pickCard(cardId(m, 0, '8S')));
+    const seen = events(m);
+    expect(seen.map((e) => e.t).slice(0, 2)).toEqual(['cardReturned', 'battleStarted']);
+    expect(seen[0]).toMatchObject({ to: 'bottom', reason: 'rage' });
+    expect(seen.find((e) => e.t === 'battleResolved')).toMatchObject({ foeValue: 19, hostValue: 19, winner: null });
+  });
+
+  it('is there in every battle, the second one too, and costs nothing', () => {
+    const m = start({ hands: ['TS 4S', 'TH 6H', 'TD 4D', 'TC 9C'], next: '2S 5S 7S 9D' }); // 16
+    fight(m);
+    expect(m.table.seats[0]!.uses).toBe(0);
+    say(m, 0, stand);
+    m.takeOutput();
+    say(m, 3, battle(0));
+    expect(m.asks).toMatchObject([{ seat: 0, step: 'rage' }]);
+    say(m, 0, pickCard(cardId(m, 0, '5S')));
+    expect(resolved(m)).toMatchObject({ foeValue: 3, halfOf: 7 });
+  });
+
+  it('cannot be cancelled', () => {
+    const m = setup('2D 5S 7S', { skills: ['liDon', 'batBai', 'hackNao', 'traHang'], disguise: 'latKeo' });
+    say(m, 1, pickCard(cardId(m, 1, '2D')));
+    for (const seat of [0, 1, 2]) say(m, seat, stand);
+    say(m, 3, battle(0));
+    say(m, 0, pickCard(cardId(m, 0, '8S')));
+    expect(m.asks).toMatchObject([{ seat: 1, skill: 'batBai', against: { skill: 'liDon' } }]); // that is about coming back
+    expect(hand(m, 0)).toBe('TS');
+  });
+
+  it('keeps every card when nobody answers', () => {
+    const m = start({ next: '2S 5S 7S' });
+    say(m, 3, battle(0));
+    say(m, 0, timeoutAnswer(askFor(m, 0), () => 0));
+    expect(resolved(m)).toMatchObject({ foeValue: 20 });
+  });
+
+  it('works in a duel, also for somebody who only accepted it', () => {
+    const m = rig({ hands: ['TS 8S', 'TH 9H', 'TD 4D', 'TC 6C'], skills: ['liDon', 'khoMau', 'hackNao', 'hackNao'], disguise: 'latKeo' });
+    say(m, 0, stand);
+    say(m, 1, skill([0]));
+    say(m, 0, pickMode('accept'));
+    for (const seat of [1, 2]) say(m, seat, stand);
+    fight(m); // 18 against 16
+    for (const seat of [1, 2]) say(m, 3, battle(seat));
+    say(m, 1, pass); // no tags
+    m.takeOutput();
+    expect(m.asks).toMatchObject([{ seat: 0, step: 'rage' }]);
+    say(m, 0, pickCard(cardId(m, 0, '8S')));
+    expect(events(m).find((e) => e.t === 'duelResolved')).toMatchObject({ byValue: 19, foeValue: 10, winner: 1 });
+  });
+
+  it('is gone once Suy Luận has found it out', () => {
+    const m = rig({ hands: ['TS 8S', 'TH 9H', 'TD 4D', 'TC 9C'], skills: ['liDon', 'suyLuan', 'hackNao', 'hackNao'], disguise: 'latKeo' });
+    say(m, 0, stand);
+    say(m, 1, skill([0]));
+    say(m, 1, pickMode('liar'));
+    for (const seat of [1, 2]) say(m, seat, stand);
+    m.takeOutput();
+    say(m, 3, battle(0));
+    expect(kinds(m)).toContain('battleResolved');
     expect(m.asks).toMatchObject([{ seat: 3, battle: [1, 2] }]);
   });
 });
@@ -301,7 +393,7 @@ describe('its disguise', () => {
     const at = seen.findIndex((o) => o.event.t === 'unmasked');
     for (const { views } of seen.slice(0, at)) expect(JSON.stringify(views.slice(1))).not.toContain('liDon');
     for (const view of seen[at]!.views) expect(view).toEqual({ t: 'unmasked', seat: 0, skill: 'liDon', uses: 1, was: 'quayXe' });
-    expect(seen[at + 1]!.event).toMatchObject({ t: 'skillUsed', skill: 'liDon', uses: 0 });
+    expect(seen.slice(at).find((o) => o.event.t === 'skillUsed')!.event).toMatchObject({ skill: 'liDon', uses: 0 });
     for (const viewer of [0, 1, 4]) {
       expect(viewOf(m.state, viewer).seats[0]).toMatchObject({ skill: 'liDon', uses: 0, disguise: null, snapshot: null });
     }
@@ -310,9 +402,11 @@ describe('its disguise', () => {
     expect(asked(m)).toEqual([[3, 'action']]); // nobody is asked for Vùng Ký Ức any more
   });
 
-  it('comes off when the round is over, if it never came to that', () => {
-    const m = setup('5S 7S', { hands: ['TS KS', 'TH 6H', 'TD 4D', 'TC 9C'], disguise: 'latKeo' });
-    lose(m);
+  it('comes off when the round is over, if there never was a battle', () => {
+    const m = setup('5S 7S', { hands: ['TS 8S', 'TH 6H', 'TD 4D', 'TC 9C'], skills: ['liDon', 'traHang', 'hackNao', 'khoMau'], disguise: 'latKeo' });
+    for (const seat of [0, 1, 2]) say(m, seat, stand);
+    say(m, 3, skill([0]));
+    say(m, 0, pickMode('fold'));
     for (const seat of [1, 2]) say(m, 3, battle(seat));
     const seen = kinds(m);
     const end = seen.indexOf('roundEnded');
@@ -335,7 +429,7 @@ describe('in a room', () => {
     return { w, an: clients[0]!, others: clients.slice(1) };
   };
 
-  it('nothing sent to anybody else mentions it before it shows itself', () => {
+  it('nothing sent to anybody else mentions it before its battle', () => {
     const { w, an, others } = room('latKeo');
     const silent = (): void => {
       for (const c of others) expect(c.raw.join('\n')).not.toMatch(secret);
@@ -356,8 +450,10 @@ describe('in a room', () => {
     w.answer('dung', battle(0));
     for (const c of [an, ...others]) {
       expect(c.log).toContain('unmasked');
-      expect(c.table!.seats[0]).toMatchObject({ skill: 'liDon', uses: 0 });
+      expect(c.table!.seats[0]).toMatchObject({ skill: 'liDon', uses: 1 });
     }
+    w.answer('an', pass); // no card to drop
+    for (const c of [an, ...others]) expect(c.table!.seats[0]).toMatchObject({ uses: 0 });
   });
 
   it('closes a false prompt after 3 to 5 seconds, while the table sees the usual time', () => {

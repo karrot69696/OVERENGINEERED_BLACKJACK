@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Match, timeoutAnswer, viewOf, type SkillId } from '../src/engine/index.ts';
+import { MINIGAME_IDS, Match, timeoutAnswer, viewOf, type SkillId } from '../src/engine/index.ts';
 import {
   askFor, battle, cardId, events, gains, hand, hit, kinds, pass, pickCard, pickMode, pickSeat, points, rig, say, show, skill, stand,
 } from './helpers.ts';
@@ -97,6 +97,41 @@ describe('Đoạt Mệnh', () => {
     expect(kinds(m)).toContain('cardPeeked');
     expect(m.asks.map((a) => a.kind)).toEqual(['action']);
   });
+
+  describe('in its own turn', () => {
+    const turn = (): Match => {
+      const m = rig({ hands: ['5S 6S', 'TH 6H', 'TD 4D', 'TC 9C'], skills: ['latKeo', 'traHang', 'hackNao', 'hackNao'] });
+      m.takeOutput();
+      return m;
+    };
+
+    it('steals a card for two uses and gives nothing for it', () => {
+      const m = turn();
+      const theirs = cardId(m, 1, 'TH');
+      expect(viewOf(m.state, 0).seats[1]!.hand[0]!.face).toBeNull(); // chosen by its back
+      say(m, 0, skill(theirs));
+      expect([hand(m, 0), hand(m, 1), uses(m, 0)]).toEqual(['5S 6S TH', '6H', 1]);
+      const moved = m.takeOutput().find((o) => o.event.t === 'cardMoved')!;
+      expect(moved.event).toMatchObject({ from: 1, to: 0, stolen: true });
+      expect(moved.views.map((v) => (v as { face: unknown }).face !== null)).toEqual([true, true, false, false, false]);
+      expect(askFor(m, 0)).toMatchObject({ kind: 'action', skill: { blocked: 'fewUses' } });
+    });
+
+    it('takes nothing from itself or from somebody who is out', () => {
+      const m = rig({ hands: ['5S 6S', 'AH KH', 'TD 4D', 'TC 9C'], skills: ['latKeo', 'traHang', 'hackNao', 'hackNao'] });
+      const theirs = [2, 3].flatMap((seat) => m.table.seats[seat]!.hand.map((c) => c.id));
+      expect(askFor(m, 0)).toMatchObject({ skill: { choices: { kind: 'card', cards: theirs } } });
+    });
+
+    it('takes nothing from anybody who has been battled', () => {
+      const m = rig({ hands: ['TS 8S', 'TH 6H', 'TD 4D', '5C 6C'], skills: ['traHang', 'hackNao', 'hackNao', 'latKeo'] });
+      for (const seat of [0, 1, 2]) say(m, seat, stand);
+      say(m, 3, battle(1));
+      const left = [0, 2].flatMap((seat) => m.table.seats[seat]!.hand.map((c) => c.id));
+      expect(askFor(m, 3)).toMatchObject({ skill: { choices: { cards: left } } });
+      expect(m.submit(askFor(m, 3).id, skill(m.table.seats[1]!.hand[0]!.id))).toBe(false);
+    });
+  });
 });
 
 describe('Chí Mạng', () => {
@@ -177,8 +212,48 @@ describe('Vùng Ký Ức', () => {
     expect(askFor(m, 1)).toMatchObject({ kind: 'react', choices: { modes: ['snapshot', 'rewind'] } });
     say(m, 1, pickMode('rewind'));
     expect(m.table.seats[1]!.hand.map((c) => c.face!.rank).sort()).toEqual([10, 8]);
-    expect(uses(m, 1)).toBe(2);
+    expect(uses(m, 1)).toBe(3); // one paid, and one back
     expect(askFor(m, 0)).toMatchObject({ kind: 'action' }); // its own rewind does not ask again
+  });
+
+  it('gets a use for going back outside its own turn, once a round', () => {
+    const m = rig({ hands: ['TS 6S', 'TH 8H', '5D 4D', 'TC 9C'], next: '7S 9H 2D 3D', skills });
+    say(m, 1, pickMode('snapshot'));
+    for (const left of [3, 2]) {
+      say(m, 0, hit);
+      say(m, 3, pickSeat(1));
+      say(m, 1, pickMode('rewind'));
+      expect(uses(m, 1)).toBe(left);
+    }
+  });
+
+  it('gets none in its own turn', () => {
+    const m = setup();
+    say(m, 1, pickMode('snapshot'));
+    say(m, 0, stand);
+    say(m, 1, hit);
+    say(m, 3, pass);
+    say(m, 1, skill('rewind'));
+    expect(uses(m, 1)).toBe(2);
+  });
+
+  it('gets none when it was cancelled, and still can the next time', () => {
+    const m = rig({ hands: ['TS 6S', 'TH 8H', '5D 4D', 'TC 9C'], next: '2C 7S 9H', skills: ['traHang', 'quayXe', 'batBai', 'beLai'] });
+    say(m, 2, pickCard(cardId(m, 2, '2C')));
+    say(m, 3, pass);
+    say(m, 1, pickMode('snapshot'));
+    const again = (): void => {
+      say(m, 0, hit);
+      say(m, 3, pickSeat(1));
+      say(m, 2, pass); // Chí Mạng may go ahead
+      say(m, 1, pickMode('rewind'));
+    };
+    again();
+    say(m, 2, pickCard(cardId(m, 2, '4D')));
+    expect(uses(m, 1)).toBe(2);
+    again();
+    say(m, 2, pass);
+    expect(uses(m, 1)).toBe(2);
   });
 
   it('keeps ranks, not suits or boosts, and can use its own cards', () => {
@@ -606,10 +681,10 @@ describe('Vũ Hội', () => {
     const m = setup();
     say(m, 0, hit);
     m.takeOutput();
-    say(m, 0, skill([1, 2, 3]));
+    say(m, 0, skill('sotDat'));
     expect(kinds(m)).toEqual(['skillUsed', 'minigameStarted']);
     expect(m.asks.map((a) => [a.seat, a.kind, a.ms])).toEqual([0, 1, 2, 3].map((seat) => [seat, 'game', 33_000]));
-    expect(m.table.minigame).toMatchObject({ playMs: 30_000 });
+    expect(m.table.minigame).toMatchObject({ game: 'sotDat', playMs: 30_000 });
     expect(uses(m, 0)).toBe(0);
     const before = structuredClone(m.table);
     score(m, 2, 97);
@@ -622,8 +697,9 @@ describe('Vũ Hội', () => {
       { t: 'pointsGained', seat: 3, amount: 3, points: 3, reason: 'minigame' },
       { t: 'pointsGained', seat: 1, amount: 2, points: 2, reason: 'minigame' },
       { t: 'pointsGained', seat: 2, amount: 2, points: 2, reason: 'minigame' },
+      { t: 'pointsGained', seat: 0, amount: 1, points: 1, reason: 'party' }, // last, and the party was theirs
     ]);
-    expect(m.table).toEqual({ ...before, minigame: null, seats: before.seats.map((s, i) => ({ ...s, points: [0, 2, 2, 3][i] })) });
+    expect(m.table).toEqual({ ...before, minigame: null, seats: before.seats.map((s, i) => ({ ...s, points: [1, 2, 2, 3][i] })) });
     expect(askFor(m, 0)).toMatchObject({ kind: 'action', hit: true, stand: true, skill: { blocked: 'noUses' } });
     say(m, 0, hit);
     expect(hand(m, 0)).toBe('TS 6S 2S 3S');
@@ -631,53 +707,57 @@ describe('Vũ Hội', () => {
 
   it('gives nothing to somebody without a score, not even for third place', () => {
     const m = setup();
-    say(m, 0, skill([1, 2, 3]));
+    say(m, 0, skill('sotDat'));
     score(m, 0, 12);
     for (const seat of [1, 2, 3]) say(m, seat, timeoutAnswer(askFor(m, seat), Math.random));
-    expect(points(m)).toEqual([3, 0, 0, 0]);
+    expect(points(m)).toEqual([4, 0, 0, 0]);
   });
 
   it('works for the host between two battles', () => {
     const m = setup(['traHang', 'hackNao', 'latKeo', 'anhEm']);
     for (const seat of [0, 1, 2]) say(m, seat, stand);
     say(m, 3, battle(0));
-    say(m, 3, skill([0, 1, 2]));
+    say(m, 3, skill('cuopNgoi'));
     [30, 20, 10, 40].forEach((metres, seat) => score(m, seat, metres));
-    expect(points(m)).toEqual([2, 1, 0, 5]);
+    expect(points(m)).toEqual([2, 1, 0, 6]);
     expect(askFor(m, 3)).toMatchObject({ kind: 'action', battle: [1, 2] });
   });
 
   it('can be cancelled like any skill that costs a use, and then nobody plays', () => {
     const m = rig({ hands, next: '2D 5S', skills: ['anhEm', 'batBai', 'traHang', 'gatGio'] });
     say(m, 1, pickCard(cardId(m, 1, '2D')));
-    say(m, 0, skill([1, 2, 3]));
+    say(m, 0, skill('sotDat'));
     say(m, 1, pickCard(cardId(m, 1, '6H')));
     expect(m.table.minigame).toBeNull();
     expect(uses(m, 0)).toBe(0);
+    expect(points(m)).toEqual([0, 0, 0, 0]);
     expect(askFor(m, 0).kind).toBe('action');
   });
 
-  it('asks for everybody at the table, not some of them', () => {
-    const m = setup();
-    expect(m.submit(askFor(m, 0).id, skill([1, 2]))).toBe(false);
-    expect(m.submit(askFor(m, 0).id, skill([0, 1, 2, 3]))).toBe(false);
+  it('is whichever game its owner wants, unless somebody is trying one out', () => {
+    expect(askFor(setup(), 0)).toMatchObject({ skill: { choices: { kind: 'mode', modes: MINIGAME_IDS } } });
+    for (const game of MINIGAME_IDS) {
+      const m = setup();
+      say(m, 0, skill(game));
+      expect(m.table.minigame).toMatchObject({ game });
+    }
   });
 
   it('takes a score from nobody who claims less than nothing, or half a metre', () => {
     const m = setup();
-    say(m, 0, skill([1, 2, 3]));
+    say(m, 0, skill('sotDat'));
     for (const metres of [-1, 0.5, NaN, Infinity]) expect(m.submit(askFor(m, 0).id, { do: 'score', score: metres })).toBe(false);
     expect(m.submit(askFor(m, 0).id, pass)).toBe(false);
   });
 
   it('is the same game after the room was woken from storage in the middle of it', () => {
     const m = setup();
-    say(m, 0, skill([1, 2, 3]));
+    say(m, 0, skill('sotDat'));
     score(m, 1, 50);
     const back = Match.restore(JSON.parse(JSON.stringify(m.save())));
     expect(back.table).toEqual(m.table);
     expect(back.asks).toEqual(m.asks);
     for (const seat of [0, 2, 3]) score(back, seat, 0);
-    expect(points(back)).toEqual([0, 3, 0, 0]);
+    expect(points(back)).toEqual([1, 3, 0, 0]);
   });
 });

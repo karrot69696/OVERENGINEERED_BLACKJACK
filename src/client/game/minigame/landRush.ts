@@ -1,4 +1,4 @@
-/** SỐT ĐẤT as this page sees it. */
+/** CƯỚP ĐẤT as this page sees it. */
 import type { ArenaGame, Seat } from '../../../engine/index.ts';
 import { Arena } from '../../../engine/minigames/arena.ts';
 import type { Turn } from '../../../engine/minigames/grid.ts';

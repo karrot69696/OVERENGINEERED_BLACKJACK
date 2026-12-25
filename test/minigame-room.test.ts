@@ -27,13 +27,15 @@ function begin(deal: MinigameId): void {
   };
   w.play(['an', 'binh'], mine);
   an.log = [];
-  w.answer('an', skill([1, 2, 3]));
+  w.answer('an', skill(deal));
   for (const reaction of ['an', 'binh']) if (w.clients.get(reaction)!.waiting.asks[0]?.kind === 'react') w.answer(reaction, pass);
 }
 beforeEach(() => begin('chayNo'));
 
 /** Lets the clock run until so many seconds after the countdown. */
 const at = (seconds: number): void => w.wait(w.race.from + seconds * 1000 - w.now);
+/** By place, and a point on top for An, whose party it is. */
+const paid = (scores: number[]): number[] => rewardsOf(scores, [3, 2, 1]).map((n, seat) => n + (seat === 0 ? 1 : 0));
 const points = (): number[] => w.truthful().table.seats.map((s) => s.points);
 
 describe('while everyone plays', () => {
@@ -71,7 +73,7 @@ describe('while everyone plays', () => {
     w.report('binh', 0.9);
     const bots = [2, 3].map((seat) => botMetres(minigame as RaceGame, seat));
     const scores = [255, Math.floor(reach('chayNo', 1800) * 0.9), ...bots];
-    expect(points().map((p, i) => p - before[i]!)).toEqual(rewardsOf(scores, [3, 2, 1]));
+    expect(points().map((p, i) => p - before[i]!)).toEqual(paid(scores));
     expect(an.waiting.asks[0]).toMatchObject({ kind: 'action', skill: { blocked: 'noUses' } }); // still An's turn
   });
 });
@@ -203,7 +205,7 @@ describe('on a board', () => {
     at(31);
     const scores = finalScores(minigame as ArenaGame, [false, false, true, true], [turns([6, 'right'], [15, 'up'], [168, 'left']), turns([6, 'up'], [168, 'down']), [], []]);
     expect(scores.every((tiles) => tiles > 3)).toBe(true);
-    expect(points().map((p, i) => p - before[i]!)).toEqual(rewardsOf(scores, [3, 2, 1]));
+    expect(points().map((p, i) => p - before[i]!)).toEqual(paid(scores));
     expect(an.waiting.asks[0]).toMatchObject({ kind: 'action', skill: { blocked: 'noUses' } }); // still An's turn
   });
 
@@ -300,7 +302,7 @@ describe('at court', () => {
     const scores = finalScores(minigame as ArenaGame, [false, false, true, true], [[{ beat: 0, dir: 'right' }, { beat: 7, dir: 'up' }], [{ beat: 0, dir: 'up' }], [], []]);
     expect(scores[0]).toBeGreaterThan(0);
     expect(scores.reduce((a, b) => a + b)).toBeGreaterThan(165); // the crown is never without a head once somebody has it
-    expect(points().map((p, i) => p - before[i]!)).toEqual(rewardsOf(scores, [3, 2, 1]));
+    expect(points().map((p, i) => p - before[i]!)).toEqual(paid(scores));
     expect(an.table!.minigame).toBeNull();
   });
 
@@ -347,7 +349,7 @@ describe('trying them out', () => {
         expect(dealt.map((id) => id === 'anhEm')).toEqual([deal !== 'never', false, false, false]);
         if (deal !== 'never') expect(dealt).not.toContain('batBai'); // it could cancel the game
         const ask = mai.waiting.asks[0];
-        if (deal !== 'never' && ask?.kind === 'action' && 'choices' in ask.skill) test.answer('mai', skill([1, 2, 3]));
+        if (deal !== 'never' && ask?.kind === 'action' && 'choices' in ask.skill) test.answer('mai', skill(ask.skill.choices.kind === 'mode' ? ask.skill.choices.modes[seed % ask.skill.choices.modes.length]! : 'raise'));
         const { minigame, round } = mai.table!;
         if (minigame) games.add(minigame.game);
         if (minigame) expect(minigame.playMs).toBe(4000);
@@ -367,7 +369,7 @@ it('a whole match with it in every round, asleep between every message, all seei
   w.play(ids, () => {
     ids.forEach((id, seat) => expect(w.clients.get(id)!.table).toEqual(w.truth(seat)));
     const ask = w.clients.get('an')!.waiting.asks[0];
-    if (ask?.kind === 'action' && 'choices' in ask.skill) w.answer('an', skill([1, 2, 3]));
+    if (ask?.kind === 'action' && 'choices' in ask.skill) w.answer('an', skill(MINIGAME_IDS[w.clients.get('an')!.table!.round % 4]!));
     return false;
   });
   expect(w.reports).toHaveLength(1);

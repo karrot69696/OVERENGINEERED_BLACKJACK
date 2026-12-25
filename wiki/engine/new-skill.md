@@ -26,7 +26,8 @@ export const cuuNet: Skill = {
 1. Write the file, and add its id to [SKILL_IDS](../../src/engine/table.ts).
 2. Run `npm run typecheck` until it is clean. It names every other place: its uses, which sit with every other number in
    [DEFAULT_RULES](../../src/engine/rules.ts), the list of skills, words, colour, sound. Give it
-   [a girl](../client/art-and-text.md#the-girls) too, or it gets a drawn shadow.
+   [a girl](../client/art-and-text.md#the-girls) too, or it gets a drawn shadow, and one without a background for the stripe, or
+   that shows the small portrait.
 3. Bots play it legally from the start, but not cleverly: they aim it at an enemy, or try to improve their own hand.
    Teach them in [Mind](../../src/engine/bot.ts).
 4. Give it a test in `test/skills.test.ts`, a row in [skills.md](../game/skills.md) and a row in
@@ -46,10 +47,12 @@ To ask **yes or no**, offer a single option. It is already selected, so the play
 | that anything from one player to a few may be chosen (`atLeast`) | [daoLua](../../src/engine/skills/dao-lua.ts) |
 
 | that something happens once a round at most (`once`) | [chiemHuu](../../src/engine/skills/chiem-huu.ts) |
-| that it asks even somebody without uses, because being asked would tell the others something (`bluff`) | [quyNhap](../../src/engine/skills/quy-nhap.ts) |
+| that using it costs more than one use (`price`) | [latKeo](../../src/engine/skills/lat-keo.ts) |
+| that another skill can do nothing to its owner (`immune`) | [chemDau](../../src/engine/skills/chem-dau.ts) |
+| that something happens only the first time in a round, decided halfway (`first`) | [quayXe](../../src/engine/skills/quay-xe.ts) |
 
-It can also listen for two moments that are not events, because nothing changes on the table: `turnNext`, right before a turn,
-and `battleClosed`, once a battle is over for good.
+It can also listen for three moments that are not events, because nothing changes on the table: `turnNext`, right before a turn,
+`battleNext`, right before two hands are compared in a battle or a duel, and `battleClosed`, once a battle is over for good.
 
 ## Trying it out
 
@@ -72,7 +75,8 @@ does the same with `gifts` in the rules.
   room, and [is not saved](flow-and-events.md#saving-a-match) with the match.
 - [peekDeck](../../src/engine/skill.ts) shows its owner the next cards and waits until they have seen enough. That is a
   question too, with "go on" as its only answer, so bots and time running out need nothing special.
-- A reaction can be skipped. A question halfway cannot. When time runs out its `fallback` is taken, or else chance decides.
+- A reaction can be skipped. A question halfway cannot, unless it is asked with [offer](../../src/engine/skill.ts). When time runs out
+  its `fallback` is taken, or else chance decides.
 - [Quỷ Nhập](../game/skills.md#quỷ-nhập) can make somebody use any skill. Every question that skill asks its owner goes to
   another player then, who cannot see the cards. So a question whose list of cards says something about them needs a `blind` one
   as well: [choVay](../../src/engine/skills/cho-vay.ts) is the example.

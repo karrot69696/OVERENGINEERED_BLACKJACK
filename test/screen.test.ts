@@ -9,7 +9,7 @@ import type { StageView } from '../src/client/game/stage.ts';
 import { LESSON } from '../src/client/i18n/lesson.ts';
 import type { RoomView, ServerMessage, Waiting } from '../src/protocol/messages.ts';
 import { newRoomState, RoomCore } from '../src/server/room-core.ts';
-import { cardId, hit, pass, pickCard, pickSeat, rig, say, show, skill, stand } from './helpers.ts';
+import { cardId, hit, pass, pickCard, pickSeat, rig, say, show, skill, stand, trade } from './helpers.ts';
 import { dice } from './simulate.ts';
 
 // The few things the browser code asks of its surroundings before it draws anything.
@@ -129,7 +129,7 @@ it.each(MINIGAME_IDS)('plays %s against the room, and both count the same', asyn
   // As far as anyone can get in six seconds, or about what a good player has by then.
   if (deal === 'chayNo' || deal === 'lachLuat') expect(scores[0]).toBe({ chayNo: 51, lachLuat: 39 }[deal]);
   else expect(scores[0]).toBeGreaterThan({ sotDat: 8, cuopNgoi: 3 }[deal]);
-  expect(game.view.value.table!.seats[0]!.points - before[0]!).toBe(rewardsOf(scores, [3, 2, 1])[0]);
+  expect(game.view.value.table!.seats[0]!.points - before[0]!).toBe(rewardsOf(scores, [3, 2, 1])[0]! + 1); // and one for the party
   expect(game.view.value.table).toMatchObject({ round, turn, minigame: null });
   expect(room.state).toMatchObject({ runs: {}, turns: {} });
   expect(game.view.value.panel).not.toBeNull(); // still An's turn
@@ -182,6 +182,30 @@ describe('what the page remembers for you', () => {
     expect(next()).toBe('2S 3S 4S');
   });
 
+  it('knows what Tiên Tri has left on the deck, while the others cannot tell any more', async () => {
+    const match = (): Match => rig({ hands: ['TS 8S', '5H 6H', 'TD 4D', 'TC 9C'], next: '2S 3S 4S 5S', skills: ['tienTri', 'beLai', 'gatGio', 'traHang'], stopAtLook: true });
+    for (const [you, before, after] of [[0, '2S 3S 4S', 'TS 3S 4S'], [1, '2S 3S 4S', '']] as const) {
+      const m = match();
+      const { play, next } = screen(m, you);
+      await play(1, pass);
+      await play(0, skill('light'));
+      expect(next()).toBe(before);
+      await play(0, trade([cardId(m, 0, 'TS')], [0]));
+      expect(next()).toBe(after);
+    }
+  });
+
+  it('knows which card Duyên pulled out of the ones it has seen', async () => {
+    const m = rig({ hands: ['TS 8S', '5H 6H', 'TD 4D', 'TC 9C'], next: '2S 3S 2H 5S', skills: ['tienTri', 'beLai', 'gatGio', 'traHang'] });
+    const { play, next } = screen(m, 0);
+    await play(0, skill('light'));
+    await play(0, trade([cardId(m, 0, 'TS')], [0]));
+    expect(next()).toBe('TS 3S 2H');
+    await play(1, pickSeat(3)); // away goes the first two, and here comes the second
+    expect(next()).toBe('TS 3S');
+    expect(m.state.deck.slice(-3).reverse().map((f) => f.rank)).toEqual([10, 3, 5]);
+  });
+
   it('writes down that a card was placed, drawn from the bottom or given up, but never which', async () => {
     const m = rig({ hands: ['TS 8S', '5H 6H', 'TD 4D', 'TC 9C'], next: '2S', skills: ['gatGio', 'batBai', 'hackNao', 'traHang'] });
     const { play, log } = screen(m, 2);
@@ -189,7 +213,7 @@ describe('what the page remembers for you', () => {
     await play(0, skill(cardId(m, 0, 'TS')));
     await play(1, pass);
     await play(0, hit);
-    expect(log()).toEqual(['Bình trả 1 lá về đáy', 'An dùng Giấu Bài', 'An úp 1 lá lên đầu bộ bài', 'An rút 1 lá từ đáy']);
+    expect(log()).toEqual(['Bình trả 1 lá về đáy', 'An dùng Giấu Bài', 'An úp 1 lá lên đầu chồng bài', 'An rút 1 lá từ đáy']);
   });
 });
 

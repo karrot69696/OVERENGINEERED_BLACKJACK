@@ -4,10 +4,12 @@
  * of the thumb never costs a card.
  */
 import {
-  enough, onHand, type Choice, type ChoiceSpec, type DraftAsk, type Mode as TimeMode, type PickAsk, type Seat, type SkillId, type Table, type TableAnswer, type TableAsk,
+  enough, MINIGAME_IDS, onHand, type Choice, type ChoiceSpec, type DraftAsk, type MinigameId, type Mode as TimeMode, type PickAsk, type Seat, type SkillId, type Table, type TableAnswer, type TableAsk,
 } from '../../engine/index.ts';
 import { vi } from '../i18n/vi.ts';
 import { RANK_TEXT } from './art/cards.ts';
+
+const isMinigame = (mode: string): mode is MinigameId => (MINIGAME_IDS as readonly string[]).includes(mode);
 
 export type Tone = 'skill' | 'hit' | 'stand' | 'battle' | 'go' | 'quiet';
 
@@ -18,6 +20,7 @@ export interface Button {
   key: string;
   skill?: SkillId;
   uses?: number;
+  game?: MinigameId;
   /** One of several to choose from, and the one that is chosen. */
   chosen?: boolean;
   /** Why it cannot be pressed. Shown as a tooltip. */
@@ -30,8 +33,8 @@ export interface Panel {
   buttons: Button[];
   /** Offer the "stop asking me" switch. */
   canMute: boolean;
-  /** Everyone is picking a skill, which has a screen of its own. */
-  draft?: true;
+  /** Everyone is picking a skill, which has a screen of its own. So has choosing a minigame. */
+  screen?: 'draft' | 'party';
 }
 
 type Mode = 'open' | 'skill' | 'battle';
@@ -44,9 +47,11 @@ export class Controls {
   cards: number[] = [];
   seats: Seat[] = [];
   #skill: SkillId | null = null;
-  /** Tiên Tri: the cards in the order they would come, and those that go under the deck. */
-  #order: number[] = [];
-  #low = new Set<number>();
+  /** Tiên Tri: the cards of the deck to take, in the order they were chosen. */
+  #take: number[] = [];
+  /** Khô Máu: whose hand gets the points, and whose hand loses them. */
+  #tags: { plus: Seat | null; minus: Seat | null } = { plus: null, minus: null };
+  #game: MinigameId | null = null;
   readonly #changed: () => void;
   readonly #answer: (ask: TableAsk, answer: TableAnswer) => void;
 
@@ -70,8 +75,10 @@ export class Controls {
     this.seats = [];
     this.#skill = null;
     const spec = this.spec;
-    this.#low.clear();
-    this.#order = spec?.kind === 'sort' ? [...Array(spec.count).keys()] : [];
+    this.#take = [];
+    this.#tags = { plus: null, minus: null };
+    this.#game = null;
+    if (spec?.kind === 'mode' && spec.modes.length === 1) this.#game = spec.modes.find(isMinigame) ?? null;
     if (spec?.kind === 'card' && spec.cards.length === 1) this.cards = [...spec.cards];
     if (spec?.kind === 'seats' && spec.seats.length === (spec.atLeast ?? spec.count)) this.seats = [...spec.seats];
   }
@@ -99,6 +106,10 @@ export class Controls {
 
   tapCard(id: number): void {
     const { spec } = this;
+    if (spec?.kind === 'exchange' && spec.cards.includes(id)) {
+      this.cards = this.cards.includes(id) ? this.cards.filter((c) => c !== id) : [...this.cards, id].slice(-spec.count);
+      return this.#changed();
+    }
     if (spec?.kind !== 'card' || !spec.cards.includes(id)) return;
     if (this.cards.includes(id)) return this.#confirm();
     this.cards = [id];
@@ -136,20 +147,21 @@ export class Controls {
         return enough(spec, this.seats) ? { kind: 'seats', seats: this.seats } : null;
       case 'mode':
         return null; // every mode has a button of its own
-      case 'sort':
-        return { kind: 'sort', ...this.sorting! };
+      case 'exchange':
+        return this.cards.length > 0 && this.cards.length === this.#take.length ? { kind: 'exchange', give: this.cards, take: this.#take } : null;
+      case 'tags':
+        return { kind: 'tags', ...this.#tags };
     }
   }
 
-  get sorting(): { top: number[]; bottom: number[] } | null {
-    if (this.spec?.kind !== 'sort') return null;
-    return { top: this.#order.filter((i) => !this.#low.has(i)), bottom: this.#order.filter((i) => this.#low.has(i)) };
+  /** Which of the cards held up from the deck are to be taken, the last one last. null while there is nothing to take. */
+  get taking(): readonly number[] | null {
+    return this.spec?.kind === 'exchange' ? this.#take : null;
   }
 
-  /** From the top to the bottom, or back. */
-  place(index: number): void {
-    if (this.spec?.kind !== 'sort') return;
-    if (!this.#low.delete(index)) this.#low.add(index);
+  tapPeeked(index: number): void {
+    if (this.spec?.kind !== 'exchange') return;
+    this.#take = this.#take.includes(index) ? this.#take.filter((i) => i !== index) : [...this.#take, index];
     this.#changed();
   }
 
@@ -190,8 +202,10 @@ export class Controls {
     const skill = ask.kind === 'action' ? onHand(this.#table!.seats[ask.seat]!).skill : ask.skill;
     const buttons = this.#picking(skill);
     if (ask.kind === 'action') buttons.push({ id: 'cancel', label: vi.buttons.cancel, tone: 'quiet', key: 'Escape', press: () => this.#open('open') });
-    if (ask.kind === 'react' || (ask.kind === 'pick' && ask.optional)) buttons.push({ id: 'pass', label: vi.buttons.skip, tone: 'quiet', key: 'Escape', press: () => this.#send({ do: 'pass' }) });
-    return { hint: this.#hint(ask, skill), buttons, canMute: ask.kind === 'react' && ask.puppet === undefined };
+    const keep = this.spec?.kind === 'exchange' ? vi.buttons.exchange(0) : vi.buttons.skip;
+    const enough = this.spec?.kind === 'tags'; // putting none on is the same as passing
+    if (ask.kind === 'react' || (ask.kind === 'pick' && ask.optional && !enough)) buttons.push({ id: 'pass', label: keep, tone: 'quiet', key: 'Escape', press: () => this.#send({ do: 'pass' }) });
+    return { hint: this.#hint(ask, skill), buttons, canMute: ask.kind === 'react' && ask.puppet === undefined, ...(buttons.some((b) => b.game) && { screen: 'party' }) };
   }
 
   /** Which skill to play with. Choosing it and being sure are two steps here as well. */
@@ -207,7 +221,7 @@ export class Controls {
       id: `pick-${skill}`, label: vi.skills[skill].name, tone: 'skill', key: String(i + 1), skill, chosen: skill === chosen, press: () => pick(skill),
     }));
     buttons.push({ id: 'confirm', label: vi.buttons.pick, tone: 'go', key: 'Enter', ...(!chosen && { blocked: vi.hints.draft }), press: done });
-    return { hint: vi.hints.draft, buttons, canMute: false, draft: true };
+    return { hint: vi.hints.draft, buttons, canMute: false, screen: 'draft' };
   }
 
   #turn(ask: Extract<TableAsk, { kind: 'action' }>): Panel {
@@ -230,9 +244,11 @@ export class Controls {
     const { spec } = this;
     if (spec?.kind === 'mode') {
       const { modes } = vi;
+      const games = spec.modes.filter(isMinigame);
+      if (games.length > 0) return this.#party(games);
       const own = { label: vi.skills[skill].confirm, tone: 'skill', skill } as const;
       const puppet = 'puppet' in ask && ask.puppet !== undefined ? this.#table!.seats[ask.puppet]! : null;
-      const looks: Record<TimeMode, Pick<Button, 'label' | 'tone' | 'key' | 'skill'>> = {
+      const looks: Record<Exclude<TimeMode, MinigameId>, Pick<Button, 'label' | 'tone' | 'key' | 'skill'>> = {
         snapshot: { label: modes.snapshot, tone: 'go', key: 'l' },
         rewind: { ...own, key: 'r' },
         raise: { ...own, key: 'Enter' },
@@ -241,28 +257,34 @@ export class Controls {
         fold: { label: modes.fold, tone: 'quiet', key: 'Escape' },
         hit: { label: modes.hit, tone: 'hit', key: 'r' },
         skill: { label: modes.skill, tone: 'skill', key: 's', ...(puppet && { skill: onHand(puppet).skill }) },
-        battle: { label: modes.battle, tone: 'battle', key: 'd' },
         bust: { label: modes.bust, tone: 'battle', key: '1' },
         alive: { label: modes.alive, tone: 'go', key: '2' },
         liar: { label: modes.liar, tone: 'stand', key: '3' },
       };
-      const buttons: Button[] = spec.modes.map((mode) => ({ id: mode, press: () => this.#choose({ kind: 'mode', mode }), ...looks[mode] }));
+      const buttons: Button[] = spec.modes.filter((mode) => !isMinigame(mode)).map((mode) => ({ id: mode, press: () => this.#choose({ kind: 'mode', mode }), ...looks[mode] }));
       if (this.#fake) buttons.push({ id: 'rewind', press: () => {}, blocked: vi.disguise.blocked, ...looks.rewind });
       return buttons;
     }
-    if (spec?.kind === 'sort') {
-      const { top, bottom } = this.sorting!;
-      const all = this.#order.toSorted((a, b) => a - b);
-      const faces = (ask.kind === 'pick' && ask.faces) || [];
-      const buttons = all.map((i): Button => ({ id: `place-${i}`, label: vi.buttons.place(faces[i] ? RANK_TEXT[faces[i].rank] : String(i + 1), this.#low.has(i)), tone: this.#low.has(i) ? 'battle' : 'go', key: String(i + 1), press: () => this.place(i) }));
-      if (top.length > 1 || bottom.length > 1) buttons.push({ id: 'turn', label: vi.buttons.turnAround, tone: 'quiet', key: 't', press: () => (this.#order.reverse(), this.#changed()) });
-      buttons.push({ id: 'confirm', label: vi.buttons.sort(bottom.length), tone: 'hit', key: 'Enter', press: () => this.#confirm() });
-      return buttons;
+    if (spec?.kind === 'exchange') {
+      return [{ id: 'confirm', label: this.#take.length > 0 ? vi.buttons.exchange(this.#take.length) : vi.buttons.swap, tone: 'hit', key: 'Enter', ...(!this.#choice && { blocked: vi.hints.exchangeUneven }), press: () => this.#confirm() }];
+    }
+    if (spec?.kind === 'tags') {
+      const { amount } = spec;
+      const put = (which: 'plus' | 'minus', seat: Seat): void => {
+        this.#tags = { ...this.#tags, [which]: this.#tags[which] === seat ? null : seat };
+        this.#changed();
+      };
+      const buttons = (['plus', 'minus'] as const).flatMap((which, row) => spec.seats.map((seat, i): Button => ({
+        id: `${which}-${seat}`, label: vi.buttons.tag(vi.table.tag(which === 'plus' ? amount : -amount), seat === ask.seat), tone: which === 'plus' ? 'go' : 'battle', key: String(row * 2 + i + 1),
+        chosen: this.#tags[which] === seat, press: () => put(which, seat),
+      })));
+      const count = [this.#tags.plus, this.#tags.minus].filter((s) => s !== null).length;
+      return [...buttons, { id: 'confirm', label: vi.buttons.tagsDone(count), tone: count > 0 ? 'hit' : 'quiet', key: 'Enter', press: () => this.#confirm() }];
     }
     const label =
       this.#mode === 'battle'
         ? this.seats.length > 0 ? vi.buttons.battleWith(this.#names(this.seats[0]!).toUpperCase()) : vi.buttons.battle
-        : ask.kind === 'pick' && ask.step !== 'sort' ? vi.buttons[ask.step] : vi.skills[skill].confirm;
+        : ask.kind === 'pick' && ask.step !== 'exchange' && ask.step !== 'tags' ? vi.buttons[ask.step] : ask.kind === 'action' && skill === 'latKeo' ? vi.buttons.rob : vi.skills[skill].confirm;
     return [
       {
         id: 'confirm', label, tone: this.#mode === 'battle' ? 'battle' : 'go', key: 'Enter',
@@ -271,14 +293,29 @@ export class Controls {
     ];
   }
 
+  /** Which minigame. Like picking a skill: the picture chooses, and the button is for being sure. */
+  #party(games: readonly MinigameId[]): Button[] {
+    const chosen = this.#game;
+    const done = (): void => void (this.#game && this.#choose({ kind: 'mode', mode: this.#game }));
+    const pick = (game: MinigameId): void => {
+      if (this.#game === game) return done();
+      this.#game = game;
+      this.#changed();
+    };
+    return [
+      ...games.map((game, i): Button => ({ id: `play-${game}`, label: vi.minigames[game].name, tone: 'skill', key: String(i + 1), game, chosen: game === chosen, press: () => pick(game) })),
+      { id: 'confirm', label: vi.buttons.party, tone: 'go', key: 'Enter', ...(!chosen && { blocked: vi.skills.anhEm.ask() }), press: done },
+    ];
+  }
+
   #hint(ask: Exclude<TableAsk, DraftAsk>, skill: SkillId): string {
     if (this.#mode === 'battle') return vi.hints.pickFoe;
-    if (ask.kind === 'react' && ask.puppet !== undefined) return vi.hints.possess(this.#names(ask.puppet));
+    if (ask.kind === 'react' && ask.puppet !== undefined) return skill === 'quyNhap' ? vi.hints.possess(this.#names(ask.puppet)) : vi.hints.puppetReact(this.#names(ask.puppet), vi.skills[skill].name);
     if (skill === 'quyNhap' && ask.kind === 'react' && !ask.decoy && ask.choices.kind === 'seats') return vi.hints.talisman(this.#names(ask.choices.seats[0]!));
-    if (skill === 'quyNhap' && this.#table!.seats[ask.seat]!.skill === skill && this.#fake) return vi.hints.noTalisman;
     if (this.#fake) return ask.kind === 'action' ? vi.disguise.save : vi.disguise.react(vi.skills[skill].name);
     if (ask.kind === 'pick') return this.#step(ask);
     const { about = null, against } = ask.kind === 'react' ? ask : {};
+    if (ask.kind === 'react' && skill === 'tienTri') return vi.hints.foresee;
     if (against) return vi.hints.against(this.#names(against.seat), vi.skills[against.skill].name);
     if (!about) {
       const { spec } = this;
@@ -297,8 +334,8 @@ export class Controls {
     const who = this.#names(by);
     if (puppet !== undefined) {
       const whom = this.#names(puppet);
-      if (step === 'sort') return vi.hints.sortBlind(whom);
-      if (step === 'puppet') return skill === 'quyNhap' ? vi.hints.puppetFoe(whom) : vi.hints.puppet(whom, vi.skills[skill].name);
+      if (step === 'exchange') return vi.hints.exchangeBlind(whom);
+      if (step === 'puppet') return vi.hints.puppet(whom, vi.skills[skill].name);
       if (choices.kind === 'card') return vi.hints.puppetCard(whom);
     }
     switch (step) {
@@ -316,8 +353,12 @@ export class Controls {
       case 'give':
       case 'toss':
       case 'expose':
-      case 'sort':
+      case 'rage':
         return vi.hints[step];
+      case 'exchange':
+        return this.cards.length === this.#take.length || this.#take.length === 0 || this.cards.length === 0 ? vi.hints.exchange(choices.kind === 'exchange' ? choices.count : 0) : vi.hints.exchangeUneven;
+      case 'tags':
+        return vi.hints.tags(this.#names(target!));
       case 'reveal':
         return vi.hints.reveal(who);
       case 'boost':

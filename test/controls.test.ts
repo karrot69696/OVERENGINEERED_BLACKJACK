@@ -24,13 +24,16 @@ function buttons(ask: TableAsk, table: Table) {
 const at = (m: Match, seat: Seat) => buttons(askFor(m, seat) as TableAsk, viewOf(m.state, seat));
 
 /** Taps a choice together on the table and confirms it, the way fingers do. */
-function make({ controls, press }: ReturnType<typeof buttons>, choice: Choice): void {
-  if (choice.kind === 'mode') return press(choice.mode);
-  if (choice.kind === 'sort') {
-    for (const card of choice.bottom) controls.place(card);
-    const { top, bottom } = controls.sorting!;
-    if (`${top}|${bottom}` !== `${choice.top}|${choice.bottom}`) press('turn');
+function make({ controls, press, panel }: ReturnType<typeof buttons>, choice: Choice): void {
+  if (choice.kind === 'mode') {
+    if (!panel().buttons.some((b) => b.id === `play-${choice.mode}`)) return press(choice.mode);
+    press(`play-${choice.mode}`);
   }
+  if (choice.kind === 'exchange') {
+    for (const card of choice.give) controls.tapCard(card);
+    for (const index of choice.take) controls.tapPeeked(index);
+  }
+  if (choice.kind === 'tags') for (const which of ['plus', 'minus'] as const) if (choice[which] !== null) press(`${which}-${choice[which]}`);
   if (choice.kind === 'card' && !controls.cards.includes(choice.card)) controls.tapCard(choice.card);
   if (choice.kind === 'seats') {
     for (const seat of [...controls.seats]) if (!choice.seats.includes(seat)) controls.tapSeat(seat);
@@ -84,10 +87,10 @@ it('in whole matches, every question has words and every choice can be made by t
     }
   }
   expect([...met].sort()).toEqual([
-    'boost', 'borrow', 'claim', 'crush', 'drop', 'duel', 'expose', 'give', 'guess', 'lend', 'pool', 'puppet',
-    'react batBai', 'react beLai', 'react latKeo', 'react quayXe', 'react quyNhap', 'reveal', 'sort', 'stake', 'take', 'toss', 'trade',
+    'boost', 'borrow', 'claim', 'crush', 'drop', 'duel', 'exchange', 'expose', 'give', 'guess', 'lend', 'pool', 'puppet', 'rage',
+    'react batBai', 'react beLai', 'react latKeo', 'react quayXe', 'react quyNhap', 'react tienTri', 'reveal', 'stake', 'tags', 'take', 'toss', 'trade',
     'turn anhEm', 'turn bienHinh', 'turn chemDau', 'turn chiemHuu', 'turn choVay', 'turn daoLua', 'turn gatGio', 'turn hackNao', 'turn khoMau',
-    'turn liDon', 'turn quayXe', 'turn quyNhap', 'turn suyLuan', 'turn tienTri', 'turn traHang', 'turn xoaSo',
+    'turn latKeo', 'turn liDon', 'turn quayXe', 'turn quyNhap', 'turn suyLuan', 'turn tienTri', 'turn traHang', 'turn xoaSo',
   ]);
 });
 

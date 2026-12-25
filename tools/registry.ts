@@ -6,8 +6,8 @@
  * moved, a search word that finds nothing, a link to a missing page or heading,
  * and any skill, event or sound that has no row.
  *
- * It runs after every edit in Claude Code (.claude/settings.json) and before
- * every commit (tools/hooks/pre-commit). By hand: npm run registry
+ * It runs with the tests and before every commit (tools/hooks/pre-commit).
+ * By hand: npm run registry
  */
 import { existsSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, normalize } from 'node:path';

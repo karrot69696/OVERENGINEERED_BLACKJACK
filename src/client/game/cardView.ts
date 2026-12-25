@@ -3,7 +3,7 @@ import { CanvasSource, Container, Sprite, Texture } from 'pixi.js';
 import type { Face, TableCard } from '../../engine/index.ts';
 import { CARD, drawCardSheet, RANK_TEXT, type CardSheet, type CardSize } from './art/cards.ts';
 import { C, hex } from './art/palette.ts';
-import { glow, star } from './art/props.ts';
+import { glow, knot, star } from './art/props.ts';
 import { isCalm } from '../settings.ts';
 import { SUIT_COLOUR } from './art/suits.ts';
 import { Slab } from './slab.ts';
@@ -38,6 +38,8 @@ export class CardView {
   #shine: { halo: Sprite; glints: Sprite[] } | null = null;
   /** Xoá Sổ: a cross over the card, and what it is worth now. */
   #struck: Container | null = null;
+  /** Duyên, from Tiên Tri: a red thread around the card. Everyone sees it, on either side. */
+  #thread: { root: Container; edge: Sprite; line: Sprite; knot: Sprite } | null = null;
   #flipAt = 0;
   #glanceEnd = 0;
   #clock = 0;
@@ -169,7 +171,20 @@ export class CardView {
     });
   }
 
+  tie(on: boolean): void {
+    if (on === (this.#thread !== null)) return;
+    if (!on) {
+      this.#thread!.root.destroy({ children: true });
+      this.#thread = null;
+      return;
+    }
+    const root = this.#tags.addChildAt(new Container(), 0);
+    const [edge, line] = [C.wine, '#ff3b52'].map((tint) => root.addChild(new Sprite({ texture: Texture.WHITE, tint: hex(tint), anchor: 0.5 }))) as [Sprite, Sprite];
+    this.#thread = { root, edge, line, knot: root.addChild(new Sprite({ texture: knot(), anchor: 0.5 })) };
+  }
+
   #tag(card: TableCard, own: boolean): void {
+    this.tie(card.fate === true);
     if (card.zero && !this.#struck) this.#struck = this.#tags.addChildAt(new Container(), 0);
     if (!card.zero && this.#struck) {
       this.#struck.destroy({ children: true });
@@ -230,6 +245,13 @@ export class CardView {
     const { w, h } = CARD[this.size];
     this.#bonus?.position.set(9 - w / 2, h / 2 - 7); // the one corner that the next card never covers
     this.#memo?.position.set(0, -h / 2 + 9);
+    if (this.#thread) {
+      const { root, edge, line, knot } = this.#thread;
+      root.y = h * 0.14;
+      edge.setSize(w - 2, 4);
+      line.setSize(w - 2, 2);
+      knot.x = 8 - w / 2; // on the side that the next card never covers
+    }
     this.#cross();
     this.#glitter(time);
     this.#tags.visible = this.slab.dissolve === 0;

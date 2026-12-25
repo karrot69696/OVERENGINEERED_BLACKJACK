@@ -18,10 +18,16 @@
 - **Giấu Bài** throws away what is in the way, like Giả Kim Thuật. **Nợ Máu** saves a hand that is just over 21, or pushes an
   enemy over. **Lừa Đảo** is for any hand below 18 or over 21, with as many guests as possible. **Tố Giác** is used when the
   card it costs was in the way, or now and then to stop an enemy.
-- **Vũ Hội** is used at the first chance: there are points to win and nothing to lose.
-- **Quỷ Nhập** goes on an enemy who has not played yet, and makes them hit if they seem to have enough already. **Xoá Sổ** saves a hand
-  that is over 21, or hits a strong enemy. **Biến Hình** is only for its own hand. **Khô Máu** and accepting one need a good hand,
-  and **Chém Đầu** a bad one. **Tiên Tri** is used by whoever wants a card.
+- **Vũ Hội** is used at the first chance: there are points to win and nothing to lose. Which game it is, is left to chance.
+- **Quỷ Nhập** goes on an enemy who has not played yet, and makes them hit if they seem to have enough already. When it
+  can answer for somebody's skill it mostly does, aiming at anyone but itself. **Xoá Sổ** saves a hand
+  that is over 21, or hits a strong enemy. **Biến Hình** is only for its own hand. **Khô Máu** needs a hand that
+  is not hopeless, because its tags do the rest, and accepting one needs a very good hand. **Án Tử** is used
+  at the first chance, because it cannot hit them.
+- **Tiên Tri** is used below 18. Of all the ways to swap they take the one that leaves the best hand, and swap nothing when none is
+  better. They do not collect Duyên on purpose.
+- **Đoạt Mệnh** steals only with room for another card, from an enemy. **Áp Chế** goes where it wins against what the other hand looks
+  like, and **Cuồng Nộ** drops a card only when that helps.
 - **Suy Luận** goes by the number of cards: a hand that would have to be over 21 with sevens probably is. Bots never accuse
   anybody of being a Quyết Đấu.
 - **Picking a skill** is left to chance, because they have not seen any cards yet.
@@ -33,11 +39,11 @@
 
 - **In a race** a bot knows the way through the course, but its hand is unsteady, and now and then it misses an obstacle
   altogether. Some have a better day than others. After a crash it tries something slightly different, so it never gets stuck.
-- Half of them get beyond 162 metres in CHẠY NỢ and 106 in LÁCH LUẬT, and one in ten beyond 197 and 145. A perfect run would
+- Half of them get beyond 162 metres in TRỐN NỢ and 106 in LÁCH LUẬT, and one in ten beyond 197 and 145. A perfect run would
   be 255 and 195.
 - **On the board** it thinks only now and then, hesitates at the edge, and does not always take the best way. It sees the others
-  late: as they were almost a second ago in SỐT ĐẤT, and half a second ago in CƯỚP NGÔI.
-- In SỐT ĐẤT it plans four plots ahead and likes to steal. Four bots end up with 33 of the 135 plots each on average, and one in
+  late: as they were almost a second ago in CƯỚP ĐẤT, and half a second ago in CƯỚP NGÔI.
+- In CƯỚP ĐẤT it plans four plots ahead and likes to steal. Four bots end up with 33 of the 135 plots each on average, and one in
   ten with more than 42.
 - In CƯỚP NGÔI it goes to where it is going to meet the wearer, and once it has the crown on, to where it has the most room. Four
   bots rob each other 9 times in a game, and one in fourteen ends up with nothing.

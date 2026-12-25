@@ -267,7 +267,7 @@ async function arcade(names: [string, string, string], deal: MinigameId, playMs:
   const inviting = (): boolean => host.waiting.asks[0]?.kind === 'action' && 'choices' in host.waiting.asks[0].skill;
   while (!host.table.minigame) {
     const [ask] = host.waiting.asks;
-    if (inviting()) host.send({ t: 'answer', ask: ask!.id, answer: { do: 'skill', choice: { kind: 'seats', seats: [1, 2, 3] } } });
+    if (inviting()) host.send({ t: 'answer', ask: ask!.id, answer: { do: 'skill', choice: { kind: 'mode', mode: deal } } });
     if (inviting()) host.waiting = { ...host.waiting, asks: [] };
     host.act();
     other.act();

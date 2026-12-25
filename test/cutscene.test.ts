@@ -1,12 +1,14 @@
-/** Chém Đầu and Biến Hình play for seconds on every screen. The room has to know how long, and wait for no one. */
+/** Án Tử and Biến Hình play for seconds on every screen. The room has to know how long, and wait for no one. */
 import { describe, expect, it } from 'vitest';
 import { faceKey, type Match, type SkillId, type TableEvent } from '../src/engine/index.ts';
 import { durationOf, EFFECTS, NETWORK_GRACE } from '../src/protocol/pacing.ts';
+import figure from '../src/client/assets/figures/antu.json';
 import { battle, cards, hand, rig, say, skill, stand } from './helpers.ts';
 import { World, type Client } from './world.ts';
 
 const PEOPLE = ['an', 'binh', 'chi', 'dung'];
-const LENGTH = Object.values<number>(EFFECTS.scythe).reduce((a, b) => a + b);
+/** Án Tử's scene, when she passes this many players. */
+const lengthFor = (checked: number): number => durationOf({ t: 'scytheSwung', by: 0, checked: Array.from({ length: checked }, (_, i) => i), cuts: [] });
 
 type Hands = [string, string, string, string];
 
@@ -33,24 +35,31 @@ const inStep = ({ w, an, binh, chi, dung }: ReturnType<typeof beforeTheStrike>):
 const ONE_HIT: Hands = ['TS 5S', 'TH 9H', 'TD 8D', 'TC 7C'];
 
 it('is as long as the two effects are meant to be', () => {
-  expect(LENGTH).toBeGreaterThanOrEqual(4000);
-  expect(LENGTH).toBeLessThanOrEqual(5000);
+  expect(lengthFor(2)).toBeGreaterThanOrEqual(4000);
+  expect(lengthFor(3)).toBeLessThanOrEqual(5000);
+  expect(lengthFor(3) - lengthFor(2)).toBe(EFFECTS.scythe.perPlayer);
   expect(durationOf({ t: 'fakeAdded', seat: 0, cardId: 1, face: { rank: 1, suit: 'H' } })).toBe(1500);
 });
 
-describe('Chém Đầu', () => {
+it("brings Án Tử's blade down at the picture in which it lands, and lets her finish before she leaves", () => {
+  const time = (pictures: readonly { ms: number }[]): number => pictures.reduce((sum, { ms }) => sum + ms, 0);
+  const { swing, fall } = EFFECTS.scythe;
+  expect(time(figure.slam.slice(0, 7))).toBe(swing); // the eighth is the one with the big arc
+  expect(time(figure.slam)).toBeLessThanOrEqual(swing + fall);
+});
+
+describe('Án Tử', () => {
   it.each<[string, Hands, string, number[]]>([
     ['one player', ONE_HIT, '2S', [1]],
     ['two players', ['TS 5S', 'TH 9H', 'KD 9D', 'TC 7C'], '2S 3S', [1, 2]],
-    ['everyone but the host', ['TS 9S', 'TH 9H', 'KD 9D', 'TC 7C'], '2S 3S 4S', [0, 1, 2]],
-    ['her own player', ['TS 9S', 'TH 7H', 'TD 8D', 'TC 7C'], '2S', [0]],
+    ['the second best, because the best hand is that of her own player', ['TS KS', 'TH 7H', 'TD 8D', 'TC 7C'], '2S', [2]],
   ])('takes everyone the same time and past the same players when it hits %s', (_, hands, next, hit) => {
     const all = beforeTheStrike(hands, next);
     all.w.answer('dung', battle(0));
     for (const c of [all.an, all.binh, all.chi, all.dung]) {
-      expect(swing(c).checked).toEqual([0, 1, 2]);
+      expect(swing(c).checked).toEqual([1, 2]);
       expect(swing(c).cuts.map((cut) => cut.seat)).toEqual(hit);
-      expect(durationOf(swing(c))).toBe(LENGTH);
+      expect(durationOf(swing(c))).toBe(lengthFor(swing(c).checked.length));
     }
     inStep(all);
   });
@@ -61,18 +70,18 @@ describe('Chém Đầu', () => {
       for (const s of [0, 1, 2]) say(m, s, { do: 'hit' }), say(m, s, stand);
     });
     all.w.answer('dung', battle(0));
-    expect(swing(all.an)).toMatchObject({ checked: [0, 1, 2], cuts: [] });
-    expect(durationOf(swing(all.an))).toBe(LENGTH);
+    expect(swing(all.an)).toMatchObject({ checked: [1, 2], cuts: [] });
+    expect(durationOf(swing(all.an))).toBe(lengthFor(2));
     inStep(all);
   });
 
-  it('passes the host too when the host has raised it', () => {
+  it('passes all three players when the host has raised it, and not the host', () => {
     const all = beforeTheStrike(['TS 5S', 'TH 7H', 'TD 6D', 'TC 9C'], '2S', ['traHang', 'traHang', 'hackNao', 'chemDau'], (m) => {
       for (const s of [0, 1, 2]) say(m, s, stand);
       say(m, 3, skill('raise'));
     });
     all.w.answer('dung', battle(0));
-    expect(swing(all.an)).toMatchObject({ by: 3, checked: [0, 1, 2, 3], cuts: [{ seat: 3 }] });
+    expect(swing(all.an)).toMatchObject({ by: 3, checked: [0, 1, 2], cuts: [{ seat: 1 }] });
     inStep(all);
   });
 
@@ -95,7 +104,7 @@ describe('Chém Đầu', () => {
     w.answer('dung', battle(1));
     const [clock] = an.waiting.clocks;
     expect(an.waiting.asks).toMatchObject([{ step: 'claim' }]);
-    expect(an.animation).toBeGreaterThanOrEqual(LENGTH);
+    expect(an.animation).toBeGreaterThanOrEqual(lengthFor(2));
     expect(clock!.endsIn).toBeGreaterThanOrEqual(an.animation + clock!.ms);
     expect(clock!.endsIn).toBeLessThanOrEqual(binh.animation + clock!.ms + NETWORK_GRACE + 1000);
   });

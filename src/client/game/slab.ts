@@ -5,8 +5,9 @@
  *
  * The picture is pixel art, so it is sampled in a special way: each art pixel
  * stays a sharp square at any size or angle, with only its edges softened.
+ * A portrait has a painting below that picture, which shows wherever the pixel art is transparent and is sampled smoothly.
  */
-import { Container, Mesh, MeshGeometry, Rectangle, Shader, UniformGroup, type TextureSource } from 'pixi.js';
+import { Container, Mesh, MeshGeometry, Rectangle, Shader, Texture, UniformGroup, type TextureSource } from 'pixi.js';
 import { Spring } from './spring.ts';
 
 type Rect = readonly [number, number, number, number];
@@ -52,6 +53,8 @@ in vec2 vUV;
 in vec2 vCell;
 in float vShade;
 uniform sampler2D uTexture;
+uniform sampler2D uPainting;
+uniform vec4 uWindow; // where the painting is on the sheet, and its size
 uniform vec4 uColor;
 uniform vec2 uSheet;
 uniform vec2 uSize;
@@ -74,6 +77,11 @@ float grain(vec2 p) {
 
 void main() {
   vec4 c = pixel(vUV);
+  if (uWindow.z > 0.0) {
+    vec2 at = (vUV - uWindow.xy) / uWindow.zw;
+    vec2 inside = step(abs(at - 0.5), vec2(0.51)); // a little below its frame, or the seam would show
+    c += texture(uPainting, at) * inside.x * inside.y * (1.0 - c.a);
+  }
   vec2 cell = floor(vCell * uSize);
 
   if (uLook.z > 0.0) {
@@ -141,6 +149,7 @@ function makeUniforms(shadow: number) {
   return new UniformGroup({
     uSize: vec(2),
     uSheet: vec(2),
+    uWindow: vec(4),
     uFront: vec(4),
     uBack: vec(4),
     uTurn: vec(3),
@@ -178,6 +187,7 @@ export class Slab {
   readonly #body: ReturnType<typeof makeUniforms>;
   readonly #cast: ReturnType<typeof makeUniforms>;
   readonly #shadow: Mesh;
+  readonly #shaders: Shader[] = [];
   w: number;
   h: number;
 
@@ -185,14 +195,23 @@ export class Slab {
     [this.w, this.h] = [w, h];
     this.#body = makeUniforms(0);
     this.#cast = makeUniforms(0.36);
-    const mesh = (uniforms: UniformGroup): Mesh =>
-      new Mesh({
-        geometry,
-        shader: Shader.from({ gl: { vertex, fragment }, resources: { uTexture: source, uSampler: source.style, slab: uniforms } }) as never,
-      });
+    const mesh = (uniforms: UniformGroup): Mesh => {
+      const shader = Shader.from({ gl: { vertex, fragment }, resources: { uTexture: source, uSampler: source.style, uPainting: Texture.EMPTY.source, slab: uniforms } });
+      this.#shaders.push(shader);
+      return new Mesh({ geometry, shader: shader as never });
+    };
     this.#shadow = mesh(this.#cast);
     this.root.addChild(this.#shadow, mesh(this.#body));
     for (const u of [this.#body, this.#cast]) u.uniforms.uSheet.set([source.width, source.height]);
+  }
+
+  /** Puts a painting below the sheet, at this place on it. */
+  paint(painting: Texture, [x, y, w, h]: Rect): void {
+    for (const shader of this.#shaders) shader.resources.uPainting = painting.source;
+    for (const { uniforms: u } of [this.#body, this.#cast]) {
+      const [sw, sh] = u.uSheet as unknown as [number, number];
+      u.uWindow.set([x / sw, y / sh, w / sw, h / sh]);
+    }
   }
 
   /** Which parts of the sheet to show, in pixels, and how big the slab is. */

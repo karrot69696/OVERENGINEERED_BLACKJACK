@@ -2,7 +2,8 @@
  * A player at the table, laid out like a Sanguosha hero card: uses left top
  * left, points as beads down the left edge and on a chip, name below, and under
  * it the time they have left. The host sits in a carved gold frame.
- * The card itself is one picture on a Slab, so it can tilt, flash and shake.
+ * The card itself is one picture on a Slab, so it can tilt, flash and shake. Everything on it is pixel art, with a window for
+ * the painting of whoever plays.
  */
 import { CanvasSource, Container, Sprite, Texture } from 'pixi.js';
 import type { SeatStatus, SkillId } from '../../engine/index.ts';
@@ -10,7 +11,7 @@ import { SKILL_COLOUR } from './art/icons.ts';
 import { pixels } from './art/light.ts';
 import { C, hex } from './art/palette.ts';
 import { Pix, textWidth } from './art/pix.ts';
-import { portrait, PORTRAIT } from './art/portraits.ts';
+import { PORTRAIT, portraitTexture } from './art/portraits.ts';
 import { drawHeart, drawSwords, drawTalisman } from './art/props.ts';
 import { vi } from '../i18n/vi.ts';
 import { ScoreChip } from './scoreChip.ts';
@@ -72,7 +73,8 @@ export class SeatView {
   readonly #fill: Sprite;
   readonly #chip = new ScoreChip();
   readonly #glint: Sprite;
-  #face: HTMLCanvasElement | null = null;
+  /** Their painting has arrived. Until then the window is shut. */
+  #open = false;
   #faceId = '';
   #key = '';
   look: SeatLook | null = null;
@@ -120,9 +122,10 @@ export class SeatView {
     if (look.goal > 0) this.#chip.set(look.points, look.goal, FRAME.w / 2 + 5);
     if (look.portrait !== this.#faceId) {
       this.#faceId = look.portrait;
-      void portrait(look.portrait).then((art) => {
+      void portraitTexture(look.portrait).then((painting) => {
         if (this.#faceId !== look.portrait) return;
-        this.#face = art;
+        this.slab.paint(painting, [PAD + 4, TOP + 4, PORTRAIT.w, PORTRAIT.h]);
+        this.#open = true;
         this.#draw();
       });
     }
@@ -148,7 +151,7 @@ export class SeatView {
     }
     p.rect(fx + 3, fy + 3, FRAME.w - 6, FRAME.h - 6, C.ink);
     const [px, py] = [fx + 4, fy + 4];
-    if (this.#face) p.ctx.drawImage(this.#face, px, py);
+    if (this.#open) p.ctx.clearRect(px, py, PORTRAIT.w, PORTRAIT.h);
     if (!look.online || look.battled) p.rect(px, py, PORTRAIT.w, PORTRAIT.h, '#1a132699');
 
     if (look.goal > 0) this.#beads(p, px, py, look);

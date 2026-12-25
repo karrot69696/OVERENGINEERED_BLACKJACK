@@ -5,7 +5,7 @@ import type { Dir } from '../../../engine/minigames/grid.ts';
 import type { Runner } from '../../../engine/minigames/runner.ts';
 import { C } from '../art/palette.ts';
 import { Pix } from '../art/pix.ts';
-import { portrait } from '../art/portraits.ts';
+import { portrait, PORTRAIT } from '../art/portraits.ts';
 import { clamp, Spring } from '../spring.ts';
 import { METRE, wing } from './art.ts';
 
@@ -182,10 +182,17 @@ export function faceOf({ portrait: id, colour }: Person): Texture {
   const large = new Pix(SIDE * FINE, SIDE * FINE);
   const source = new CanvasSource({ resource: large.canvas, scaleMode: 'linear', autoGenerateMipmaps: true });
   const paint = (art?: HTMLCanvasElement): void => {
-    const p = new Pix(SIDE, SIDE).rect(0, 0, SIDE, SIDE, colour).rect(3, 3, SIDE - 6, SIDE - 6, C.ink);
-    if (art) p.ctx.drawImage(art, 2, 10, 60, 60, 4, 4, 60, 60);
-    p.rect(4, 4, 60, 2, '#ffffff55').rect(4, 60, 60, 4, '#00000033');
-    large.ctx.drawImage(p.canvas, 0, 0, large.w, large.h);
+    const rect = (x: number, y: number, w: number, h: number, tone: string): void => void large.rect(x * FINE, y * FINE, w * FINE, h * FINE, tone);
+    rect(0, 0, SIDE, SIDE, colour);
+    rect(3, 3, SIDE - 6, SIDE - 6, C.ink);
+    if (art) {
+      const unit = art.width / PORTRAIT.w;
+      large.ctx.imageSmoothingEnabled = true;
+      large.ctx.imageSmoothingQuality = 'high';
+      large.ctx.drawImage(art, 2 * unit, 10 * unit, 60 * unit, 60 * unit, 4 * FINE, 4 * FINE, 60 * FINE, 60 * FINE);
+    }
+    rect(4, 4, 60, 2, '#ffffff55');
+    rect(4, 60, 60, 4, '#00000033');
     source.update();
   };
   paint();

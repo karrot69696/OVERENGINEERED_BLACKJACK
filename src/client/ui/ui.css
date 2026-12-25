@@ -54,7 +54,7 @@ body {
 #root,
 .ui,
 .hud,
-.crt {
+.glass {
   pointer-events: none;
 }
 
@@ -185,6 +185,10 @@ small {
   background: var(--ink);
   font-size: 16px;
   line-height: 13px;
+}
+.btn[aria-pressed='true']::before {
+  inset: -2px -2px -1px;
+  background: var(--gold);
 }
 .btn[aria-disabled='true'] {
   cursor: not-allowed;
@@ -328,6 +332,11 @@ small {
 }
 .ability .passive::before {
   content: '★ ';
+}
+.ability .quip,
+.skill-card i {
+  color: #a99bbd;
+  font-style: normal;
 }
 
 .ui input:not([type='checkbox'], [type='range']) {
@@ -752,6 +761,11 @@ dd {
   top: 6px;
   width: 200px;
   text-shadow: 0 1px 0 #000, 1px 0 0 #000, -1px 0 0 #000;
+  transition: opacity 0.12s;
+}
+/* The girl of a skill stands here. */
+.corner.hushed {
+  opacity: 0;
 }
 .corner b {
   color: var(--gold);
@@ -845,6 +859,7 @@ dd {
 .hint {
   color: var(--cream);
   text-align: center;
+  text-wrap: balance;
   text-shadow: 0 1px 0 #000, 1px 0 0 #000, -1px 0 0 #000, 0 -1px 0 #000, 1px 1px 0 #000, -1px 1px 0 #000;
 }
 .hint.waiting {
@@ -922,6 +937,13 @@ dd {
   background: #0b0712cc;
   animation: appear 0.3s;
 }
+.draft header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: center;
+  column-gap: 14px;
+}
 .draft h2 {
   color: var(--gold);
   font-size: 32px;
@@ -967,8 +989,24 @@ dd {
   min-width: 0;
   padding: 4px 2px 1px 7px;
   overflow-y: auto;
-  background: #150d20;
+  /* A glow along the lower edge for as long as there is more to read below it. */
+  background:
+    linear-gradient(#150d20, #150d20) 0 100% / 100% 16px no-repeat local,
+    linear-gradient(transparent, color-mix(in srgb, var(--tone) 70%, transparent)) 0 100% / 100% 14px no-repeat scroll,
+    #150d20;
   line-height: 15px;
+}
+.skill-card.wordy .hero {
+  min-width: 0;
+}
+.skill-card.wordy .words {
+  flex-basis: 212px;
+}
+.skill-card .title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 7px;
 }
 .skill-card b {
   color: color-mix(in srgb, var(--tone) 80%, #fff);
@@ -988,6 +1026,51 @@ dd {
 .skill-card[aria-pressed='true'] {
   background: var(--gold);
   transform: translateY(-2px);
+}
+.party .cards {
+  display: grid;
+  grid-template: repeat(2, minmax(0, 1fr)) / repeat(2, minmax(0, auto));
+  gap: 6px;
+}
+.scene {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  height: 100%;
+  min-width: 0;
+  padding: 2px;
+  border: 0;
+  background: color-mix(in srgb, var(--tone) 60%, #120c1c);
+  clip-path: var(--corners);
+  color: var(--cream);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.18s cubic-bezier(0.3, 2, 0.5, 1), filter 0.18s;
+}
+.scene img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.scene b {
+  position: absolute;
+  inset: auto 2px 2px;
+  padding: 1px 6px 3px;
+  background: #150d20d9;
+  font-size: 16px;
+  line-height: 15px;
+  text-align: left;
+}
+.scene[aria-pressed='true'] {
+  background: var(--gold);
+  transform: translateY(-2px);
+}
+.scene[aria-pressed='true'] b {
+  color: var(--gold);
+}
+.party .cards:has([aria-pressed='true']) .scene[aria-pressed='false'] {
+  filter: brightness(0.5) saturate(0.6);
 }
 .draft footer {
   display: flex;
@@ -1140,10 +1223,14 @@ dd {
 
 /* ------------------------------------------------------- whole screen */
 
-.crt {
+/* Darker towards the corners. */
+.glass {
   position: fixed;
   inset: 0;
   z-index: 40;
+  background: radial-gradient(ellipse at center, transparent 62%, #0a061266);
+}
+.scanlines {
   background:
     radial-gradient(ellipse at center, transparent 62%, #0a061266),
     repeating-linear-gradient(#0a06121f 0 1px, transparent 1px 3px);

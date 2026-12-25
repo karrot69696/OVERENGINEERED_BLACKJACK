@@ -41,9 +41,15 @@ export interface Rules {
   stakes: number;
   /** Suy Luận: taken from somebody who is caught over 21. */
   stealPoints: number;
-  /** Uses Quỷ Nhập gets for going over 21, once a round. */
-  bustUses: number;
-  /** Cards Tiên Tri looks at. */
+  /** Khô Máu: the points on its two tags, one plus and one minus. */
+  pressure: number;
+  /** Uses Đoạt Mệnh pays to steal a card in its own turn. */
+  robbery: number;
+  /** Uses Vùng Ký Ức gets back for going back outside its own turn, once a round. */
+  echo: number;
+  /** Vũ Hội: for whoever gives the party, whatever place they come in. */
+  partyPoints: number;
+  /** Cards Tiên Tri looks at, and how many of them can be taken. */
   visions: number;
   /** For the first, the second and the third in a minigame. Whoever is tied gets what the better place is worth. */
   minigamePoints: readonly number[];
@@ -89,7 +95,7 @@ export const DEFAULT_RULES: Rules = {
   skillChoices: 2,
   uses: {
     traHang: 3, hackNao: 2, latKeo: 3, quayXe: 3, beLai: 3, gatGio: 3, choVay: 3, daoLua: 3, batBai: 3, liDon: 1, anhEm: 1,
-    chiemHuu: 2, quyNhap: 1, xoaSo: 1, bienHinh: 2, khoMau: 1, chemDau: 1, suyLuan: 2, tienTri: 3,
+    chiemHuu: 2, quyNhap: 3, xoaSo: 1, bienHinh: 2, khoMau: 1, chemDau: 1, suyLuan: 3, tienTri: 2,
   },
   restock: { player: 1, host: 3 },
   foresight: 3,
@@ -99,8 +105,11 @@ export const DEFAULT_RULES: Rules = {
   foldPoints: 1,
   stakes: 2,
   stealPoints: 1,
-  bustUses: 1,
-  visions: 2,
+  pressure: 3,
+  robbery: 2,
+  echo: 1,
+  partyPoints: 1,
+  visions: 3,
   minigamePoints: [3, 2, 1],
 
   draftMs: 40_000,

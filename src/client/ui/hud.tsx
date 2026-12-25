@@ -12,6 +12,7 @@ import { useStore, type Store } from '../store.ts';
 import { viewport } from '../viewport.ts';
 import { RulesDialog, SettingsDialog, SkillInfo } from './dialogs.tsx';
 import { Draft } from './draft.tsx';
+import { Party } from './party.tsx';
 import { Btn, Dialog, Face, Icon } from './parts.tsx';
 
 export function Hud({ game, view, room, inspected, onLeave }: {
@@ -29,7 +30,7 @@ export function Hud({ game, view, room, inspected, onLeave }: {
 
   return (
     <div className="hud">
-      <div className="corner" style={{ left: bounds.left + 6 }}>
+      <div className={view.showing === 'skillUsed' ? 'corner hushed' : 'corner'} style={{ left: bounds.left + 6 }}>
         <b>{table.round > 0 ? vi.table.round(table.round) : ''}</b> <span>{vi.lobby.room} {room.code}</span>{you === null && <em> {vi.misc.watching}</em>}
         <ul className="ticker" aria-live="polite">
           {view.log.slice(-3).map((l) => <li key={l.id} className={l.strong ? 'strong' : ''}>{l.text}</li>)}
@@ -48,7 +49,9 @@ export function Hud({ game, view, room, inspected, onLeave }: {
         <Btn id="menu" title={vi.misc.menu} onClick={() => toggle('menu')}><Icon id="menu" /></Btn>
       </div>
 
-      {view.panel?.draft ? <Draft game={game} view={view} panel={view.panel} /> : <Console game={game} view={view} />}
+      {view.panel?.screen === 'draft' ? <Draft game={game} view={view} panel={view.panel} />
+        : view.panel?.screen === 'party' ? <Party view={view} panel={view.panel} />
+        : <Console game={game} view={view} />}
       <Skills game={game} view={view} inspected={inspected} />
 
       <Emotes game={game} room={room} />
@@ -107,6 +110,7 @@ export function Console({ game, view, coach }: { game: Game; view: Snapshot; coa
               disabled={b.blocked !== undefined}
               title={b.blocked || undefined}
               onClick={b.press}
+              chosen={b.chosen}
               {...(b.skill && { style: { '--tone': SKILL_COLOUR[b.skill] } as React.CSSProperties })}
             >
               {b.skill && <Face id={b.skill} />}{b.label}{b.uses !== undefined && <sub>{b.uses}</sub>}
@@ -143,7 +147,7 @@ export function Skills({ game, view, inspected }: { game: Game; view: Snapshot; 
   const read = inspect === null ? null : seats[inspect];
   return (
     <>
-      {mine && !onStage(view) && view.showing !== 'scytheSwung' && (
+      {mine && !onStage(view) && view.showing !== 'scytheSwung' && view.panel?.screen !== 'party' && (
         <button type="button" className="my-skill panel" style={{ right: bounds.right + 90, '--tone': SKILL_COLOUR[mine.skill] } as React.CSSProperties} onClick={() => inspected.set(you)}>
           <span className="crest"><Face id={mine.skill} size={34} /></span>
           <b>{vi.skills[mine.skill].name}</b>

@@ -1,4 +1,4 @@
-/** SỐT ĐẤT on screen: a plan of building plots on the card table. Whoever slides over a plot gets it in their colour. */
+/** CƯỚP ĐẤT on screen: a plan of building plots on the card table. Whoever slides over a plot gets it in their colour. */
 import { Sprite } from 'pixi.js';
 import type { Seat } from '../../../engine/index.ts';
 import { COLUMNS, ROWS } from '../../../engine/minigames/grid.ts';

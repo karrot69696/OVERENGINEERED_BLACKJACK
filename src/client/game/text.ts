@@ -127,13 +127,14 @@ export class PixelText extends Container {
 
   update(dt: number): void {
     this.#age += dt;
-    if (this.wave > 0 || (this.#look.pop && this.#age < 1.5 + this.#letters.length * 0.03)) this.#pose();
+    if (this.wave > 0 || (this.#look.pop && this.#age < 1.5)) this.#pose();
   }
 
   #pose(): void {
+    const beat = Math.min(0.028, 0.4 / this.#letters.length); // a long line is there as soon as a short one
     this.#letters.forEach(({ fill, edge, x }, i) => {
       const y = this.wave ? Math.sin(this.#age * 5 - i * 0.55) * this.wave : 0;
-      const s = this.#look.pop ? popIn((this.#age - i * 0.028) / 0.32) : 1;
+      const s = this.#look.pop ? popIn((this.#age - i * beat) / 0.32) : 1;
       for (const sprite of [fill, edge]) {
         sprite.position.set(x, y);
         sprite.scale.set(s);

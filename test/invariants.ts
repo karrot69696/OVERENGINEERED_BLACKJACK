@@ -116,9 +116,8 @@ export function checkInvariants(wild: number): void {
             if (!view) return;
             for (const { cardId } of facesIn(view)) check(shown[viewer]!.has(cardId), 'leaked a card in an event');
             if (view.t === 'deckPeeked' && view.viewer !== viewer) check(view.faces === null, 'leaked the deck');
-            if (view.t === 'deckSorted' && view.seat !== viewer) check(view.top === null, 'leaked what lies on the deck');
+            if (view.t === 'deckTraded' && view.seat !== viewer) check(view.top.every((f) => f === null), 'leaked what lies on the deck');
             if (view.t === 'crushPicked' && view.seat !== viewer) check(view.target === null, 'leaked a crush');
-            if (view.t === 'usesHidden') check(view.seat === viewer, 'leaked a use that nobody knows of');
             if (view.t === 'snapshotTaken' && view.seat !== viewer) check(view.ranks === null, 'leaked a snapshot');
           });
         }
@@ -129,8 +128,6 @@ export function checkInvariants(wild: number): void {
             for (const c of seat.hand) check(!c.face || shown[viewer]!.has(c.id), 'leaked a card in a table view');
             check(i === viewer || !seat.snapshot?.ranks, 'leaked a snapshot in a table view');
             check(i === viewer || !seat.crush || seat.crush.shown, 'leaked a crush in a table view');
-            const { uses, hidden, disguise } = match.table.seats[i]!;
-            check(i === viewer || disguise !== null || (seat.hidden === 0 && seat.uses === uses - hidden), 'leaked a use that nobody knows of');
           }
         }
       }
@@ -202,8 +199,8 @@ export function checkInvariants(wild: number): void {
             case 'cardMoved':
               helped.add(e.from).add(e.to);
               break;
-            case 'deckSorted':
-              if (e.bottom > 0) helped.add(e.seat);
+            case 'deckTraded':
+              if (e.count > 0) helped.add(e.seat);
               break;
             case 'scytheSwung':
               for (const { seat } of e.cuts) helped.add(seat);

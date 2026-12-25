@@ -26,10 +26,10 @@ export const SKILLS: Record<SkillId, Skill> = {
 };
 
 /**
- * The skill somebody can use in their turn. In disguise that is the false one, if it has anything
- * to press: saving a hand is free and the whole table sees it, so never saving would show.
+ * The skill somebody can use in their turn. In disguise that is the false one, if it can do anything
+ * for free: saving a hand is, and the whole table sees it, so never saving would show.
  */
 export function onHand({ skill, uses, disguise }: TableSeat): { skill: SkillId; uses: number; worn: Disguise | null } {
-  const worn = disguise && SKILLS[disguise.skill].active ? disguise : null;
+  const worn = disguise && SKILLS[disguise.skill].active?.cost ? disguise : null;
   return worn ? { ...worn, worn } : { skill, uses, worn };
 }

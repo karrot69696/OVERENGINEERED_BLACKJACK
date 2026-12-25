@@ -135,7 +135,7 @@ export class Game {
 
   tapCard = (id: number): void => this.#controls.tapCard(id);
   tapSeat = (seat: Seat): boolean => this.#controls.tapSeat(seat);
-  tapPeeked = (index: number): void => this.#controls.place(index);
+  tapPeeked = (index: number): void => this.#controls.tapPeeked(index);
 
   /** The button with this key, if there is one to press. */
   press(key: string): boolean {
@@ -246,7 +246,7 @@ export class Game {
     applyEvent(table, event);
     if (event.t === 'minigameStarted') this.#contest = this.#newContest(event);
     else if (event.t !== 'minigameEnded') this.#contest = null; // its results have been seen
-    this.#showing = event.t;
+    this.#showing = event.t === 'skillUsed' && event.mode === 'snapshot' ? null : event.t; // saving a hand is no show
     this.#foresight = foresight.slice(0, table.deckCount);
     this.#peek = event.t === 'deckPeeked' ? event.faces : null;
     this.#publish();
@@ -257,14 +257,20 @@ export class Game {
   #recall(e: TableEvent, before: Table): readonly (Face | null)[] {
     const known = this.#foresight;
     if (e.t === 'deckPeeked') return e.faces ?? known;
+    if (e.t === 'deckTraded') {
+      // Whoever traded knows what lies there now. The others cannot tell which of these cards are new.
+      if (e.count === 0 && !e.top.some(Boolean)) return known;
+      const now = [...e.top, ...known.slice(e.top.length)];
+      return now.some(Boolean) ? now : [];
+    }
+    if (e.t === 'cardDrawn' && e.reason === 'fate' && e.face) {
+      // The one that lay closest to the top came out, wherever that was. One that they do not know could have been it.
+      const { rank } = e.face;
+      const at = known.findIndex((f) => f === null || f.rank === rank);
+      return at < 0 ? known : known[at] ? known.toSpliced(at, 1) : [];
+    }
     if (e.t === 'roundStarted' || (e.t === 'cardDrawn' && e.from === null)) return [];
     if (e.t === 'cardDrawn' && e.from === 'top') return known.slice(1);
-    if (e.t === 'deckSorted') {
-      // Whoever sorted them knows what comes. For everyone else those cards could be anywhere now.
-      const seen = Math.min(DEFAULT_RULES.visions, before.deckCount);
-      const rest = known.slice(seen);
-      return e.top ? [...e.top, ...rest] : rest.some(Boolean) ? [...Array<null>(seen - e.bottom).fill(null), ...rest] : [];
-    }
     if (e.t === 'cardReturned' && e.to === 'top' && known.length > 0) return [findCard(before, e.cardId)?.card.face ?? null, ...known];
     return known;
   }
@@ -348,13 +354,13 @@ export class Game {
       seats: room?.seats ?? [],
       plain: this.plain,
       goal: DEFAULT_RULES.winPoints,
-      cards: new Set(spec?.kind === 'card' ? spec.cards : []),
+      cards: new Set(spec?.kind === 'card' || spec?.kind === 'exchange' ? spec.cards : []),
       targets: new Set(spec?.kind === 'seats' ? spec.seats : []),
       chosenCards: cards,
       chosenSeats: seats,
       about: this.#controls.about,
       peek: this.#peek,
-      sorting: this.#controls.sorting,
+      taking: this.#controls.taking,
       clocks: this.#clocks,
       contest: this.#contest,
     });

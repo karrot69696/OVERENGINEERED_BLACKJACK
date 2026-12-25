@@ -19,6 +19,7 @@
  */
 import type { Face } from './cards.ts';
 import type { AskDraft, Answer, Choice, ChoiceSpec, PickStep } from './asks.ts';
+import type { MinigameId } from './minigames/index.ts';
 import type { Rules } from './rules.ts';
 import type { DebtReason, DeckEnd, Guess, Mode, PointReason, RevealReason, Seat, SkillId, Table, TableCard, TableEvent } from './table.ts';
 
@@ -47,9 +48,10 @@ export interface Question {
 /**
  * Moments that only skills care about. They change nothing on the table, so no browser hears of them.
  *   turnNext      this player's turn is about to start
+ *   battleNext    these two are about to compare their hands, in a battle or in a duel
  *   battleClosed  a battle is over for good: nobody comes back from this one with a Quyết Đấu
  */
-export type Signal = { t: 'turnNext'; seat: Seat } | { t: 'battleClosed'; host: Seat; foe: Seat; winner: Seat | null };
+export type Signal = { t: 'turnNext'; seat: Seat } | { t: 'battleNext'; a: Seat; b: Seat } | { t: 'battleClosed'; host: Seat; foe: Seat; winner: Seat | null };
 type Cause = TableEvent | Signal;
 
 /**
@@ -71,11 +73,14 @@ export interface Ctx {
   /** What the owner could do with a snapshot right now. */
   timeModes(): Mode[];
 
-  returnToDeck(cardId: number, to?: DeckEnd): void;
+  /** `why` is for what the table hears about it. */
+  returnToDeck(cardId: number, to?: DeckEnd, why?: 'skill' | 'rage'): void;
   /** Hands the owner cards from the top of the deck. Nobody can react to these. */
   draw(count: number): void;
   swap(myCardId: number, theirCardId: number): void;
   move(cardId: number, to: Seat): void;
+  /** Somebody else's card, for the owner. */
+  steal(cardId: number): void;
   reveal(cardIds: readonly number[], reason: RevealReason): void;
   hide(cardIds: readonly number[]): void;
   boost(cardId: number, amount: number): void;
@@ -95,17 +100,17 @@ export interface Ctx {
   /** A new hand for the owner, who gets another turn and another battle in which half of it counts. */
   rematch(): void;
   /** Everyone plays, the owner too, and the best of them get points. The round goes on where it stopped. */
-  minigame(): Flow;
+  minigame(game: MinigameId): Flow;
 
-  /** Uses that count for others as well. The owner may have more than that, see `hidden` in table.ts. */
-  readonly openUses: number;
-  /** Something changed the owner's cards after their turn. Everyone could see that. */
-  readonly nudged: boolean;
+  /** Can this player's skill answer what others do, for a use that they still have? It goes by what the table believes. */
+  reacts(seat: Seat): boolean;
+  /** Is there nothing that the owner's skill can do to this player? */
+  immune(seat: Seat): boolean;
+  /** True the first time in a round that somebody asks for this, and never again. */
+  first(what: string): boolean;
   gain(amount: number, reason: PointReason): void;
   /** As much of it as `from` has. */
   owe(from: Seat, to: Seat, amount: number, reason: DebtReason): void;
-  /** Uses that nobody else hears about. */
-  gainHidden(amount: number): void;
   /** Quyết Đấu is found out. `spoil` takes away its use as well. */
   expose(seat: Seat, spoil: boolean): void;
   accuse(target: Seat, guess: Guess, right: boolean): void;
@@ -122,11 +127,13 @@ export interface Ctx {
   /** As the host: a battle for several times the points, if the other side does not back out. */
   battle(foe: Seat, stakes: number): Flow;
   raiseScythe(): void;
-  /** Shows the owner the next cards, lets them put each on top or at the bottom, and makes them hit as often as they chose the bottom. */
+  /** Shows the owner the next cards, and lets them take some of those for their own. The last one they take gets Duyên. */
   foretell(count: number): Flow;
 
   /** Ask several players at once. Play resumes when all of them have answered. */
   askEach(questions: Question[]): Flow<Choice[]>;
+  /** One question that can be left alone. Then this is null. */
+  offer(question: Question): Flow<Choice | null>;
 }
 
 export type Watched = string | number | boolean;
@@ -150,8 +157,6 @@ interface Reaction<Cause> {
   cost?(choice?: Choice): number;
   /** At most once a round. */
   once?: true;
-  /** Asks even somebody without uses, who can only pass. Otherwise being asked would tell the table that they have one. */
-  bluff?: true;
   run(g: Ctx, cause: Cause, choice?: Choice): Flow | void;
 }
 
@@ -169,6 +174,9 @@ export function onChange<V extends Watched>(watch: (g: Ctx) => V, reaction: Reac
 export interface ActiveSkill {
   /** Every legal target right now, or null when there is none. */
   choices(g: Ctx): ChoiceSpec | null;
+  /** Uses spent, when that is not one. */
+  price?(rules: Readonly<Rules>): number;
+  /** The same, when it depends on what the owner chooses. Then some of it is free. */
   cost?(choice?: Choice): number;
   run(g: Ctx, choice: Choice): Flow | void;
 }
@@ -191,6 +199,8 @@ export interface Skill {
   neverHost?: true;
   /** Until it is used, everyone else is told that it is one of these. */
   disguises?: readonly SkillId[];
+  /** Skills that can do nothing to whoever has this one. */
+  immune?: readonly SkillId[];
   triggers: Trigger[];
 }
 

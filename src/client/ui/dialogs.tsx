@@ -10,7 +10,7 @@ import { SKILL_COLOUR } from '../game/art/icons.ts';
 import { anyPortrait, portraitId } from '../game/art/portraits.ts';
 import type { Game } from '../game/game.ts';
 import { RULES } from '../i18n/rules.ts';
-import { vi } from '../i18n/vi.ts';
+import { vi, type SkillText } from '../i18n/vi.ts';
 import { googleUrl, inAppBrowser, loadBoard, loadStats, saveProfile, session, signOut } from '../net/api.ts';
 import { changeSettings, settings, type Settings } from '../settings.ts';
 import { useStore } from '../store.ts';
@@ -55,7 +55,7 @@ export function ProfileDialog({ onDone, onClose }: { onDone: () => void; onClose
 
 /** What a skill does. Without `uses` it is about the skill as such, and says how many a round starts with. */
 export function SkillInfo({ id, uses }: { id: SkillId; uses?: number }) {
-  const text = vi.skills[id];
+  const text: SkillText = vi.skills[id];
   return (
     <article className="ability" style={{ '--tone': SKILL_COLOUR[id] } as React.CSSProperties}>
       <Hero id={id} />
@@ -63,6 +63,7 @@ export function SkillInfo({ id, uses }: { id: SkillId; uses?: number }) {
         <h3>{text.name} <small>{uses === undefined ? vi.rules.usesInRound(DEFAULT_RULES.uses[id]) : vi.rules.usesLeft(uses)}</small></h3>
         <p>{text.use}</p>
         {text.passive && <p className="passive">{text.passive}</p>}
+        {text.quip && <p className="quip">{text.quip}</p>}
       </div>
     </article>
   );
@@ -161,7 +162,7 @@ export function SettingsDialog({ inRoom, onClose }: { inRoom?: InRoom; onClose: 
       {slider('sfx')}
       {toggle(vi.settings.fast, s.pace > 1, (on) => ({ pace: on ? 2 : 1 }))}
       {toggle(vi.settings.shake, s.shake, (shake) => ({ shake }))}
-      {toggle(vi.settings.crt, s.crt, (crt) => ({ crt }))}
+      {toggle(vi.settings.scanlines, s.scanlines, (scanlines) => ({ scanlines }))}
     </Dialog>
   );
 }

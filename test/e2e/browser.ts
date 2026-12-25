@@ -38,8 +38,8 @@ declare const lastdeal: {
     send(message: ClientMessage): void;
   };
   stage: {
-    wants(): { cards: number[]; seats: number[] };
-    locate(what: { card: number } | { seat: number }): { x: number; y: number } | null;
+    wants(): { cards: number[]; seats: number[]; peeked: number[] };
+    locate(what: { card: number } | { seat: number } | { peeked: number }): { x: number; y: number } | null;
   };
 };
 
@@ -247,11 +247,11 @@ class Player {
       const { game, stage } = lastdeal;
       const { panel, table, room } = game.view.value;
       if (!table) return { over: Boolean(room?.results), buttons: [], targets: [] };
-      const { cards, seats } = stage.wants();
+      const { cards, seats, peeked } = stage.wants();
       return {
         over: false,
         buttons: (panel?.buttons ?? []).filter((b) => b.blocked === undefined).map((b) => b.id),
-        targets: [...cards.map((card) => stage.locate({ card })), ...seats.map((seat) => stage.locate({ seat }))],
+        targets: [...cards.map((card) => stage.locate({ card })), ...seats.map((seat) => stage.locate({ seat })), ...peeked.map((i) => stage.locate({ peeked: i }))],
       };
     });
     if (now.over) return false;
@@ -260,13 +260,16 @@ class Player {
     if (buttons.length > 0) await this.picture(buttons.join('+'));
 
     const choices = buttons.filter((id) => id !== 'cancel');
-    if (targets.length > 0 && !choices.includes('confirm')) {
+    // Tags go onto hands before anybody is sure. Everything else that may be left alone sometimes is.
+    const tag = choices.filter((id) => /^(plus|minus)-/.test(id));
+    const enough = choices.includes('pass') && Math.random() < 0.15;
+    if (targets.length > 0 && !enough && !choices.includes('confirm')) {
       const at = targets[Math.floor(Math.random() * targets.length)]!;
       await (this.touch ? this.page.touchscreen.tap(at.x, at.y) : this.page.mouse.click(at.x, at.y));
     } else if (choices.length > 0) {
       // Mostly at random, but leaning towards whatever ends the turn, or matches would drag on.
       const eager = ['confirm', 'rewind', 'battle', ...(Math.random() < 0.5 ? ['stand'] : [])];
-      const wanted = eager.find((id) => choices.includes(id)) ?? choices[Math.floor(Math.random() * choices.length)]!;
+      const wanted = (tag.length > 0 && Math.random() < 0.6 ? tag[Math.floor(Math.random() * tag.length)] : undefined) ?? eager.find((id) => choices.includes(id)) ?? choices[Math.floor(Math.random() * choices.length)]!;
       // The clock may run out just as we press, which is fine. The next step looks again.
       await this.page.locator(`[data-id="${wanted}"]`).click({ timeout: 700 }).catch(() => {});
     }
@@ -425,7 +428,7 @@ async function minigame(game: MinigameId, ...troubles: ('page' | 'line')[]): Pro
   const both = [lan, huy];
 
   await lan.press('rig');
-  await lan.page.locator('[data-id="rig"]', { hasText: 'NGẪU NHIÊN' }).waitFor();
+  await lan.page.locator('[data-id="rig"]', { hasText: 'TỰ CHỌN' }).waitFor();
   assert.equal(await huy.page.locator('[data-id="rig"]').count(), 0, 'only the leader may stack the deck');
   await lan.page.evaluate(([deal, playMs]) => lastdeal.game.send({ t: 'rig', rig: { deal, playMs } }), [game, PLAY] as const);
   await lan.press('start');
@@ -535,7 +538,7 @@ async function tutorial(): Promise<void> {
   await em.picture('tutorial-end');
 
   await em.press('lesson-again');
-  await em.page.locator('.coach', { hasText: 'Chơi thử 2 ván' }).waitFor();
+  await em.page.locator('.coach', { hasText: 'Bạn đang chơi Last Deal' }).waitFor();
   await em.press('leave');
   await em.page.locator('[data-id="create"]').waitFor();
   assert.equal(new URL(em.page.url()).pathname, '/');
