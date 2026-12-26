@@ -30,8 +30,8 @@ describe('Quyết Đấu', () => {
     const m = setup('5S 7S 2S 3S');
     lose(m);
     expect(events(m).map((e) => ('seat' in e ? `${e.t} ${e.seat}` : e.t))).toEqual([
-      'battleStarted', 'cardsRevealed', 'battleResolved', 'pointsGained 3',
-      'skillUsed 0', 'cardReturned 0', 'cardReturned 0', 'cardDrawn 0', 'cardDrawn 0', 'rematch 0', 'turnStarted 0',
+      'gunDrawn 0', 'battleStarted', 'cardsRevealed', 'battleResolved', 'pointsGained 3',
+      'skillUsed 0', 'handShot 0', 'cardReturned 0', 'cardReturned 0', 'cardDrawn 0', 'cardDrawn 0', 'rematch 0', 'turnStarted 0',
     ]);
     expect(points(m)).toEqual([0, 0, 0, 2]); // the host keeps these
     expect(show(m.state.deck.slice(0, 2)).split(' ').sort()).toEqual(['8S', 'TS']);
@@ -206,12 +206,15 @@ describe('Cuồng Nộ', () => {
   it('shows itself when its battle starts, and may drop a card before anything is turned up', () => {
     const m = start({ next: '9S 5S 7S' }); // 27
     say(m, 3, battle(0));
-    expect(kinds(m)).toEqual(['unmasked']);
+    expect(kinds(m)).toEqual(['unmasked', 'gunDrawn']);
+    expect(m.table.gun).toBe(0); // so whoever comes to the table now sees her as well
     expect(m.asks).toMatchObject([{ seat: 0, kind: 'pick', step: 'rage', optional: true, choices: { kind: 'card', cards: m.table.seats[0]!.hand.map((c) => c.id) } }]);
-    say(m, 0, pickCard(cardId(m, 0, '8S')));
+    const dropped = cardId(m, 0, '8S');
+    say(m, 0, pickCard(dropped));
     const seen = events(m);
-    expect(seen.map((e) => e.t).slice(0, 2)).toEqual(['cardReturned', 'battleStarted']);
-    expect(seen[0]).toMatchObject({ to: 'bottom', reason: 'rage' });
+    expect(seen.map((e) => e.t).slice(0, 3)).toEqual(['cardShot', 'cardReturned', 'battleStarted']);
+    expect(seen[0]).toEqual({ t: 'cardShot', seat: 0, cardId: dropped }); // which card, but not what is on it
+    expect(seen[1]).toMatchObject({ to: 'bottom', reason: 'rage' });
     expect(seen.find((e) => e.t === 'battleResolved')).toMatchObject({ foeValue: 19, hostValue: 19, winner: null });
   });
 
@@ -221,10 +224,15 @@ describe('Cuồng Nộ', () => {
     expect(m.table.seats[0]!.uses).toBe(0);
     say(m, 0, stand);
     m.takeOutput();
+    expect(m.table.gun).toBe(0); // she has stayed for the whole extra turn
     say(m, 3, battle(0));
+    expect(kinds(m)).toEqual([]); // and need not come again
     expect(m.asks).toMatchObject([{ seat: 0, step: 'rage' }]);
     say(m, 0, pickCard(cardId(m, 0, '5S')));
-    expect(resolved(m)).toMatchObject({ foeValue: 3, halfOf: 7 });
+    const seen = events(m);
+    expect(seen.map((e) => e.t)).toContain('cardShot');
+    expect(seen.find((e) => e.t === 'battleResolved')).toMatchObject({ foeValue: 3, halfOf: 7 });
+    expect(m.table.gun).toBeNull();
   });
 
   it('cannot be cancelled', () => {
@@ -253,10 +261,11 @@ describe('Cuồng Nộ', () => {
     fight(m); // 18 against 16
     for (const seat of [1, 2]) say(m, 3, battle(seat));
     say(m, 1, pass); // no tags
-    m.takeOutput();
+    expect(kinds(m)).toContain('gunDrawn'); // no mask to take off any more, but she comes all the same
     expect(m.asks).toMatchObject([{ seat: 0, step: 'rage' }]);
     say(m, 0, pickCard(cardId(m, 0, '8S')));
     expect(events(m).find((e) => e.t === 'duelResolved')).toMatchObject({ byValue: 19, foeValue: 10, winner: 1 });
+    expect(m.table.gun).toBeNull();
   });
 
   it('is gone once Suy Luận has found it out', () => {
@@ -267,7 +276,9 @@ describe('Cuồng Nộ', () => {
     for (const seat of [1, 2]) say(m, seat, stand);
     m.takeOutput();
     say(m, 3, battle(0));
-    expect(kinds(m)).toContain('battleResolved');
+    const seen = kinds(m);
+    expect(seen).toContain('battleResolved');
+    expect(seen).not.toContain('gunDrawn');
     expect(m.asks).toMatchObject([{ seat: 3, battle: [1, 2] }]);
   });
 });

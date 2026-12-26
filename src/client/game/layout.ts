@@ -80,6 +80,27 @@ export function lookSpot(place: Place, b: Bounds): Point & { way: 1 | -1 } {
 /** Where Chí Mạng's maid stands, with her feet at `y`: in the middle, beside the cards at the top, and above the question. */
 export const maidSpot = (b: Bounds): Point => ({ x: b.w / 2 + 30, y: Math.min(b.h - 164, arena(b).y + 62) });
 
+/** Where Quyết Đấu's gunslinger stands when she shoots at a lost hand, which hangs before her to the right. */
+export const volleySpot = (b: Bounds): Point => ({ x: b.w / 2 - 150, y: arena(b).y + 78 });
+
+export function volleyCards(count: number, b: Bounds): Spot[] {
+  const { x, y } = volleySpot(b);
+  const gap = count > 1 ? Math.min(26, 104 / (count - 1)) : 0;
+  return Array.from({ length: count }, (_, i) => {
+    const off = i - (count - 1) / 2;
+    return { x: x + 236 + gap * off, y: y - 54 + Math.abs(off) * 3, angle: off * 0.12, size: 'small', lift: 14, scale: 1.5 };
+  });
+}
+
+/** Where she waits next to her player, in the same place as Án Tử would. She looks at the table. */
+export function guardSpot(place: Place, b: Bounds): Point & { way: 1 | -1 } {
+  const { x, y } = waitSpot(place, b);
+  return { x, y, way: place === 'left' || place === 'top' ? 1 : -1 };
+}
+
+/** Where she stands in the second battle: between the two hands. */
+export const duelSpot = (b: Bounds): Point => ({ x: b.w / 2, y: arena(b).y + 88 });
+
 export const deckSpot = (b: Bounds): Point => ({ x: b.w - b.right - 26, y: 34 });
 
 /** Your hand: big, slightly fanned, along the bottom. */

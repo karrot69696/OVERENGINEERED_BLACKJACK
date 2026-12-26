@@ -73,8 +73,7 @@ export interface Ctx {
   /** What the owner could do with a snapshot right now. */
   timeModes(): Mode[];
 
-  /** `why` is for what the table hears about it. */
-  returnToDeck(cardId: number, to?: DeckEnd, why?: 'skill' | 'rage'): void;
+  returnToDeck(cardId: number, to?: DeckEnd): void;
   /** Hands the owner cards from the top of the deck. Nobody can react to these. */
   draw(count: number): void;
   swap(myCardId: number, theirCardId: number): void;
@@ -103,6 +102,10 @@ export interface Ctx {
   rewind(): void;
   /** A new hand for the owner, who gets another turn and another battle in which half of it counts. */
   rematch(): void;
+  /** Quyết Đấu's gunslinger comes to the owner's side for the battle ahead, unless she is there already. */
+  drawGun(): void;
+  /** Puts one of the owner's cards at the bottom of the deck, by her hand. */
+  shootAway(cardId: number): void;
   /** Everyone plays, the owner too, and the best of them get points. The round goes on where it stopped. */
   minigame(game: MinigameId): Flow;
 

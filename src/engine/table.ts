@@ -93,6 +93,8 @@ export interface Table {
   parry: { by: Seat; cardId: number } | null;
   /** Án Tử: whose scythe is waiting for the host's first battle. */
   scythe: Seat | null;
+  /** Quyết Đấu's gunslinger stands next to this player, until the battle or duel that she has come for is decided. */
+  gun: Seat | null;
   /** What it has cut off, face-up in the middle. */
   severed: { by: Seat; cards: TableCard[] } | null;
   /** The host's first battle has begun, or somebody backed out of it. */
@@ -200,6 +202,12 @@ export type TableEvent =
   | { t: 'skillCancelled'; seat: Seat; skill: SkillId; by: Seat }
   /** A disguise is over. `was` is what everyone else had believed. */
   | { t: 'unmasked'; seat: Seat; skill: SkillId; uses: number; was: SkillId }
+  /** Quyết Đấu's gunslinger comes to her player's side, because they are about to compare their cards with somebody. */
+  | { t: 'gunDrawn'; seat: Seat }
+  /** She shoots the card they are getting rid of. It goes back into the deck right after this. */
+  | { t: 'cardShot'; seat: Seat; cardId: number }
+  /** She shoots a lost hand to pieces, and that goes back into the deck as well. */
+  | { t: 'handShot'; seat: Seat }
   /** Beaten by the host, and back for another battle in which only half of the hand counts. */
   | { t: 'rematch'; seat: Seat }
   | { t: 'usesGained'; seat: Seat; amount: number; uses: number }
@@ -258,6 +266,7 @@ export function emptyTable(seatCount: number): Table {
     tags: [],
     parry: null,
     scythe: null,
+    gun: null,
     severed: null,
     fought: false,
     minigame: null,
@@ -320,6 +329,7 @@ export function applyEvent(table: Table, e: TableEvent): void {
       table.tags = [];
       table.parry = null;
       table.scythe = null;
+      table.gun = null;
       table.severed = null;
       table.fought = false;
       table.minigame = null;
@@ -363,9 +373,11 @@ export function applyEvent(table: Table, e: TableEvent): void {
     case 'battleResolved':
       table.seats[e.foe]!.battled = true;
       table.tags = [];
+      if (table.gun === e.foe) table.gun = null;
       break;
     case 'duelResolved':
       table.tags = [];
+      table.gun = null;
       break;
     case 'handsTagged':
       table.tags = e.tags;
@@ -518,8 +530,12 @@ export function applyEvent(table: Table, e: TableEvent): void {
     case 'unmasked':
       Object.assign(table.seats[e.seat]!, { skill: e.skill, uses: e.uses, disguise: null, snapshot: null });
       break;
+    case 'gunDrawn':
+      table.gun = e.seat;
+      break;
     case 'rematch':
       Object.assign(table.seats[e.seat]!, { status: 'waiting', battled: false, halved: true });
+      table.gun = e.seat;
       break;
     case 'cardPeeked': {
       const found = findCard(table, e.cardId);
@@ -537,6 +553,8 @@ export function applyEvent(table: Table, e: TableEvent): void {
     case 'deckPeeked':
     case 'deckTraded':
     case 'skillCancelled':
+    case 'cardShot':
+    case 'handShot':
     case 'thinking':
       break;
     default:

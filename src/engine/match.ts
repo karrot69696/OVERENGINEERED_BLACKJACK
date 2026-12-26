@@ -1042,7 +1042,7 @@ export class Match {
       seats: () => [...table.seats.keys()],
       timeModes,
 
-      returnToDeck: (cardId, to = 'bottom', why = 'skill') => returnToDeck(cardId, to, why),
+      returnToDeck: (cardId, to = 'bottom') => returnToDeck(cardId, to, 'skill'),
       draw: (count) => {
         for (let i = 0; i < count && state.deck.length > 0; i++) this.#draw(me, 'extra');
       },
@@ -1126,9 +1126,17 @@ export class Match {
         }
       },
       rematch: () => {
+        this.#emit({ t: 'handShot', seat: me });
         for (const id of this.#hand(me).map((c) => c.id)) returnToDeck(id, 'bottom', 'rematch');
         for (let i = 0; i < 2 && state.deck.length > 0; i++) this.#draw(me, 'extra');
         this.#emit({ t: 'rematch', seat: me });
+      },
+      drawGun: () => {
+        if (this.table.gun !== me) emit({ t: 'gunDrawn', seat: me });
+      },
+      shootAway: (cardId) => {
+        emit({ t: 'cardShot', seat: me, cardId });
+        returnToDeck(cardId, 'bottom', 'rage');
       },
 
       minigame: function* (game) {

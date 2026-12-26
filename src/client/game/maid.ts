@@ -5,7 +5,7 @@
  */
 import { Container, Sprite, Texture } from 'pixi.js';
 import { EFFECTS } from '../../protocol/pacing.ts';
-import { Figure, MAID, type Way } from './art/figure.ts';
+import { Figure, MAID, Shadows, type Way } from './art/figure.ts';
 import { SKILL_COLOUR } from './art/icons.ts';
 import { sunburst } from './art/light.ts';
 import { C, hex } from './art/palette.ts';
@@ -27,7 +27,6 @@ const LEAP = 13;
 const DASH = 0.5;
 /** For somebody who wants less motion the big attack is only this: the card goes over, and then she fades. */
 export const CALM = { hand: 0.4, gone: 1.2 } as const;
-const GHOST = 0.24;
 /** How long the light of a blow stays when everything moves again. */
 const GLOW = 0.1;
 
@@ -56,7 +55,7 @@ export class Maid {
   flash: [number, number, number] | null = null;
   readonly #calm: boolean;
   readonly #her = new Figure<keyof typeof MAID.pictures>(MAID);
-  readonly #ghosts: { sprite: Sprite; born: number }[] = [];
+  readonly #shadows = new Shadows(this.#her, hex(SKILL_COLOUR.beLai));
   readonly #night = new Sprite({ texture: Texture.WHITE, visible: false });
   readonly #rays = new Sprite({ texture: sunburst(), anchor: 0.5, blendMode: 'add', visible: false });
   readonly #glint = [0, 1].map(() => new Sprite({ texture: Texture.WHITE, anchor: 0.5, visible: false }));
@@ -64,7 +63,6 @@ export class Maid {
   #deed: Deed = 'dash';
   #age = 0;
   #time = 0;
-  #nextGhost = 0;
   /** Which way she strikes in the end. */
   #aim: Way = 1;
   #bounds: Bounds = { w: 0, h: 0, left: 0, right: 0 };
@@ -128,7 +126,7 @@ export class Maid {
     else if (this.#deed === 'caught') this.#hold(age);
     else if (this.#deed === 'combo') this.#fight(age);
     else this.#go(age);
-    this.#haunt();
+    this.#shadows.fade(this.#time);
   }
 
   /** Without any fighting: she is there, and the card moves from her to its owner. */
@@ -153,7 +151,7 @@ export class Maid {
     this.#her.place({ x: lerp(x, this.#stand.x, t), y: lerp(y, this.#stand.y, t) }, x <= this.#stand.x ? 1 : -1, this.#pixel);
     this.#her.show('rising', 0);
     this.root.alpha = part(age, 0, 0.08);
-    if (t < 0.97) this.#leaveGhost();
+    if (t < 0.97) this.#shadows.drop(this.#time);
     // It comes from the deck, and is where her blade will be just when she swings.
     const from = deckSpot(this.#bounds);
     this.#hang(CONTACT, 1);
@@ -212,7 +210,7 @@ export class Maid {
     this.#her.place({ x: lerp(this.#stand.x, x, far), y: lerp(this.#stand.y, y, far) }, x >= this.#stand.x ? 1 : -1, this.#pixel);
     this.#her.show('rising', 0);
     this.#her.root.alpha = 1 - t;
-    if (t < 1) this.#leaveGhost();
+    if (t < 1) this.#shadows.drop(this.#time);
   }
 
   /**
@@ -245,20 +243,6 @@ export class Maid {
       g.setSize((i ? 90 : 230) * left, (i ? 4 : 5) * left + 1);
       g.rotation = i ? 0.9 : -0.65;
     });
-  }
-
-  #leaveGhost(): void {
-    if (this.#time < this.#nextGhost) return;
-    this.#nextGhost = this.#time + 0.035;
-    const sprite = this.#her.echo();
-    sprite.tint = hex(SKILL_COLOUR.beLai);
-    this.root.addChildAt(sprite, this.root.getChildIndex(this.#her.root));
-    this.#ghosts.push({ sprite, born: this.#time });
-  }
-
-  #haunt(): void {
-    for (const g of this.#ghosts) g.sprite.alpha = 0.5 * (1 - part(this.#time, g.born, g.born + GHOST));
-    while (this.#ghosts[0] && this.#time > this.#ghosts[0].born + GHOST) this.#ghosts.shift()!.sprite.destroy();
   }
 
   destroy(): void {

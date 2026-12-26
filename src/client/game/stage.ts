@@ -19,16 +19,17 @@ import { sunburst } from './art/light.ts';
 import { PORTRAIT, portraitTexture } from './art/portraits.ts';
 import { link, talisman, wand } from './art/props.ts';
 import { CARD, RANK_TEXT } from './art/cards.ts';
-import { ANTU, MAID, reach, Walker, type Way } from './art/figure.ts';
+import { ANTU, GUN, MAID, reach, Walker, type Way } from './art/figure.ts';
 import { Background } from './background.ts';
 import { CardView, type Spot } from './cardView.ts';
 import { Fx, type Point } from './fx.ts';
 import {
-  arena, battleSpots, battleTitle, deckSpot, lookSpot, mySpots, pickScale, placeOf, poolSpots, seatSpot, showSpots, theirSpots, throneSpot, waitSpot, type Bounds, type Place,
+  arena, battleSpots, battleTitle, deckSpot, lookSpot, mySpots, pickScale, placeOf, poolSpots, seatSpot, showSpots, theirSpots, throneSpot, volleyCards, waitSpot, type Bounds, type Place,
 } from './layout.ts';
 import type { Person } from './minigame/cube.ts';
 import type { Contest } from './minigame/contest.ts';
 import { Show } from './minigame/show.ts';
+import { Gunslinger, lastShotBeats, singleBeats, volleyBeats, type Beats } from './gunslinger.ts';
 import { CALM, comboBeats, Maid } from './maid.ts';
 import { Reaper, reaperBeats, type Stand } from './reaper.ts';
 import { SeatView } from './seatView.ts';
@@ -175,6 +176,12 @@ export class Stage {
   #maid: Maid | null = null;
   /** The card she is taking apart, the way it looked before. It says nothing about whoever gets it until it is with them. */
   #handled: { card: TableCard; own: boolean } | null = null;
+  /** Quyết Đấu's gunslinger, from the moment she comes until the battle is over. */
+  #gun: Gunslinger | null = null;
+  /** The cards that hang in the middle while she shoots at them. */
+  #hanging = new Set<number>();
+  /** Those she has blown away. They stay in the hand until the table hears that they went back. */
+  #blown = new Set<number>();
   /** The whole picture jumps at you when a blow lands. */
   #punch = 0;
   readonly #minigame = new Show(this.fx);
@@ -230,7 +237,9 @@ export class Stage {
     this.#view = view;
     if (!view.table) this.#later = []; // it was all about cards that are gone now
     if (view.table?.seats.some((s) => s.skill === 'chemDau')) void ANTU.load(); // so that she is there when she is called
-    if (view.table?.seats.some((s) => s.skill === 'beLai')) void this.#prepareMaid();
+    if (view.table?.seats.some((s) => s.skill === 'beLai')) void this.#prepare(MAID);
+    // Only its owner has heard of a Quyết Đấu that is still in disguise, so nobody else's browser fetches her before the mask is off.
+    if (view.table?.seats.some((s) => s.skill === 'liDon')) void this.#prepare(GUN);
     for (const { skill } of view.table?.seats ?? []) if (skill) void cutIn(skill); // the same for the girls of the stripe
     this.#arrange();
     if (view.peek && this.#peeked.length === 0) this.#holdUp(view.peek);
@@ -256,6 +265,8 @@ export class Stage {
       this.#handled = { card: { ...card }, own: e.from === you };
       this.#maid.attack(this.#place(e.to) === 'right' ? 1 : -1);
     }
+    if (e.t === 'gunDrawn') this.#callGun(e.seat, 'comes');
+    if (e.t === 'handShot') this.#callGun(e.seat, 'volley');
     if (e.t === 'fakeAdded') this.#held.set(e.cardId, null);
     if (e.t === 'fakeBroken') this.#broken = e.cardId;
     if (e.t === 'severedBuried') this.#broken = e.cards.find((c) => c.fake)?.cardId ?? null;
@@ -270,7 +281,7 @@ export class Stage {
   /** Has every card of this hand arrived? */
   landed(seat: Seat): boolean {
     if (this.#held.size > 0) return false; // what the hand has become is still a secret
-    if (this.#view.table?.seats[seat]?.hand.some((c) => c.id === this.#maid?.card)) return false; // it is not there yet
+    if (this.#view.table?.seats[seat]?.hand.some((c) => c.id === this.#maid?.card || this.#hanging.has(c.id) || this.#blown.has(c.id))) return false; // it is not there yet, or not any more
     return this.#view.table?.seats[seat]?.hand.every((c) => this.#cards.get(c.id)?.landed) ?? true;
   }
 
@@ -279,6 +290,8 @@ export class Stage {
     this.#later = [];
     this.#endScene();
     this.#dropMaid();
+    this.#dropGun();
+    this.#blown.clear();
     for (const act of this.#acts.splice(0)) act.end();
     this.#endBattle();
     this.#endShow();
@@ -333,6 +346,12 @@ export class Stage {
     else if (!parry && this.#maid?.waits) this.#dropMaid();
     const maid = this.#maid;
     if (maid) maid.place(b, this.scale, this.#maidHome);
+    // She waits for as long as there is a battle to come, also for somebody who has just sat down.
+    const guarded = table.gun ?? null;
+    if (guarded !== null && !this.#gun) this.#callGun(guarded, 'guard');
+    if (this.#gun && guarded !== null) this.#gun.expected = true;
+    else if (this.#gun?.expected && this.#gun.waits) this.#dropGun();
+    this.#gun?.place(b, this.scale, this.#place(this.#gun.seat));
     const pile = poolSpots(this.#shuffling.size, true, b);
     const cut = table.severed?.cards ?? [];
     table.seats.forEach((s, seat) => {
@@ -341,7 +360,9 @@ export class Stage {
       const lit = this.#scene?.lit.includes(seat) ?? false;
       const stopped = maid && s.hand.find((c) => c.id === maid.card);
       if (stopped) lay(this.#handled?.card ?? stopped, maid.spot, { own: this.#handled?.own ?? seat === you, focus: true, marked: false, z: 45 });
-      const hand: (TableCard | null)[] = s.hand.filter((c) => !this.#held.has(c.id) && c !== stopped);
+      const hand: (TableCard | null)[] = s.hand.filter((c) => !this.#held.has(c.id) && !this.#hanging.has(c.id) && !this.#blown.has(c.id) && c !== stopped);
+      const hanging = s.hand.filter((c) => this.#hanging.has(c.id));
+      volleyCards(hanging.length, b).forEach((spot, i) => lay(hanging[i]!, spot, { own: seat === you, focus: true, marked: true, z: 20 + i }));
       const kept = [...this.#held].flatMap(([id, from]) => (from?.seat === seat ? [{ id, ...from }] : []));
       for (const { id, index } of kept) {
         // Still theirs, for all we show. So it lies in the light with the others, or it would be plain to see which one it is.
@@ -487,7 +508,7 @@ export class Stage {
     if (this.#held.size > 0) return; // the old one stays until the cards have moved
     const text = (this.#totals[seat] ??= this.#totalLayer.addChild(new PixelText('')));
     const { hand: all, halved } = this.#view.table!.seats[seat]!;
-    const hand = all.filter((c) => c.id !== this.#maid?.card);
+    const hand = all.filter((c) => c.id !== this.#maid?.card && !this.#hanging.has(c.id) && !this.#blown.has(c.id));
     const seen = hand.filter((c) => c.face).map(played);
     text.visible = !hide && hand.length > 0 && (seen.length > 0 || halved);
     if (!text.visible) return;
@@ -670,6 +691,7 @@ export class Stage {
       case 'battleStarted':
         this.#battle = { host: e.host, foe: e.foe };
         this.#background.mood = 'battle';
+        this.#gunEnters(e.host, e.foe);
         this.#arrange();
         this.#veilTo(0.58);
         this.#battleSigns(name);
@@ -705,13 +727,9 @@ export class Stage {
       case 'cardReturned':
         this.#onTop = e.to === 'top' ? e.cardId : null;
         this.#arrange();
+        this.#blown.delete(e.cardId);
+        if (e.reason === 'rematch' || e.reason === 'rage') break; // shot to pieces already
         sfx.play('whoosh');
-        if (e.reason === 'rage') {
-          this.#about(e.seat, vi.shouts.rage, { size: 2, colour: SKILL_COLOUR.liDon }, 0.9, 8);
-          this.#seats[e.seat]?.slab.angle.kick(6);
-          this.fx.rumble(0.3);
-          sfx.play('thud');
-        }
         if (e.to === 'bottom' || e.reason === 'trade') break;
         this.#atDeck(vi.table.onTop);
         this.#after(0.4, () => (this.#deck.at(-1)?.slab.juice(1.2), sfx.play('card')));
@@ -804,6 +822,18 @@ export class Stage {
       case 'unmasked':
         this.#unmask(e);
         break;
+      case 'gunDrawn':
+        this.#arrange();
+        sfx.play('whoosh');
+        break;
+      case 'cardShot':
+        this.#about(e.seat, vi.shouts.rage, { size: 2, colour: SKILL_COLOUR.liDon }, 0.9, 8);
+        this.#seats[e.seat]?.slab.angle.kick(6);
+        this.#shootAway(e.seat, [e.cardId], singleBeats(), EFFECTS.shot.leave);
+        break;
+      case 'handShot':
+        this.#shootAway(e.seat, table!.seats[e.seat]!.hand.map((c) => c.id), volleyBeats(), EFFECTS.volley.leave);
+        break;
       case 'rematch':
         this.#arrange();
         this.#seats[e.seat]?.slab.juice(1.2);
@@ -859,6 +889,7 @@ export class Stage {
         this.#conjure(e);
         break;
       case 'fakeBroken':
+        this.#blown.delete(e.cardId);
         this.#arrange();
         sfx.play('sparkle');
         break;
@@ -908,10 +939,11 @@ export class Stage {
       case 'duelStarted':
         this.#battle = { host: e.by, foe: e.foe };
         this.#background.mood = 'battle';
+        this.#gunEnters(e.by, e.foe);
         this.#arrange();
         this.#veilTo(0.58);
         this.#battleSigns(name);
-        this.fx.say({ x: middle.x, y: middle.y + 46 }, vi.table.duel, { size: 2, colour: SKILL_COLOUR.khoMau }, 2.4, 4);
+        this.fx.say({ x: middle.x, y: middle.y + (this.#gun?.fights ? -98 : 46) }, vi.table.duel, { size: 2, colour: SKILL_COLOUR.khoMau }, 2.4, 4);
         sfx.play('khoMau');
         break;
       case 'duelResolved':
@@ -1079,13 +1111,13 @@ export class Stage {
   }
 
   /** Her pictures go to the graphics chip ahead of time as well. Otherwise the table would stop for a moment just when she sets out. */
-  #ready = false;
-  async #prepareMaid(): Promise<void> {
-    if (this.#ready) return;
-    this.#ready = true;
-    const art = await MAID.load();
+  readonly #ready = new Set<typeof MAID | typeof GUN>();
+  async #prepare(cast: typeof MAID | typeof GUN): Promise<void> {
+    if (this.#ready.has(cast)) return;
+    this.#ready.add(cast);
+    const art = await cast.load();
     if (art) this.#app.renderer.texture.initSource(art.idle[0]!.source);
-    else this.#ready = false;
+    else this.#ready.delete(cast);
   }
 
   /** Where the maid comes from, and goes back to. */
@@ -1187,6 +1219,111 @@ export class Stage {
       slab?.juice(1.1);
       if (!calm) this.fx.rumble(0.3);
       sfx.play('thud');
+    });
+  }
+
+  #callGun(seat: Seat, how: 'comes' | 'volley' | 'guard'): void {
+    this.#dropGun();
+    this.#gun = new Gunslinger(seat, isCalm(), how);
+    this.#gun.root.zIndex = 30; // in front of every hand
+    this.#gun.place(this.bounds, this.scale, this.#place(seat));
+    this.#seatLayer.addChildAt(this.#gun.root, 0);
+    this.#focusLayer.addChild(this.#gun.light);
+  }
+
+  #dropGun(): void {
+    this.#gun?.destroy();
+    this.#gun = null;
+  }
+
+  /** If this is what she has come for, she stands between the two of them. */
+  #gunEnters(a: Seat, b: Seat): void {
+    const seat = this.#gun?.seat;
+    if (seat === a || seat === b) this.#gun!.enter(this.#side(seat === a ? b : a));
+  }
+
+  /** Quyết Đấu: cards of her player come to the middle. The last shot blows them back into the deck, and those before it knock them about. */
+  #shootAway(seat: Seat, ids: readonly number[], { fired, hits, stop, thawed }: Beats, leave: number): void {
+    if (!this.#gun) this.#callGun(seat, 'guard');
+    const gun = this.#gun!;
+    const calm = isCalm();
+    const hand = this.#view.table!.seats[seat]!.hand.filter((c) => ids.includes(c.id)).map(({ id, fake }) => ({ id, fake }));
+    const scene: Scene = { lit: [], end: () => (this.#hanging.clear(), this.#light(scene, [], [seat])) };
+    this.#scene = scene;
+    this.#hanging = new Set(calm ? [] : ids);
+    this.#act(thawed + leave / 1000, () => {}, () => this.#scene === scene && this.#endScene());
+    this.#light(scene, [seat], [seat]);
+    this.#veilTo(0.62);
+    this.#arrange();
+    const middle = volleyCards(1, this.bounds)[0]!;
+    const mark = { x: middle.x, y: middle.y - middle.lift! };
+    if (hits.length === 1) gun.fire(mark);
+    else gun.aim(mark);
+    const slabs = hand.flatMap(({ id }) => this.#cards.get(id)?.slab ?? []);
+    const beat = (seconds: number, run: () => void): void => this.#after(seconds, () => this.#scene === scene && run());
+    if (!calm) {
+      beat(0.08, () => sfx.play('whoosh'));
+      beat(EFFECTS.volley.arrive / 1000, () => sfx.play('gunSpin'));
+      fired.forEach((at, i) => beat(at, () => sfx.play('shot', i === fired.length - 1 ? 2 : i)));
+      hits.forEach((at, i) => beat(at, () => {
+        const last = i === hits.length - 1;
+        this.#still = last ? thawed - at : stop;
+        this.#punch = last ? 1 : 0.4;
+        for (const [n, slab] of slabs.entries()) {
+          slab.hit(last ? [1, 0.9, 0.85] : [1, 0.45, 0.4], 1);
+          if (last) continue;
+          slab.x.kick(150 + n * 25);
+          slab.y.kick((n % 2 ? 1 : -1) * (120 + i * 90));
+          slab.angle.kick((n % 2 ? -1 : 1) * (12 + i * 5));
+          slab.scale.kick(2);
+        }
+        this.fx.burst(mark, [SKILL_COLOUR.liDon, C.red, C.cream], last ? 0 : 16, 170);
+        this.fx.rumble(last ? 0 : 0.25);
+      }));
+    } else beat(fired.at(-1)!, () => sfx.play('shot', 2));
+    beat(thawed, () => {
+      this.#hanging.clear();
+      this.#blown = new Set(ids);
+      this.#broken = hand.find((c) => c.fake)?.id ?? null; // that one has no deck to go back to
+      this.#arrange();
+      if (calm) return;
+      for (const slab of slabs) {
+        slab.x.kick(420 + Math.random() * 260);
+        slab.y.kick(-180 - Math.random() * 320);
+        slab.angle.kick((Math.random() < 0.5 ? -1 : 1) * (18 + Math.random() * 14));
+      }
+      this.fx.burst(mark, [SKILL_COLOUR.liDon, C.red, C.cream, C.white], 46, 280);
+      this.fx.rumble(0.65);
+      this.#background.pulse = 1;
+    });
+  }
+
+  /** Her player has won: a shot at the cards of whoever they have beaten. */
+  #lastShot(gun: Gunslinger, loser: Seat, beat: (seconds: number, run: () => void) => void, from: number): void {
+    const calm = isCalm();
+    const { fired, hit, thawed } = lastShotBeats();
+    const way = this.#side(loser);
+    const spots = battleSpots(way, 1, this.bounds);
+    const mark = { x: spots[0]!.x, y: spots[0]!.y - 12 };
+    const slabs = this.#view.table!.seats[loser]!.hand.flatMap((c) => this.#cards.get(c.id)?.slab ?? []);
+    beat(from, () => gun.shoot(mark));
+    beat(from + fired, () => sfx.play('shot', 2));
+    beat(from + hit, () => {
+      for (const slab of slabs) slab.hit([1, 0.9, 0.85], 1);
+      if (calm) return;
+      this.#still = thawed - hit;
+      this.#punch = 1;
+    });
+    if (!calm) beat(from + thawed, () => {
+      for (const [i, slab] of slabs.entries()) {
+        slab.x.kick(way * (1000 + i * 160));
+        slab.y.kick(i % 2 ? 520 : -760);
+        slab.angle.kick(way * (i % 2 ? -30 : 30));
+        slab.flip.snap(slab.flip.to + Math.PI * 4);
+      }
+      this.fx.burst(mark, [SKILL_COLOUR.liDon, C.red, C.cream, C.white], 46, 280);
+      this.fx.rumble(0.7);
+      this.#background.pulse = 1;
     });
   }
 
@@ -1521,7 +1658,8 @@ export class Stage {
       this.#sign(name(seat), { x: at.x, y: at.y - 24 }, { pop: true }, 'battle');
       this.#scores[seat] = this.#sign('?', at, { size: 3, pop: true }, 'battle');
     }
-    this.#sign(vi.table.vs, arena(this.bounds), { size: 3, colour: C.red, wave: 1.5, pop: true }, 'battle');
+    const middle = arena(this.bounds);
+    this.#sign(vi.table.vs, { x: middle.x, y: middle.y - (this.#gun?.fights ? 58 : 0) }, { size: 3, colour: C.red, wave: 1.5, pop: true }, 'battle');
   }
 
   /** Both hands count up card by card, then one side wins. */
@@ -1553,7 +1691,11 @@ export class Stage {
         sfx.play('count', i);
       });
     }
-    beat(0.25 + longest * pause, () => {
+    const verdict = 0.25 + longest * pause;
+    const gun = this.#gun;
+    if (gun?.fights && e.winner === gun.seat) this.#lastShot(gun, gun.seat === e.host ? e.foe : e.host, beat, verdict + 0.15);
+    else if (gun?.fights) beat(verdict + 0.35, () => gun.sigh());
+    beat(verdict, () => {
       for (const { seat, final, half, hand } of sides) {
         const won = e.winner === seat;
         const tie = e.winner === null;
@@ -1585,6 +1727,7 @@ export class Stage {
   #endBattle(): void {
     if (!this.#battle) return;
     this.#battle = null;
+    if (this.#gun?.fights) this.#gun.leave();
     this.#scores = {};
     this.#dismiss('battle');
     this.#veilTo(0);
@@ -1914,6 +2057,13 @@ export class Stage {
     const quick = frozen ? 0 : real * Math.min(2.5, this.speed);
     this.#omen?.idle(isCalm() ? 0 : this.#time - this.#omenSince);
     this.#maid?.update(dt);
+    const gun = this.#gun;
+    if (gun) {
+      gun.update(dt);
+      if (gun.gone) this.#dropGun();
+      // Beside her player she stands behind the cards, and anywhere else in front of them.
+      else if (gun.waits !== (gun.root.parent === this.#seatLayer)) gun.waits ? this.#seatLayer.addChildAt(gun.root, 0) : this.#focusLayer.addChild(gun.root);
+    }
     const caught = this.#maid && this.#maid.card !== null ? this.#cards.get(this.#maid.card)?.slab : undefined;
     if (caught) {
       const { spot, flash } = this.#maid!;

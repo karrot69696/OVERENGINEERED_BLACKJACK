@@ -7,7 +7,9 @@ import antu from '../../assets/figures/antu.json';
 import antuUrl from '../../assets/figures/antu.webp?url';
 import chimang from '../../assets/figures/chimang.json';
 import chimangUrl from '../../assets/figures/chimang.webp?url';
-import { MAID_SPEED } from '../../../protocol/pacing.ts';
+import quyetdau from '../../assets/figures/quyetdau.json';
+import quyetdauUrl from '../../assets/figures/quyetdau.webp?url';
+import { GUN_SPEED, MAID_SPEED } from '../../../protocol/pacing.ts';
 import type { Point } from '../fx.ts';
 
 interface Picture {
@@ -18,6 +20,9 @@ interface Picture {
   left: number;
   top: number;
   ms: number;
+  /** For a figure who moves about: how far she has gone by now, and which picture of her gunfire belongs where. All in pixels of her pictures. */
+  go?: number;
+  fire?: number[];
 }
 /** Looking to the right, as they were drawn, or to the left. */
 export type Way = 1 | -1;
@@ -25,6 +30,8 @@ export type Way = 1 | -1;
 /** The last picture of `idle` has her eyes closed. Now and then it takes the place of the second one. */
 const BLINK = 8;
 const BLINKS = new Set([2, 5, 9]);
+/** What she does while she waits. Never any faster than it was drawn. */
+const AT_EASE = new Set(['idle', 'twirl']);
 const seconds = (pictures: readonly Picture[]): number => pictures.reduce((sum, { ms }) => sum + ms, 0) / 1000;
 
 /** How tall Án Tử stands in her pictures, from the ground to the top of her head. */
@@ -40,7 +47,7 @@ export class Cast<Pose extends string> {
   readonly #speed: number;
   #art: Promise<Record<Pose, Texture[]> | null> | undefined;
 
-  /** `tall`: from the ground to the top of her head when she stands there. `speed`: how much faster than her pictures say she does everything else. */
+  /** `tall`: from the ground to the top of her head when she stands there. `speed`: how much faster than her pictures say she does what is not waiting. */
   constructor(pictures: Record<Pose, readonly Picture[]>, url: string, tall: number, speed = 1) {
     this.pictures = pictures;
     this.#url = url;
@@ -54,10 +61,10 @@ export class Cast<Pose extends string> {
   }
 
   #rate(pose: Pose): number {
-    return pose === 'idle' ? 1 : this.#speed;
+    return AT_EASE.has(pose) ? 1 : this.#speed;
   }
 
-  /** Up to a megabyte, so it is only fetched once somebody at the table has her skill. */
+  /** Up to three megabytes, so it is only fetched once somebody at the table has her skill. */
   load(): Promise<Record<Pose, Texture[]> | null> {
     return (this.#art ??= (async () => {
       const image = new Image();
@@ -90,6 +97,8 @@ export class Cast<Pose extends string> {
 export const ANTU = new Cast(antu, antuUrl, TALL);
 /** Chí Mạng's maid. `combo` is all four of her blows in a row. */
 export const MAID = new Cast(chimang, chimangUrl, 313, MAID_SPEED);
+/** Quyết Đấu's gunslinger. `combo` is gun spin, turn, two shots, roll, third shot and back jump. `fire` is what comes out of her gun. */
+export const GUN = new Cast(quyetdau, quyetdauUrl, 399, GUN_SPEED);
 
 export class Figure<Pose extends string> {
   readonly root = new Container({ eventMode: 'none' });
@@ -156,6 +165,35 @@ export class Figure<Pose extends string> {
     return new Sprite({ texture, position: { x: position.x + x * scale.x, y: position.y + y * scale.y }, scale: { x: scale.x, y: scale.y } });
   }
 }
+
+/** The copies of herself somebody quick leaves behind her. */
+export class Shadows {
+  readonly #of: Figure<string>;
+  readonly #colour: number;
+  readonly #all: { sprite: Sprite; born: number }[] = [];
+  #next = 0;
+
+  constructor(of: Figure<string>, colour: number) {
+    [this.#of, this.#colour] = [of, colour];
+  }
+
+  /** Leaves one, if it is time for another. */
+  drop(time: number): void {
+    const { parent } = this.#of.root;
+    if (time < this.#next || !parent) return;
+    this.#next = time + 0.035;
+    const sprite = this.#of.echo();
+    sprite.tint = this.#colour;
+    parent.addChildAt(sprite, parent.getChildIndex(this.#of.root));
+    this.#all.push({ sprite, born: time });
+  }
+
+  fade(time: number): void {
+    for (const { sprite, born } of this.#all) sprite.alpha = 0.5 * Math.max(0, 1 - (time - born) / GHOST);
+    while (this.#all[0] && time > this.#all[0].born + GHOST) this.#all.shift()!.sprite.destroy();
+  }
+}
+const GHOST = 0.24;
 
 /** In pixels of her pictures: how far her feet carry her in one round of `walk`, where the blade lands, and where a strike leaves her. */
 const STRIDE = 155;

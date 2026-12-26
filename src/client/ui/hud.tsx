@@ -89,6 +89,8 @@ export function Console({ game, view, coach }: { game: Game; view: Snapshot; coa
   const you = view.room!.you;
   const { hand, halved } = you === null ? { hand: [], halved: false } : view.table!.seats[you]!;
   const sum = hand.length > 0 && hand.every((c) => c.face) ? battleValue(hand.map((c) => ({ ...c, face: c.face! })), halved) : null;
+  // One Quyết Đấu a round at most, so if you have it, the hand being shot at is yours.
+  const shot = view.showing === 'handShot' && you !== null && view.table!.seats[you]!.skill === 'liDon';
   const hint = panel ? (
     <p className="hint">{panel.hint}</p>
   ) : (
@@ -125,7 +127,7 @@ export function Console({ game, view, coach }: { game: Game; view: Snapshot; coa
         </div>
       )}
       <div className="fuse-row">
-        {sum && !onStage(view) && <Total text={vi.table.points(halved ? vi.table.half(sum.total, sum.value) : sum.value)} bust={sum.value > BUST_OVER} landed={game.myCardsLanded} />}
+        {sum && !onStage(view) && !shot && <Total text={vi.table.points(halved ? vi.table.half(sum.total, sum.value) : sum.value)} bust={sum.value > BUST_OVER} landed={game.myCardsLanded} />}
         <Fuse clock={view.clock} />
       </div>
     </section>

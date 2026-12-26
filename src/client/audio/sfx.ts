@@ -226,6 +226,19 @@ const SOUNDS = {
     for (const [from, gain] of [[2217, 0.1], [3322, 0.08], [4699, 0.05]] as const) tone({ from, to: from * 0.985, for: 0.6, wave: 'triangle', gain });
     tone({ from: 190, to: 52, for: 0.22, wave: 'sine', gain: 0.5 });
   },
+  /** A pistol. The third shot is the big one. */
+  shot: (n: number) => {
+    const big = n >= 2 ? 1.35 : 1;
+    hiss({ from: 5200, to: 700, for: 0.09 * big, sharp: 0.5, gain: 0.6 });
+    hiss({ at: 0.05, from: 900, to: 260, for: 0.3 * big, sharp: 0.6, gain: 0.28 });
+    tone({ from: 210, to: 38, for: 0.24 * big, wave: 'sine', gain: 0.6 });
+    tone({ from: 95, to: 45, for: 0.12, wave: 'sawtooth', gain: 0.14 });
+  },
+  /** It spins around her finger. */
+  gunSpin: () => {
+    for (let i = 0; i < 6; i++) hiss({ at: i * 0.035, from: 2600 + (i % 2) * 900, for: 0.022, sharp: 7, gain: 0.22 });
+    tone({ at: 0.22, from: 1900, for: 0.03, wave: 'triangle', gain: 0.1 });
+  },
   /** "Hmm", and a pen on paper. */
   suyLuan: () => {
     run([2, 1, 4], 0.13, { wave: 'triangle', gain: 0.16, for: 0.2 });

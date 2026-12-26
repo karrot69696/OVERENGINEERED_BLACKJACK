@@ -43,6 +43,7 @@ flowchart LR
 | A small maid with a blade in the middle, and a card floating before her | [Chí Mạng](../game/skills.md#chí-mạng) has stopped the card that was just drawn, and somebody is deciding where it goes. It is not in a hand yet, and no total counts it |
 | A red thread tied around a card, on its front or its back | [Duyên](../game/skills.md#duyên): whoever loses it gets another one of its rank |
 | A big +3 or −3 over a portrait, or next to a total in a battle | A tag of [Áp Chế](../game/skills.md#khô-máu) on the whole hand |
+| A small girl with a pistol next to somebody | They have [Quyết Đấu](../game/skills.md#quyết-đấu), and a battle ahead: they are deciding about Cuồng Nộ, or she has brought them back for a second one |
 | 27 → 13, or GIẢM NỬA SỐ NÚT over hidden cards | Only half of this hand counts, see [Quyết Đấu](../game/skills.md#quyết-đấu) |
 
 - **A new round** begins with its host. Their portrait comes to the middle, grows, is crowned, gets a joke, and goes back to
@@ -109,6 +110,26 @@ flowchart LR
 - Stopping the card takes 0.4 seconds, letting it go 0.2, and the four blows with the throw 1.5. Whoever comes to the table
   while she waits finds her standing there.
 
+## Quyết Đấu
+
+- **Before every battle and duel of her player** a small gunslinger jumps out of their portrait and stands next to them. The first time
+  that is right after the mask is off. She breathes and blinks, and spins her gun now and then, while they decide about Cuồng Nộ.
+- **If they get rid of a card**, it flies to the middle. She jumps there too, spins her gun, turns, and blows it back to the deck with
+  one shot. Whoever could not see that card before sees only its back.
+- **During the battle** she stands between the two hands, and VS makes room for her. She rolls there when it begins.
+- **Whenever her player wins**, she turns to the other hand and fires. Its cards are knocked away and come back, because the host still
+  needs them. After a loss or a tie she lowers her gun. Then she leaves.
+- **When she brings her player back**, the whole lost hand flies to the middle. She spins, turns and shoots at it twice, rolls closer, and
+  shoots a third time. The first two shots knock the cards about, and the third blows them back to the deck. Then she jumps
+  back to her player, the two new cards are dealt, and she stays through the whole extra turn, up to the second battle.
+- Everything stands still for a moment at each hit, longest at the last one of a series. The table is dark while she shoots cards
+  away, and only her player is in the light.
+- Three shots take 1.6 seconds, and the one for a single card takes 1. The one after a win takes no extra time, it fits into the end
+  of the battle.
+- If Tố Giác cancels the second battle, she does not come for the lost hand. Once Suy Luận has found Quyết Đấu out, she does not come at all.
+- Whoever comes to the table while she waits finds her standing there.
+- Browsers fetch her pictures only once they know who has Quyết Đấu, so that nothing gives the disguise away.
+
 ## Biến Hình
 
 - Her portrait pops up, the wand swings, and a ribbon of stars finds its way to the hand. The ace spins in the air, bursts into
@@ -119,9 +140,9 @@ flowchart LR
 
 ## Less motion
 
-For somebody whose device asks for less motion, the girl on the stripe fades in where she stands. Án Tử, Chí Mạng's maid and Biến Hình fade as well
+For somebody whose device asks for less motion, the girl on the stripe fades in where she stands. Án Tử, Chí Mạng's maid, Quyết Đấu's gunslinger and Biến Hình fade as well
 instead of flying about: a picture that comes and goes, a red line around the cards that are cut, a card that moves from the maid to its
-new owner without a fight, and an ace that simply appears. Nothing flashes and nothing stands still. It
+new owner without a fight, cards that go back to the deck without being shot, and an ace that simply appears. Nothing flashes and nothing stands still. It
 takes the same time, so nobody waits longer or shorter.
 The screen does not shake for them unless they switch that on.
 
@@ -173,7 +194,9 @@ landed, however slow the device. A log line appears when its event is over, and 
 | Án Tử's walk, chains and butterflies, and where she strikes | [Reaper](../../src/client/game/reaper.ts), [#execute](../../src/client/game/stage.ts) |
 | How fast the maid is | [MAID_SPEED](../../src/protocol/pacing.ts), together with her beats in [EFFECTS](../../src/protocol/pacing.ts) |
 | The maid's dash, where the card floats, what each blow does to it, the pictures in which everything stands still | [Maid](../../src/client/game/maid.ts), [#parry](../../src/client/game/stage.ts), [#takeApart](../../src/client/game/stage.ts) |
-| The pictures of both, their size, Án Tử's steps | [Figure](../../src/client/game/art/figure.ts), [figures](../../src/client/assets/figures/README.md) |
+| How fast the gunslinger is | [GUN_SPEED](../../src/protocol/pacing.ts), together with her beats in [EFFECTS](../../src/protocol/pacing.ts) |
+| Her shots, jumps and rolls, how often she spins her gun, what her shots do to the cards | [Gunslinger](../../src/client/game/gunslinger.ts), [#shootAway](../../src/client/game/stage.ts), [#lastShot](../../src/client/game/stage.ts) |
+| The pictures of all three, their size, Án Tử's steps | [Figure](../../src/client/game/art/figure.ts), [figures](../../src/client/assets/figures/README.md) |
 | Biến Hình's cast, the look of the ace | [#conjure](../../src/client/game/stage.ts), [starFace](../../src/client/game/art/cards.ts), [#glitter](../../src/client/game/cardView.ts) |
 | Pictures of a chain, a butterfly, a wand, a talisman and a knot | [props.ts](../../src/client/game/art/props.ts) |
 | A minigame: curtain, title, countdown | [Show](../../src/client/game/minigame/show.ts) |
@@ -203,9 +226,16 @@ landed, however slow the device. A log line appears when its event is over, and 
   player is asked, does her whole series of blows if they say yes, and the card is thrown to the target. The owner supplied her pictures.
 - **Owner:** she fights twice as fast as she was drawn. She stands and breathes at the speed she was drawn.
 - **Owner:** Án Tử and the maid are equally tall. They can be on the table together, and on a phone a difference is easy to see.
-- Only one of the frozen pictures is bright, and it is gone after a twentieth of a second. The other blows light up nothing but the card.
-- She stops every hit as long as there is a use left, also when her player does not want to be asked until the next turn. Staying away
+- **Owner:** Quyết Đấu's gunslinger comes after the mask is off and stands there while her player decides about Cuồng Nộ. A card they get
+  rid of she shoots away with the first shot of her series. She shoots whenever they win, in the first battle and in the second.
+- **Owner:** when her player comes back, she shoots the lost hand away with the whole series and stays with them, blinking and
+  spinning her gun. The owner supplied her pictures.
+- She is as tall as the other two and fights twice as fast as she was drawn, like the maid.
+- She does the same in a duel, where nobody has asked for anything else.
+- The host's cards come back after her shot. They are still the host's hand for the battles that follow.
+- Only one of the maid's frozen pictures is bright, and it is gone after a twentieth of a second. The other blows light up nothing but the card.
+- The maid stops every hit as long as there is a use left, also when her player does not want to be asked until the next turn. Staying away
   would tell the others about that switch.
-- Her feet go by the distance and not by the clock, so they never slide. That is why she walks a small round in the middle instead of
+- Án Tử's feet go by the distance and not by the clock, so they never slide. That is why she walks a small round in the middle instead of
   going up to every portrait: on a wide screen she would have to run.
 - One of her for everyone who is hit, instead of one blow after another, so that a tie takes no longer and gives nothing away.

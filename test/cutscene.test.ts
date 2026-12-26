@@ -1,10 +1,11 @@
 /** Án Tử, Chí Mạng and Biến Hình play for seconds on every screen. The room has to know how long, and wait for no one. */
 import { describe, expect, it } from 'vitest';
 import { faceKey, type Match, type SkillId, type TableEvent } from '../src/engine/index.ts';
-import { durationOf, EFFECTS, MAID_SPEED, NETWORK_GRACE } from '../src/protocol/pacing.ts';
-import { ANTU, MAID } from '../src/client/game/art/figure.ts';
+import { durationOf, EFFECTS, GUN_SPEED, MAID_SPEED, NETWORK_GRACE } from '../src/protocol/pacing.ts';
+import { ANTU, GUN, MAID } from '../src/client/game/art/figure.ts';
 import figure from '../src/client/assets/figures/antu.json';
 import maid from '../src/client/assets/figures/chimang.json';
+import gunslinger from '../src/client/assets/figures/quyetdau.json';
 import { battle, cards, hand, hit, pass, pickSeat, rig, say, skill, stand } from './helpers.ts';
 import { World, type Client } from './world.ts';
 
@@ -61,10 +62,32 @@ it("lands the last blow of Chí Mạng's maid when the table expects it, and let
   expect(durationOf({ t: 'cardParried', seat: 0, cardId: 1 }) + durationOf({ t: 'cardReleased', seat: 0, cardId: 1 })).toBeLessThanOrEqual(600);
 });
 
-it('draws both girls equally tall on every screen', () => {
+it("hits a lost hand with the third shot of Quyết Đấu's gunslinger when the table expects it", () => {
+  const { arrive, swing, stops, freeze, leave } = EFFECTS.volley;
+  const { combo, fire } = gunslinger;
+  // Three times she fires, and the bullet is there two pictures later.
+  const fired = combo.flatMap((p, i) => (p.fire?.[0] === 0 ? [i] : []));
+  expect(fired).toEqual([19, 26, 38]);
+  expect(fire).toHaveLength(7);
+  expect(combo.slice(0, fired[2]! + 2).reduce((sum, { ms }) => sum + ms, 0) / GUN_SPEED).toBe(swing);
+  expect([combo[0]!.go, combo.at(-1)!.go]).toEqual([0, 0]); // she lands where she began
+  // The old cards have been seen to go, so putting them back takes no time any more.
+  expect(durationOf({ t: 'handShot', seat: 0 })).toBe(arrive + swing + stops + freeze + leave);
+  expect(durationOf({ t: 'handShot', seat: 0 })).toBeLessThanOrEqual(1600);
+  expect(durationOf({ t: 'cardReturned', seat: 0, cardId: 1, to: 'bottom', reason: 'rematch' })).toBe(0);
+  // For a card that her player gets rid of it is the same up to the first hit.
+  const { shot } = EFFECTS;
+  expect(combo.slice(0, fired[0]! + 2).reduce((sum, { ms }) => sum + ms, 0) / GUN_SPEED).toBe(shot.swing);
+  expect(shot.arrive).toBe(arrive);
+  expect(durationOf({ t: 'cardShot', seat: 0, cardId: 1 })).toBe(shot.arrive + shot.swing + shot.freeze + shot.leave);
+  expect(durationOf({ t: 'cardReturned', seat: 0, cardId: 1, to: 'bottom', reason: 'rage' })).toBe(0);
+});
+
+it('draws all girls equally tall on every screen', () => {
   for (const pixel of [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3, 3.5, 4, 5, 6]) {
-    const tall = (cast: typeof ANTU | typeof MAID): number => -cast.pictures.idle[0]!.top * cast.size(pixel);
+    const tall = (cast: typeof ANTU | typeof MAID | typeof GUN): number => -cast.pictures.idle[0]!.top * cast.size(pixel);
     expect(tall(MAID) / tall(ANTU)).toBeCloseTo(1, 1);
+    expect(tall(GUN) / tall(ANTU)).toBeCloseTo(1, 1);
   }
 });
 

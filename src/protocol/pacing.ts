@@ -9,6 +9,8 @@ import type { TableEvent } from '../engine/index.ts';
 
 /** Chí Mạng's maid is this much faster than she was drawn. */
 export const MAID_SPEED = 2;
+/** And this is Quyết Đấu's gunslinger. */
+export const GUN_SPEED = 2;
 
 /**
  * The big effects, beat by beat. The server only needs how long each takes, and plays no part in them: it has settled
@@ -26,6 +28,14 @@ export const EFFECTS = {
    * which the first three of them stand still. Then the card flies to whoever it is for.
    */
   combo: { swing: 950, stops: 60, freeze: 120, toss: 280, leave: 90 },
+  /**
+   * Quyết Đấu's gunslinger: she lands while the lost hand comes to the middle, `swing` is how long her pictures take until the
+   * last of three shots hits, and `stops` the moments in which the first two stand still. She jumps back to her player while the
+   * new cards are dealt already.
+   */
+  volley: { arrive: 250, swing: 930, stops: 60, freeze: 120, leave: 220 },
+  /** For the card that her player gets rid of she needs one shot only, and then she stays in the middle for the battle. */
+  shot: { arrive: 250, swing: 435, freeze: 120, leave: 200 },
   /** Biến Hình: the wand, the trail to whoever gets the ace, the spin in the air, and the landing. */
   star: { wand: 450, trail: 350, spin: 450, land: 250 },
 } as const;
@@ -63,7 +73,7 @@ export function durationOf(e: TableEvent): number {
     case 'matchEnded':
       return 1800;
     case 'cardReturned':
-      return { skill: 650, rage: 900, trade: 180, rewind: 180, rematch: 180 }[e.reason];
+      return { skill: 650, trade: 180, rewind: 180, rage: 0, rematch: 0 }[e.reason]; // the last two have been seen to go
     case 'cardMoved':
       return e.stolen ? 800 : lengthOf(EFFECTS.combo);
     case 'cardParried':
@@ -134,6 +144,12 @@ export function durationOf(e: TableEvent): number {
       return 1300;
     case 'unmasked':
       return 2800;
+    case 'gunDrawn':
+      return 350;
+    case 'cardShot':
+      return lengthOf(EFFECTS.shot);
+    case 'handShot':
+      return lengthOf(EFFECTS.volley);
     case 'rematch':
       return 900;
     case 'usesGained':

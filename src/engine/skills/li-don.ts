@@ -15,9 +15,10 @@ export const liDon: Skill = {
       when: (g, e) => [e.a, e.b].includes(g.me) && !g.table.seats[g.me]!.spoiled,
       *run(g) {
         g.expose(g.me, false);
+        g.drawGun();
         if (g.hand().length === 0) return;
         const choice = yield* g.offer({ seat: g.me, step: 'rage', ms: g.rules.answerMs, choices: { kind: 'card', cards: cardIds(g.hand()) } });
-        if (choice) g.returnToDeck(cardIn(choice), 'bottom', 'rage');
+        if (choice) g.shootAway(cardIn(choice));
       },
     }),
     // By itself, but not for free. So it can be cancelled, and it happens only once.

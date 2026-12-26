@@ -7,6 +7,9 @@
  * kept once. The .json is a list of `animations`, each with its sheet, `columns` and `frames`. `frame_size` and `pivot_px`, the
  * point the figure stands on, are either there or said once for all of them. Next to the list there can be a sequence of
  * frames that has no sheet of its own, like `full_combo`. It becomes an animation called `combo`.
+ *
+ * A figure who moves about has `sheets` with `cells`, a list of `frames` that says how far she has gone in each (`x`), and `clips`.
+ * Of those, `combo` is taken. Her gunfire is a layer of its own, `muzzle_fx`, and becomes an animation called `fire`.
  */
 import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -16,9 +19,41 @@ const [folder, name] = process.argv.slice(2);
 if (!folder || !name) throw new Error('usage: node tools/pack-figure.mjs <folder> <name>');
 const out = new URL(`../src/client/assets/figures/${name}`, import.meta.url).pathname;
 const about = JSON.parse(readFileSync(join(folder, readdirSync(folder).find((f) => f.endsWith('.json'))), 'utf8'));
-const { animations, full_combo: combo } = about;
 
-const WIDTH = 1536;
+/** Both ways of writing it down as one: every animation with its sheet, and the sequences made out of them. */
+function read() {
+  if (!about.sheets) {
+    const { animations, full_combo: combo } = about;
+    const sheets = Object.entries(animations).map(([name, a]) => [name, {
+      file: a.images.with_shadow, width: (a.frame_size ?? about.frame_size)[0] * a.columns, pivot: a.pivot_px ?? about.pivot_px,
+      frames: a.frames.map((f) => ({ ...f, ms: f.duration_ms })),
+    }]);
+    return { sheets: Object.fromEntries(sheets), shown: Object.keys(animations), combo: combo?.sequence.map((f) => ({ sheet: f.animation, index: f.frame, ms: f.duration_ms })) };
+  }
+  const { idle, idle_twirl: twirl, muzzle_fx: fire, clips, cell_size: size, pivot_px: pivot } = about;
+  const cells = (count, columns, [w, h]) => Array.from({ length: count }, (_, i) => ({ index: i, x: (i % columns) * w, y: Math.floor(i / columns) * h, w, h, ms: 0 }));
+  const still = ({ with_shadow: file, columns, frames }) => {
+    const ms = frames.map((f) => f.duration_ms);
+    return { file, width: columns * size[0], pivot, frames: cells(frames.length, columns, size).map((c) => ({ ...c, ms: ms[c.index] })) };
+  };
+  const moves = Object.entries(about.sheets).map(([name, a]) => [name, { file: a.with_shadow, width: a.columns * size[0], pivot, frames: cells(a.cells, a.columns, size) }]);
+  return {
+    sheets: {
+      idle: still(idle), ...(twirl && { twirl: still(twirl) }), ...Object.fromEntries(moves),
+      fire: { file: fire.image, width: fire.columns * fire.cell_size[0], pivot: fire.pivot_px, frames: cells(fire.frames, fire.columns, fire.cell_size) },
+    },
+    shown: ['idle', ...(twirl ? ['twirl'] : []), 'fire'],
+    combo: clips.combo.frames.map((n, i) => {
+      const { sheet, cell, x, muzzle_fx: shot } = about.frames[n];
+      return { sheet, index: cell, ms: clips.combo.duration_ms[i], more: { go: x, ...(shot && { fire: [shot.frame, shot.x, shot.y] }) } };
+    }),
+  };
+}
+const { sheets, shown, combo } = read();
+
+/** The first of these that keeps the picture low enough for every phone. */
+const WIDTHS = [1536, 2048, 3072, 4096];
+const HIGHEST = 4096;
 /** Between two frames, or the edge of one shows up beside the other when they are drawn smaller. */
 const GAP = 2;
 const run = (command, args, input) => execFileSync(command, args, { input, maxBuffer: 2 ** 28 });
@@ -35,10 +70,9 @@ function crop(pixels, sheetWidth, f) {
   return { left, top, w: right - left, h: bottom - top };
 }
 
-const frames = Object.entries(animations).flatMap(([animation, a]) => {
-  const pixels = run('ffmpeg', ['-v', 'error', '-i', join(folder, a.images.with_shadow), '-f', 'rawvideo', '-pix_fmt', 'rgba', '-']);
-  const sheetWidth = (a.frame_size ?? about.frame_size)[0] * a.columns;
-  return a.frames.map((f) => ({ animation, pixels, sheetWidth, from: f, box: crop(pixels, sheetWidth, f), x: 0, y: 0 }));
+const frames = Object.entries(sheets).flatMap(([animation, { file, width, frames: list }]) => {
+  const pixels = run('ffmpeg', ['-v', 'error', '-i', join(folder, file), '-f', 'rawvideo', '-pix_fmt', 'rgba', '-']);
+  return list.map((f) => ({ animation, pixels, sheetWidth: width, from: f, box: crop(pixels, width, f), x: 0, y: 0 }));
 });
 
 const lineOf = (f, line) => {
@@ -53,26 +87,31 @@ for (const f of frames) {
 }
 
 // Tall ones first, in rows.
-let [x, y, row] = [0, 0, 0];
-for (const f of [...kept].sort((a, b) => b.box.h - a.box.h)) {
-  if (x + f.box.w > WIDTH) [x, y, row] = [0, y + row + GAP, 0];
-  [f.x, f.y] = [x, y];
-  x += f.box.w + GAP;
-  row = Math.max(row, f.box.h);
+function lay(width) {
+  let [x, y, row] = [0, 0, 0];
+  for (const f of [...kept].sort((a, b) => b.box.h - a.box.h)) {
+    if (x + f.box.w > width) [x, y, row] = [0, y + row + GAP, 0];
+    [f.x, f.y] = [x, y];
+    x += f.box.w + GAP;
+    row = Math.max(row, f.box.h);
+  }
+  return y + row;
 }
-const height = y + row;
+const WIDTH = WIDTHS.find((width) => lay(width) <= HIGHEST) ?? WIDTHS.at(-1);
+const height = lay(WIDTH);
 const sheet = Buffer.alloc(WIDTH * height * 4);
 for (const f of kept) for (let line = 0; line < f.box.h; line++) lineOf(f, line).copy(sheet, ((f.y + line) * WIDTH + f.x) * 4);
 const png = run('ffmpeg', ['-v', 'fatal', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${WIDTH}x${height}`, '-i', '-', '-frames:v', '1', '-f', 'image2pipe', '-c:v', 'png', '-'], sheet);
 writeFileSync(`${out}.webp`, run('cwebp', ['-quiet', '-lossless', '-z', '9', '-o', '-', '--', '-'], png));
 
 /** `x y w h`: where it is in the picture. `left top`: how far that is from the point she stands on. */
-const entry = ({ animation, first: { x, y, box } }, ms) => {
-  const [px, py] = animations[animation].pivot_px ?? about.pivot_px;
-  return `    { "x": ${x}, "y": ${y}, "w": ${box.w}, "h": ${box.h}, "left": ${box.left - px}, "top": ${box.top - py}, "ms": ${ms} }`;
+const entry = ({ animation, first: { x, y, box } }, ms, more = {}) => {
+  const [px, py] = sheets[animation].pivot;
+  const all = { x, y, w: box.w, h: box.h, left: box.left - px, top: box.top - py, ms, ...more };
+  return `    { ${Object.entries(all).map(([key, value]) => `"${key}": ${JSON.stringify(value).replaceAll(',', ', ')}`).join(', ')} }`;
 };
 const of = (animation) => frames.filter((f) => f.animation === animation);
-const lists = Object.keys(animations).map((animation) => [animation, of(animation).map((f) => entry(f, f.from.duration_ms))]);
-if (combo) lists.push(['combo', combo.sequence.map(({ animation, frame, duration_ms: ms }) => entry(of(animation).find((f) => f.from.index === frame), ms))]);
+const lists = shown.map((animation) => [animation, of(animation).map((f) => entry(f, f.from.ms))]);
+if (combo) lists.push(['combo', combo.map(({ sheet, index, ms, more }) => entry(of(sheet).find((f) => f.from.index === index), ms, more))]);
 writeFileSync(`${out}.json`, `{\n${lists.map(([name, list]) => `  "${name}": [\n${list.join(',\n')}\n  ]`).join(',\n')}\n}\n`);
 console.log(`${WIDTH}x${height}, ${kept.length} of ${frames.length} frames`);
