@@ -6,11 +6,12 @@
  * on screen. They wait in a queue and play one at a time, and a question only
  * appears once everything before it has been shown.
  */
-import { applyEvent, DEFAULT_RULES, findCard, isRace, type Face, type Minigame, type Seat, type Table, type TableAnswer, type TableAsk, type TableEvent } from '../../engine/index.ts';
+import { applyEvent, DEFAULT_RULES, findCard, isRace, type Face, type Minigame, type Seat, type SkillId, type Table, type TableAnswer, type TableAsk, type TableEvent } from '../../engine/index.ts';
 import type { Turn } from '../../engine/minigames/grid.ts';
 import type { Runner } from '../../engine/minigames/runner.ts';
 import type { ClientMessage, EmoteId, RoomView, ServerMessage, Waiting } from '../../protocol/messages.ts';
-import { durationOf, NETWORK_GRACE } from '../../protocol/pacing.ts';
+import { BAR, cueOf, durationOf, leadOf, NETWORK_GRACE, playTime } from '../../protocol/pacing.ts';
+import { rhythm } from '../audio/rhythm.ts';
 import { sfx } from '../audio/sfx.ts';
 import { settings } from '../settings.ts';
 import { Store } from '../store.ts';
@@ -21,7 +22,7 @@ import { CrownHunt } from './minigame/crownHunt.ts';
 import { LandRush } from './minigame/landRush.ts';
 import { Race } from './minigame/race.ts';
 import { Scramble } from './minigame/scramble.ts';
-import type { Stage } from './stage.ts';
+import type { Stage, Stop } from './stage.ts';
 
 type Step = { event: TableEvent } | { waiting: Waiting; at: number } | { room: RoomView };
 
@@ -29,6 +30,8 @@ export interface Clock {
   seat: Seat;
   ends: number;
   ms: number;
+  /** What they are being asked about. Everyone knows, also when it is only a disguise. */
+  skill?: SkillId | null;
 }
 
 /** What React draws. A new object each time something changes. */
@@ -55,6 +58,8 @@ const EMPTY: Snapshot = { room: null, table: null, panel: null, clock: null, wai
 const LOG_LENGTH = 80;
 /** If the server stays silent this long after an answer, ask it where things stand. */
 const ANSWER_TIMEOUT = 3000;
+/** A device that is this far behind, in milliseconds, goes on from now instead of hurrying after the beat. */
+const BEHIND = 200;
 
 export class Game {
   readonly view = new Store<Snapshot>(EMPTY);
@@ -192,6 +197,13 @@ export class Game {
     if (this.#running) return;
     this.#running = true;
     const mine = ++this.#generation;
+    /** When the event before is over. Counted on from the last one and not from now, or every late timer would add up. */
+    let due = performance.now();
+    let first = true;
+    const until = async (at: number): Promise<void> => {
+      const wait = at - performance.now();
+      if (wait >= 4) await new Promise((r) => setTimeout(r, wait));
+    };
     while (this.#queue.length > 0) {
       const speed = this.#speed();
       const step = this.#queue.shift()!;
@@ -204,9 +216,18 @@ export class Game {
       this.#ask = null;
       this.#clocks = [];
       this.#stage.speed = Math.min(speed, 12);
+      if (performance.now() - due > BEHIND) due = performance.now();
+      const begins = this.#onBeat(step.event, due, speed, first);
+      const at = begins + leadOf(step.event) / speed;
+      if (at - performance.now() >= 4) {
+        this.#publish(); // or a question that has been answered could still be clicked
+        await until(at);
+        if (mine !== this.#generation) return;
+      }
+      first = false;
       this.#perform(step.event);
-      const wait = durationOf(step.event) / speed;
-      if (wait >= 4) await new Promise((r) => setTimeout(r, wait));
+      due = begins + playTime(step.event) / speed;
+      await until(due);
       if (mine !== this.#generation) return; // a fresh table arrived meanwhile
       // Written down afterwards, so the log never gives away how a battle ends.
       const line = describe(step.event, this.name);
@@ -216,6 +237,18 @@ export class Game {
     this.#running = false;
     this.#showing = null;
     this.#publish();
+  }
+
+  /**
+   * When an event may begin that could begin at `due`: on the next half beat, and what starts it all on a whole one. The great moments
+   * wait for a bar. Nothing waits when there is no music, or when this device has to catch up.
+   */
+  #onBeat(event: TableEvent, due: number, speed: number, first: boolean): number {
+    const { pace } = settings.value;
+    if (speed !== pace || playTime(event) === 0) return due;
+    const cue = cueOf(event);
+    if (cue !== null && pace === 1) return rhythm.next(due, BAR, cue);
+    return rhythm.next(due, (first ? 1 : 0.5) / pace);
   }
 
   /**
@@ -242,7 +275,7 @@ export class Game {
     const table = this.#table;
     if (!table) return;
     const foresight = this.#recall(event, table);
-    this.#stage.brace(event, this.#catcher(event));
+    this.#stage.brace(event, this.#stopper(event));
     applyEvent(table, event);
     if (event.t === 'minigameStarted') this.#contest = this.#newContest(event);
     else if (event.t !== 'minigameEnded') this.#contest = null; // its results have been seen
@@ -253,10 +286,20 @@ export class Game {
     this.#stage.play(event, this.name);
   }
 
-  /** Whose Chí Mạng is about to stop this card. The server says so right after it, and the table has to know while it is still in the air. */
-  #catcher(e: TableEvent): Seat | null {
-    if (e.t !== 'cardDrawn') return null;
-    for (const step of this.#queue) if ('event' in step && step.event.t === 'cardParried') return step.event.cardId === e.cardId ? step.event.seat : null;
+  /**
+   * Is Chí Mạng or Đoạt Mệnh about to stop this card, right from the deck or when the other one has let it go? The server says so
+   * before anybody is asked again, and the table has to know while the card is still in the air.
+   */
+  #stopper(e: TableEvent): Stop | null {
+    if (e.t !== 'cardDrawn' && e.t !== 'cardReleased') return null;
+    let due = durationOf(e);
+    for (const step of this.#queue) {
+      if ('waiting' in step && step.waiting.clocks.length > 0) return null;
+      if (!('event' in step)) continue;
+      const { event } = step;
+      if (event.t === 'cardParried' || event.t === 'cardTied') return event.cardId === e.cardId && (e.t === 'cardReleased' || !event.late) ? { ...event, due } : null;
+      due += durationOf(event);
+    }
     return null;
   }
 
@@ -292,7 +335,7 @@ export class Game {
     if (this.#ask?.kind === 'look') this.#foresight = this.#peek = this.#ask.faces; // after a reload the question is all there is
     else if (this.#ask?.kind === 'pick' && this.#ask.faces) this.#peek = this.#ask.faces;
     else this.#peek = null;
-    this.#clocks = waiting.clocks.map((c) => ({ seat: c.seat, ends: at + c.endsIn - NETWORK_GRACE, ms: c.ms }));
+    this.#clocks = waiting.clocks.map((c) => ({ seat: c.seat, ends: at + c.endsIn - NETWORK_GRACE, ms: c.ms, skill: c.skill }));
   }
 
   #newContest(game: Minigame): Contest {
@@ -369,6 +412,7 @@ export class Game {
       peek: this.#peek,
       taking: this.#controls.taking,
       clocks: this.#clocks,
+      tempted: this.#controls.trying === 'latKeo' ? you : null, // nobody else sees that you are choosing
       contest: this.#contest,
     });
     this.view.set({

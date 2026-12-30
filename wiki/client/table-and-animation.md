@@ -44,6 +44,8 @@ flowchart LR
 | A red thread tied around a card, on its front or its back | [Duyên](../game/skills.md#duyên): whoever loses it gets another one of its rank |
 | A big +3 or −3 over a portrait, or next to a total in a battle | A tag of [Áp Chế](../game/skills.md#khô-máu) on the whole hand |
 | A small girl with a pistol next to somebody | They have [Quyết Đấu](../game/skills.md#quyết-đấu), and a battle ahead: they are deciding about Cuồng Nộ, or she has brought them back for a second one |
+| A small girl with white hair, and a card on her string in the middle | Somebody has just hit it, and whoever has [Đoạt Mệnh](../game/skills.md#đoạt-mệnh) is deciding whether to swap for it |
+| A small girl with white pigtails and a violet flame in her hand | Whoever's turn it is has used [Giả Kim Thuật](../game/skills.md#giả-kim-thuật) in it |
 | 27 → 13, or GIẢM NỬA SỐ NÚT over hidden cards | Only half of this hand counts, see [Quyết Đấu](../game/skills.md#quyết-đấu) |
 
 - **A new round** begins with its host. Their portrait comes to the middle, grows, is crowned, gets a joke, and goes back to
@@ -70,7 +72,7 @@ flowchart LR
   behind her gets darker. The last lines of the log, which are written where she stands, are out of sight until she has left.
 - She, the name and the shout slide in fast, slow down and stand still until they leave. **Owner**: she comes to a stop without
   passing her place and being pulled back.
-- It takes 1.3 seconds, enough to read the longest shout. Saving a hand with Vùng Ký Ức has no stripe, only a flash.
+- It takes 1.2 seconds, enough to read the longest shout. Saving a hand with Vùng Ký Ức has no stripe, only a flash.
 - She always belongs to the name beside her. Quyết Đấu's girl only appears once everyone knows who she is, because a false skill
   never costs a use and so has no stripe.
 
@@ -88,7 +90,7 @@ flowchart LR
   walks past neither her own player nor the host, because she never hits them. If nobody is hit, she closes her eyes and leaves.
 - Until the blade comes down the cut cards stay in their hands on screen, and totals do not move, although the browser knows
   better.
-- It takes 4 seconds when she has two players to look at, and 5 when the host has used her and there are three. How many are hit
+- It takes 4 seconds when she has two players to look at, and 5 when the host has used her and there are three, after a wait of up to a second for [the bar](sound.md#the-beat). How many are hit
   makes no difference. The cards that replace the cut ones are dealt after that, face-down, and only then does her player
   get to choose one of the cut ones. A chain pulls it to their hand.
 - Your own skill panel makes room for her while she is on her way.
@@ -99,16 +101,59 @@ flowchart LR
   table, with blue shadows of herself behind her. She arrives just before the card and stops it with her blade.
 - For a moment everything stands still: first black shapes on white, then white ones on black, then the colours again in blue light.
   Then the card spins and floats before her.
-- **Whoever is asked decides while she stands there and breathes.** If Đoạt Mệnh is asked first, she waits for that too and keeps the
-  card, whoever it belongs to by then. The question stands below her feet.
+- **Her player decides while she stands there and breathes.** The question stands below her feet.
 - **If the card is sent on**, she takes it apart with four blows. The table is dark, and only the player who gets the card is in the
   light. Two blows knock it about, the third sends it up into the air, and she turns to that player, leaps, and slams it over to
   them. Everything stands still once more at the last blow.
 - **If it is not**, or Tố Giác cancels it, she dashes back, and the card goes on to whoever drew it.
 - Until the card has landed it looks to everybody as it did before it was sent on, and nobody's total moves.
 - A Quyết Đấu disguised as Chí Mạng has a maid too, who does the same up to the question. Without her everyone would know.
-- Stopping the card takes 0.4 seconds, letting it go 0.2, and the four blows with the throw 1.5. Whoever comes to the table
+- Stopping the card takes half a second, letting it go 0.2, and the four blows with the throw 1.5. Whoever comes to the table
   while she waits finds her standing there.
+
+## Đoạt Mệnh
+
+- **Whenever somebody else hits** while a player with Đoạt Mệnh has uses left and a card to give, a small girl with white hair dashes from that
+  player's seat to the middle and throws a string of blue-green light at the card. It ties itself around the card. A pale light goes over the
+  table, everything stands still for a moment, pieces fly off, and the card is jerked to its place and trembles.
+- **Her player decides while she holds it.** The card floats on the string. Now and then it tears at it, and she leans back and pulls. The
+  question stands below her feet. Her player sees what the card is first, and then she ties it up.
+- **If they take it**, she pulls, the string bursts, and the card spins on to its new owner in a straight line. The card that is given for it
+  sets out at the same moment and passes a little to the side. She stands there and breathes again while both are still in the air.
+- **If they do not**, or Tố Giác cancels it, the string bursts, she dashes back, and the card goes on to whoever drew it.
+- **To steal in your own turn** you press ĐOẠT MỆNH, and she stands next to you, breathes and blinks while you choose. Nobody else sees that.
+  She stands a little further from your portrait than the other girls do, so that the cards of the player on your right do not hide her
+  face. Then she dashes to the other side of the table from the card, and ties it up and pulls where it lies.
+- While she pulls, the table is dark, and only the two players the card moves between are in the light. Until the string bursts the card
+  looks to everybody as it did before, and totals change when it has landed.
+- She stands where neither she nor her string is in the way of the card.
+- Stopping a card takes half a second, letting it go 0.2, a swap 1.1 and a theft 1.7. Whoever comes to the table while she holds a card finds her there.
+- A Quyết Đấu disguised as Đoạt Mệnh has her too, who does the same up to the question. Without her everyone would know.
+- The swap of [Chiếm Hữu](../game/skills.md#chiếm-hữu) has nothing to do with her.
+
+## Chí Mạng and Đoạt Mệnh together
+
+- Only one of them stops the card at a time. The first is the one whose player [is asked first](../game/skills.md#when-skills-meet).
+- When she lets it go, it stays in the air where it is. She is off, and the other one dashes in and stops it again, with her blade or with her string.
+- When the first one has sent it to somebody or taken it, the other one fetches it from the hand it is in by then.
+- Whoever comes second needs half a second more, because she cannot set out while the card is still on its way from the deck.
+
+## Giả Kim Thuật
+
+- **The first time it is used in a turn** a small girl with white pigtails appears on the table, across from the cards of her player, out of
+  a circle of violet signs. She stands there until the turn is over, breathes and blinks, and a violet flame burns in her hand.
+- **Every time it is used** the table goes dark, and only the card that has to go is in the light. She takes the flame, floats up with the
+  circles behind her, and it grows over her head. Then she shoots it at the card. The card explodes, pieces fly off, the other cards jump
+  aside, and it flies to the deck in a straight line, turning over once. She is on the ground again before it gets there.
+- It stays in the hand until it sets out. The total and the number of the deck change when it has landed.
+- A [fake ace](../game/skills.md#biến-hình) breaks into stars after the explosion, because it has no deck to go to.
+- In your own turn she stands above the question, on the left. When somebody stops a card you draw, there is room for all of them.
+- In the turn of the others she would be in the way of that, so she leaves through her circle and comes back when the card has gone on. For a
+  battle, and when Án Tử strikes, she does so in every turn.
+- When Tố Giác cancels the skill she has come for nothing, and stays all the same.
+- In the [tutorial](tutorial.md) nobody sits on either side and the coach talks where she would stand, so she stands on the right.
+- One shot takes 2.6 seconds. Whoever comes to the table during the turn finds her there.
+- [Giấu Bài](../game/skills.md#giấu-bài) and other skills that send a card back have nothing to do with her.
 
 ## Quyết Đấu
 
@@ -124,7 +169,7 @@ flowchart LR
   back to her player, the two new cards are dealt, and she stays through the whole extra turn, up to the second battle.
 - Everything stands still for a moment at each hit, longest at the last one of a series. The table is dark while she shoots cards
   away, and only her player is in the light.
-- Three shots take 1.6 seconds, and the one for a single card takes 1. The one after a win takes no extra time, it fits into the end
+- Three shots take 1.5 seconds, and the one for a single card takes 1.1. The one after a win takes no extra time, it fits into the end
   of the battle.
 - If Tố Giác cancels the second battle, she does not come for the lost hand. Once Suy Luận has found Quyết Đấu out, she does not come at all.
 - Whoever comes to the table while she waits finds her standing there.
@@ -140,9 +185,9 @@ flowchart LR
 
 ## Less motion
 
-For somebody whose device asks for less motion, the girl on the stripe fades in where she stands. Án Tử, Chí Mạng's maid, Quyết Đấu's gunslinger and Biến Hình fade as well
+For somebody whose device asks for less motion, the girl on the stripe fades in where she stands. Án Tử, Chí Mạng's maid, Đoạt Mệnh's girl, Giả Kim Thuật's, Quyết Đấu's gunslinger and Biến Hình fade as well
 instead of flying about: a picture that comes and goes, a red line around the cards that are cut, a card that moves from the maid to its
-new owner without a fight, cards that go back to the deck without being shot, and an ace that simply appears. Nothing flashes and nothing stands still. It
+new owner without a fight, one that changes hands without a string, or floats next to Đoạt Mệnh's girl, cards that go back to the deck without being shot, and an ace that simply appears. Nothing flashes and nothing stands still. It
 takes the same time, so nobody waits longer or shorter.
 The screen does not shake for them unless they switch that on.
 
@@ -176,7 +221,8 @@ landed, however slow the device. A log line appears when its event is over, and 
 | To change | Go to |
 |---|---|
 | How much things bounce | [juice](../../src/client/game/slab.ts), [Spring](../../src/client/game/spring.ts) |
-| How long something takes | [durationOf](../../src/protocol/pacing.ts). The server waits for it too, see [time](../protocol/messages-and-time.md#time) |
+| How long something takes | [playTime](../../src/protocol/pacing.ts), in beats. The server waits for it too, see [time](../protocol/messages-and-time.md#time) |
+| How the table moves with the music | [#dance](../../src/client/game/stage.ts) |
 | Shouts, sparks, beams, confetti, screen shake | [play](../../src/client/game/stage.ts), [Fx](../../src/client/game/fx.ts) |
 | The stripe when a skill is used, where its girl stands and how large she is | [#cutIn](../../src/client/game/stage.ts), [cutIn](../../src/client/game/art/cutins.ts) |
 | A battle | [#battleSigns](../../src/client/game/stage.ts), [#fight](../../src/client/game/stage.ts) |
@@ -196,7 +242,12 @@ landed, however slow the device. A log line appears when its event is over, and 
 | The maid's dash, where the card floats, what each blow does to it, the pictures in which everything stands still | [Maid](../../src/client/game/maid.ts), [#parry](../../src/client/game/stage.ts), [#takeApart](../../src/client/game/stage.ts) |
 | How fast the gunslinger is | [GUN_SPEED](../../src/protocol/pacing.ts), together with her beats in [EFFECTS](../../src/protocol/pacing.ts) |
 | Her shots, jumps and rolls, how often she spins her gun, what her shots do to the cards | [Gunslinger](../../src/client/game/gunslinger.ts), [#shootAway](../../src/client/game/stage.ts), [#lastShot](../../src/client/game/stage.ts) |
-| The pictures of all three, their size, Án Tử's steps | [Figure](../../src/client/game/art/figure.ts), [figures](../../src/client/assets/figures/README.md) |
+| How long each part of the string takes | [EFFECTS](../../src/protocol/pacing.ts) |
+| The string, the path of the card, where Đoạt Mệnh's girl stands | [Grappler](../../src/client/game/grappler.ts), [#snatch](../../src/client/game/stage.ts), [throwSpot](../../src/client/game/layout.ts) |
+| How long each part of the shot at a card takes | [EFFECTS](../../src/protocol/pacing.ts) |
+| Where Giả Kim Thuật's girl stands, the orb, the explosion, the way to the deck, her hair | [blastSpot](../../src/client/game/layout.ts), [Chemist](../../src/client/game/chemist.ts), [#blast](../../src/client/game/stage.ts) |
+| When she makes room for others | [#keepChemist](../../src/client/game/stage.ts) |
+| The pictures of all five, their size, Án Tử's steps | [Figure](../../src/client/game/art/figure.ts), [figures](../../src/client/assets/figures/README.md) |
 | Biến Hình's cast, the look of the ace | [#conjure](../../src/client/game/stage.ts), [starFace](../../src/client/game/art/cards.ts), [#glitter](../../src/client/game/cardView.ts) |
 | Pictures of a chain, a butterfly, a wand, a talisman and a knot | [props.ts](../../src/client/game/art/props.ts) |
 | A minigame: curtain, title, countdown | [Show](../../src/client/game/minigame/show.ts) |
@@ -225,6 +276,10 @@ landed, however slow the device. A log line appears when its event is over, and 
 - **Owner:** Chí Mạng's maid dashes to the middle and stops the card, with frozen pictures of the impact. She stands there while the
   player is asked, does her whole series of blows if they say yes, and the card is thrown to the target. The owner supplied her pictures.
 - **Owner:** she fights twice as fast as she was drawn. She stands and breathes at the speed she was drawn.
+- **Owner:** Đoạt Mệnh's girl throws a magic string, ties up the card and sends it to its new owner in a straight line, without an arc. The
+  string does not reel it in. The speed is the owner's as well, and final: it does not get faster like that of the maid. For the beat of the music there is only a wait
+  before it and a rest after it. The owner supplied her
+  pictures, the times and the path.
 - **Owner:** Án Tử and the maid are equally tall. They can be on the table together, and on a phone a difference is easy to see.
 - **Owner:** Quyết Đấu's gunslinger comes after the mask is off and stands there while her player decides about Cuồng Nộ. A card they get
   rid of she shoots away with the first shot of her series. She shoots whenever they win, in the first battle and in the second.
@@ -233,6 +288,17 @@ landed, however slow the device. A log line appears when its event is over, and 
 - She is as tall as the other two and fights twice as fast as she was drawn, like the maid.
 - She does the same in a duel, where nobody has asked for anything else.
 - The host's cards come back after her shot. They are still the host's hand for the battles that follow.
+- **Owner:** she also stops a card that somebody draws, like the maid: she shows up, and the card is tied up. If both could, the game decides who
+  is first. The maid stops it, jumps away, and then the card is tied up, or the other way round.
+- **Owner:** pieces fly, the card shakes, and a slight flash goes over the table when her string closes and when it bursts.
+- While her player chooses what to steal she waits next to them like Án Tử and the gunslinger, and she is as tall as they are.
+- She stops every hit too, whether her player wants to be asked or not, for the same reason as the maid.
+- **Owner:** Giả Kim Thuật's girl appears when the skill is used for the first time in a turn, stands there until the turn is over, and blasts
+  the card away whenever it is used. The owner supplied her pictures, the times and the path of the card. The speed is final here as well.
+- **Owner:** she stands opposite the card and faces it, with open space above her. For the player at the top
+  that is on the right of the middle, facing left, clear of the sign of the turn and of the line that says who is being waited for.
+- She is as tall as the other girls, and so smaller than the owner drew her next to the table. The explosion has the size it had next to a card.
+- In your own turn she stands higher than the owner had her, because the question and its buttons are there.
 - Only one of the maid's frozen pictures is bright, and it is gone after a twentieth of a second. The other blows light up nothing but the card.
 - The maid stops every hit as long as there is a use left, also when her player does not want to be asked until the next turn. Staying away
   would tell the others about that switch.

@@ -5,7 +5,7 @@ export const traHang: Skill = {
   id: 'traHang',
   active: {
     choices: (g) => (g.hand().length > 0 ? { kind: 'card', cards: cardIds(g.hand()) } : null),
-    run: (g, choice) => g.returnToDeck(cardIn(choice)),
+    run: (g, choice) => g.blast(cardIn(choice)),
   },
   triggers: [
     // Passive: uses back when your turn starts, more when you are the host.

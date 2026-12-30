@@ -81,6 +81,8 @@ export class Background {
   mood: Mood = 'calm';
   /** Briefly quickens and brightens the swirl. */
   pulse = 0;
+  /** The light of the music, from 0 to 1. It does not stir anything. */
+  beat = 0;
 
   // `dynamic` makes the sprite follow when the texture changes size with the window.
   #texture = RenderTexture.create({ width: 8, height: 8, scaleMode: 'nearest', dynamic: true });
@@ -131,7 +133,7 @@ export class Background {
     u.uDark.set(this.#now[0]!);
     u.uMid.set(this.#now[1]!);
     u.uLight.set(this.#now[2]!);
-    u.uPulse = this.pulse;
+    u.uPulse = this.pulse + this.beat;
     renderer.render({ container: this.#mesh, target: this.#texture });
   }
 }

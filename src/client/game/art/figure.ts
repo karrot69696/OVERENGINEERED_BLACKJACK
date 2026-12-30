@@ -7,12 +7,18 @@ import antu from '../../assets/figures/antu.json';
 import antuUrl from '../../assets/figures/antu.webp?url';
 import chimang from '../../assets/figures/chimang.json';
 import chimangUrl from '../../assets/figures/chimang.webp?url';
+import doatmenh from '../../assets/figures/doatmenh.json';
+import doatmenhUrl from '../../assets/figures/doatmenh.webp?url';
+import giakimthuat from '../../assets/figures/giakimthuat.json';
+import giakimthuatUrl from '../../assets/figures/giakimthuat.webp?url';
+import circlesUrl from '../../assets/figures/giakimthuat-circles.webp?url';
+import explosionUrl from '../../assets/figures/giakimthuat-explosion.webp?url';
 import quyetdau from '../../assets/figures/quyetdau.json';
 import quyetdauUrl from '../../assets/figures/quyetdau.webp?url';
 import { GUN_SPEED, MAID_SPEED } from '../../../protocol/pacing.ts';
 import type { Point } from '../fx.ts';
 
-interface Picture {
+export interface Picture {
   x: number;
   y: number;
   w: number;
@@ -64,13 +70,13 @@ export class Cast<Pose extends string> {
     return AT_EASE.has(pose) ? 1 : this.#speed;
   }
 
-  /** Up to three megabytes, so it is only fetched once somebody at the table has her skill. */
+  /** Up to five megabytes, so it is only fetched once somebody at the table has her skill. */
   load(): Promise<Record<Pose, Texture[]> | null> {
     return (this.#art ??= (async () => {
-      const image = new Image();
-      image.src = this.#url;
-      await image.decode();
-      const source = new ImageSource({ resource: image, scaleMode: 'linear' });
+      const file = await fetch(this.#url);
+      if (!file.ok) throw new Error(`${this.#url}: ${file.status}`);
+      // Unpacked away from the page, unlike an <img>, which would hold everything up for as long as that takes.
+      const source = new ImageSource({ resource: await createImageBitmap(await file.blob()), scaleMode: 'linear' });
       const cut = ({ x, y, w, h }: Picture): Texture => new Texture({ source, frame: new Rectangle(x, y, w, h) });
       const poses = Object.entries(this.pictures) as [Pose, readonly Picture[]][];
       return Object.fromEntries(poses.map(([pose, list]) => [pose, list.map(cut)])) as Record<Pose, Texture[]>;
@@ -99,6 +105,17 @@ export const ANTU = new Cast(antu, antuUrl, TALL);
 export const MAID = new Cast(chimang, chimangUrl, 313, MAID_SPEED);
 /** Quyết Đấu's gunslinger. `combo` is gun spin, turn, two shots, roll, third shot and back jump. `fire` is what comes out of her gun. */
 export const GUN = new Cast(quyetdau, quyetdauUrl, 399, GUN_SPEED);
+/** Đoạt Mệnh's girl. `cast`, `yank` and `low` are one picture each, and the rest belongs to her string. `left` and `top` of those only say what was cut off. */
+export const GRAPPLER = new Cast(doatmenh, doatmenhUrl, 408);
+/**
+ * Giả Kim Thuật's chemist, without her pigtails: `tail` is one of them, and they swing by themselves. `cast_` are one picture each, `orb` is the one in her
+ * hand and `orbfly` the one that she charges and shoots. `left` and `top` of what is not her only say what was cut off. The circles behind
+ * her and the explosion have large files of their own, and she does not wait for them.
+ */
+const { circles, explosion, ...chemist } = giakimthuat;
+export const CHEMIST = new Cast(chemist, giakimthuatUrl, 398);
+export const CIRCLES = new Cast({ circles }, circlesUrl, 398);
+export const EXPLOSION = new Cast({ explosion }, explosionUrl, 398);
 
 export class Figure<Pose extends string> {
   readonly root = new Container({ eventMode: 'none' });
@@ -217,13 +234,10 @@ export class Walker extends Figure<keyof typeof antu> {
     super.idle(age);
   }
 
-  /** One more bit of the way. Her legs go by the distance and not by the clock, so her feet never slide. True when one of them lands. */
-  step(distance: number, pixel: number): boolean {
+  /** One more bit of the way. Her legs go by the distance and not by the clock, so her feet never slide. */
+  step(distance: number, pixel: number): void {
     const count = ANTU.pictures.walk.length;
-    const before = Math.floor((this.#walked / STRIDE) * count);
     this.#walked += distance / ANTU.size(pixel);
-    const now = Math.floor((this.#walked / STRIDE) * count);
-    this.show('walk', now % count);
-    return Math.floor(now / 4) > Math.floor(before / 4); // the first and the fifth picture
+    this.show('walk', Math.floor((this.#walked / STRIDE) * count) % count);
   }
 }

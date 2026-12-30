@@ -24,7 +24,7 @@ export function describe(e: TableEvent, name: (seat: Seat) => string): { text: s
       return line(vi.log.saved(name(e.seat)));
     case 'cardReturned':
       if (e.reason === 'rage') return line(vi.log.raged(name(e.seat)));
-      if (e.reason !== 'skill') return null;
+      if (e.reason !== 'skill' && e.reason !== 'blast') return null;
       return line((e.to === 'top' ? vi.log.placed : vi.log.returned)(name(e.seat)));
     case 'cardMoved':
       return line(e.stolen ? vi.log.robbed(name(e.to), name(e.from)) : vi.log.moved(name(e.from), name(e.to)));

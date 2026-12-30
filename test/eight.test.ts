@@ -598,7 +598,8 @@ describe('Biến Hình', () => {
     const before = m.table.deckCount;
     m.takeOutput();
     say(m, 1, skill(m.table.seats[1]!.hand[2]!.id));
-    expect(kinds(m)).toContain('fakeBroken');
+    const broken = events(m).find((e) => e.t === 'fakeBroken')!;
+    expect('blast' in broken).toBe(id === 'traHang'); // only one of them shoots at it
     expect([hand(m, 1), m.table.deckCount, m.state.deck.length, wholePack(m)]).toEqual(['5H 6H', before, before, 52]);
   });
 });

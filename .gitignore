@@ -5,4 +5,8 @@ dist/
 *.log
 .DS_Store
 coverage/
+sound-lab.html
+sound-lab-sounds/
+sound-lab-examples.zip
+sound-lab-fixes/
 .claude/settings.local.json

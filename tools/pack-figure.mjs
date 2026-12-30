@@ -10,9 +10,15 @@
  *
  * A figure who moves about has `sheets` with `cells`, a list of `frames` that says how far she has gone in each (`x`), and `clips`.
  * Of those, `combo` is taken. Her gunfire is a layer of its own, `muzzle_fx`, and becomes an animation called `fire`.
+ *
+ * A figure with things that are drawn between her and a card has one `body` sheet with named frames, and `effects`: either one
+ * picture (`size`), or a sheet of them (`cell`, `columns`, `frames`). The frames of `idle` and `blink` become one animation, every other frame one
+ * with a single picture, and every effect one of its own.
+ * How far an effect lies from its own middle is not said there, so `left` and `top` are what was cut off. An effect that comes as a .webp is
+ * compressed already. It is copied as it is, to a file of its own, and its places are those in that file.
  */
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const [folder, name] = process.argv.slice(2);
@@ -22,6 +28,21 @@ const about = JSON.parse(readFileSync(join(folder, readdirSync(folder).find((f) 
 
 /** Both ways of writing it down as one: every animation with its sheet, and the sequences made out of them. */
 function read() {
+  if (about.body) {
+    const { body, effects, idle, pivot_px: pivot } = about;
+    const cell = ({ index, rect: [x, y, w, h] }, ms = 0) => ({ index, x, y, w, h, ms });
+    const of = (frames) => ({ file: body.file, width: about.cell_size[0] * body.columns, pivot, frames });
+    const still = [...idle.frames, idle.blink.frame];
+    const sheets = {
+      idle: of(still.map((i) => cell(body.frames[i], idle.frame_ms))),
+      ...Object.fromEntries(body.frames.filter((f) => !still.includes(f.index)).map((f) => [f.name, of([cell(f)])])),
+      ...Object.fromEntries(Object.entries(effects).map(([name, { file, size, cell: one = size, columns = 1, frames = 1, frame_ms: ms }]) => [name, {
+        file, width: one[0] * columns, pivot: [0, 0], alone: file.endsWith('.webp'),
+        frames: Array.from({ length: frames }, (_, index) => cell({ index, rect: [(index % columns) * one[0], Math.floor(index / columns) * one[1], ...one] }, ms)),
+      }])),
+    };
+    return { sheets, shown: Object.keys(sheets) };
+  }
   if (!about.sheets) {
     const { animations, full_combo: combo } = about;
     const sheets = Object.entries(animations).map(([name, a]) => [name, {
@@ -82,6 +103,10 @@ const lineOf = (f, line) => {
 const same = (a, b) => ['left', 'top', 'w', 'h'].every((k) => a.box[k] === b.box[k]) && Array.from({ length: a.box.h }, (_, i) => i).every((i) => lineOf(a, i).equals(lineOf(b, i)));
 const kept = [];
 for (const f of frames) {
+  if (sheets[f.animation].alone) {
+    [f.first, f.x, f.y] = [f, f.from.x + f.box.left, f.from.y + f.box.top];
+    continue;
+  }
   f.first = kept.find((k) => same(k, f)) ?? f;
   if (f.first === f) kept.push(f);
 }
@@ -102,6 +127,7 @@ const height = lay(WIDTH);
 const sheet = Buffer.alloc(WIDTH * height * 4);
 for (const f of kept) for (let line = 0; line < f.box.h; line++) lineOf(f, line).copy(sheet, ((f.y + line) * WIDTH + f.x) * 4);
 const png = run('ffmpeg', ['-v', 'fatal', '-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${WIDTH}x${height}`, '-i', '-', '-frames:v', '1', '-f', 'image2pipe', '-c:v', 'png', '-'], sheet);
+for (const [animation, { file, alone }] of Object.entries(sheets)) if (alone) copyFileSync(join(folder, file), `${out}-${animation}.webp`);
 writeFileSync(`${out}.webp`, run('cwebp', ['-quiet', '-lossless', '-z', '9', '-o', '-', '--', '-'], png));
 
 /** `x y w h`: where it is in the picture. `left top`: how far that is from the point she stands on. */

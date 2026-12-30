@@ -4,7 +4,7 @@
  * She sees to herself and says where the card is. The table does the rest, see `Stage`.
  */
 import { Container, Sprite, Texture } from 'pixi.js';
-import { EFFECTS } from '../../protocol/pacing.ts';
+import { EFFECTS, LATE } from '../../protocol/pacing.ts';
 import { Figure, MAID, Shadows, type Way } from './art/figure.ts';
 import { SKILL_COLOUR } from './art/icons.ts';
 import { sunburst } from './art/light.ts';
@@ -70,10 +70,16 @@ export class Maid {
   #home: Point = { x: 0, y: 0 };
   #stand: Point = { x: 0, y: 0 };
 
-  /** `waiting`: for somebody who comes back to the table while she stands there. */
-  constructor(card: number, calm: boolean, waiting: boolean) {
+  readonly #late: Point | null;
+
+  /**
+   * `waiting`: for somebody who comes back to the table while she stands there. `late` is where the card is, when it does not come
+   * from the deck. Then she has less time.
+   */
+  constructor(card: number, calm: boolean, waiting: boolean, late: Point | null = null) {
     this.card = card;
     this.#calm = calm;
+    this.#late = late;
     this.root.addChild(this.#night, this.#rays, this.#her.root, ...this.#glint);
     if (waiting) [this.#deed, this.#age] = ['caught', 60];
   }
@@ -146,16 +152,16 @@ export class Maid {
   }
 
   #dash(age: number): void {
-    const t = 1 - (1 - part(age, 0, DASH)) ** 3;
+    const t = 1 - (1 - part(age, 0, this.#late ? LATE / 1000 - 0.05 : DASH)) ** 3;
     const { x, y } = this.#home;
     this.#her.place({ x: lerp(x, this.#stand.x, t), y: lerp(y, this.#stand.y, t) }, x <= this.#stand.x ? 1 : -1, this.#pixel);
     this.#her.show('rising', 0);
     this.root.alpha = part(age, 0, 0.08);
     if (t < 0.97) this.#shadows.drop(this.#time);
-    // It comes from the deck, and is where her blade will be just when she swings.
-    const from = deckSpot(this.#bounds);
+    // Wherever it comes from, it is where her blade will be just when she swings.
+    const from = this.#late ?? deckSpot(this.#bounds);
     this.#hang(CONTACT, 1);
-    const u = part(age, 0.04, 0.56);
+    const u = this.#late ? part(age, 0.12, LATE / 1000) : part(age, 0.04, 0.56);
     this.spot.x = lerp(from.x, this.spot.x, u);
     this.spot.y = lerp(from.y, this.spot.y, smooth(u));
   }

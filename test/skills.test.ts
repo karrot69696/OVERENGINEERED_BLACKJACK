@@ -18,6 +18,48 @@ describe('Giả Kim Thuật', () => {
     expect(hand(m, 0)).toBe('8S 2S');
   });
 
+  it('has the chemist on the table from the first use until the turn is over', () => {
+    const m = rig({ hands: ['TS 8S', 'TH 6H', 'TD KD', 'TC 9C'], next: '2S 3S', skills: ['traHang', 'traHang', 'hackNao', 'traHang'] });
+    expect(m.table.chemist).toBeNull();
+    m.takeOutput();
+    for (const card of ['TS', '8S']) {
+      say(m, 0, skill(cardId(m, 0, card)));
+      expect(events(m)).toMatchObject([{ t: 'skillUsed', skill: 'traHang' }, { t: 'cardReturned', to: 'bottom', reason: 'blast' }]);
+      expect(m.table.chemist).toBe(0);
+      expect(Match.restore(structuredClone(m.save())).table.chemist).toBe(0);
+      for (const viewer of [0, 1, 2, 3, 4]) expect(viewOf(m.state, viewer).chemist).toBe(0);
+    }
+    say(m, 0, hit);
+    expect(m.table.chemist).toBe(0);
+    say(m, 0, stand);
+    expect(m.table.chemist).toBeNull(); // the next one has the same skill, but has not used it
+    say(m, 1, skill(cardId(m, 1, 'TH')));
+    expect(m.table.chemist).toBe(1);
+  });
+
+  it('has her there for the battles of the host as well, and for nobody in the next round', () => {
+    const m = rig({ hands: ['TS 8S', 'TH 6H', 'TD KD', 'TC 9C'], next: '2C', skills: ['hackNao', 'hackNao', 'hackNao', 'traHang'] });
+    for (const seat of [0, 1, 2]) say(m, seat, stand);
+    say(m, 3, hit);
+    say(m, 3, skill(cardId(m, 3, '2C')));
+    for (const foe of [0, 1]) {
+      say(m, 3, battle(foe));
+      expect(m.table.chemist).toBe(3);
+    }
+    say(m, 3, battle(2));
+    expect(m.table.chemist).toBeNull();
+  });
+
+  it('has called her in vain when Tố Giác cancels it, and she stays', () => {
+    const m = rig({ hands: ['TS 8S', 'TH 6H', 'TD KD', 'TC 9C'], next: '2H', skills: ['traHang', 'batBai', 'hackNao', 'traHang'] });
+    say(m, 1, pickCard(cardId(m, 1, '2H'))); // the third card it was dealt
+    m.takeOutput();
+    say(m, 0, skill(cardId(m, 0, 'TS')));
+    say(m, 1, pickCard(cardId(m, 1, '6H')));
+    expect(kinds(m)).toContain('skillCancelled');
+    expect([hand(m, 0), m.table.chemist]).toEqual(['TS 8S', 0]);
+  });
+
   it('gains 3 as host, and runs out', () => {
     const m = rig({ hands: ['TS 8S', 'TH 6H', 'TD KD', 'TC 9C'], skills: ['beLai', 'hackNao', 'latKeo', 'traHang'] });
     for (const s of [0, 1, 2]) say(m, s, stand);
@@ -224,15 +266,49 @@ describe('Chí Mạng', () => {
       expect(m.asks).toMatchObject([{ seat: 0, kind: 'action' }]);
     });
 
-    it('while Đoạt Mệnh is asked first, wherever that takes it', () => {
-      const { m, id } = drawn(['traHang', 'latKeo', 'beLai', 'traHang']);
-      expect(kinds(m)).toEqual(['cardDrawn', 'cardPeeked', 'cardParried']);
-      say(m, 1, pickCard(cardId(m, 1, '6H')));
-      expect([hand(m, 0), hand(m, 1)]).toEqual(['TS 6S 6H', 'TH 7S']);
-      expect(m.table.parry).toEqual({ by: 2, cardId: id });
-      expect(m.asks).toMatchObject([{ seat: 2, skill: 'beLai', about: { seat: 1, cardId: id }, choices: { seats: [0, 3] } }]);
-      say(m, 2, pass);
-      expect(m.table.parry).toBeNull();
+    it('when Đoạt Mệnh, who was asked first, has let it go or taken it', () => {
+      for (const takes of [false, true]) {
+        const { m, id } = drawn(['traHang', 'latKeo', 'beLai', 'traHang']);
+        const by = { by: 1, cardId: id };
+        expect(kinds(m)).toEqual(['cardDrawn', 'cardPeeked', 'cardTied']);
+        expect([m.table.tied, m.table.parry]).toEqual([by, null]); // only one of them at a time
+        for (const viewer of [0, 1, 2, 3, 4]) expect(viewOf(m.state, viewer).tied).toEqual(by);
+        say(m, 1, takes ? pickCard(cardId(m, 1, '6H')) : pass);
+        expect(events(m)).toMatchObject([
+          ...(takes ? [{ t: 'skillUsed' }, { t: 'cardsSwapped' }] : [{ t: 'cardReleased', seat: 1, cardId: id }]),
+          { t: 'cardParried', seat: 2, cardId: id, late: true },
+        ]);
+        expect([hand(m, 0), hand(m, 1)]).toEqual(takes ? ['TS 6S 6H', 'TH 7S'] : ['TS 6S 7S', 'TH 6H']);
+        expect([m.table.tied, m.table.parry]).toEqual([null, { by: 2, cardId: id }]);
+        expect(m.asks).toMatchObject([{ seat: 2, skill: 'beLai', about: { seat: takes ? 1 : 0, cardId: id }, choices: { seats: takes ? [0, 3] : [1, 3] } }]);
+        say(m, 2, pass);
+        expect(m.table.parry).toBeNull();
+      }
+    });
+
+    it('and Đoạt Mệnh ties it up when she has let it go or sent it to somebody else', () => {
+      for (const to of [null, 3, 2] as const) {
+        const { m, id } = drawn(['traHang', 'beLai', 'latKeo', 'traHang']);
+        expect(kinds(m)).toEqual(['cardDrawn', 'cardPeeked', 'cardParried']);
+        say(m, 1, to === null ? pass : pickSeat(to));
+        const next = events(m).slice(to === null ? 1 : 2);
+        if (to === 2) {
+          expect(next.map((e) => e.t)).not.toContain('cardTied'); // it is with them already
+          continue;
+        }
+        expect(next).toEqual([{ t: 'cardTied', seat: 2, cardId: id, late: true }]);
+        expect(m.asks).toMatchObject([{ seat: 2, skill: 'latKeo', about: { seat: to ?? 0, cardId: id } }]);
+        say(m, 2, pass);
+        expect([m.table.tied, m.table.parry]).toEqual([null, null]);
+      }
+    });
+
+    it('and it is not tied up by somebody who has no use left, or nothing to give for it', () => {
+      for (const prepare of [(m: Match) => (m.table.seats[1]!.uses = 0), (m: Match) => (m.table.seats[1]!.hand = [])]) {
+        const { m } = drawn(['traHang', 'latKeo', 'hackNao', 'traHang'], prepare);
+        expect(kinds(m)).toEqual(['cardDrawn', 'cardPeeked']);
+        expect(m.asks).toMatchObject([{ seat: 0, kind: 'action' }]);
+      }
     });
 
     it.each([['another card', 1, 'TD'], ['that very card', 0, '7S']] as const)('and lets go when Tố Giác gives up %s to cancel it', (_, by, given) => {

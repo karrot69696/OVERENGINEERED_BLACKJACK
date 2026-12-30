@@ -367,6 +367,19 @@ describe('its disguise', () => {
     expect(asked(m)).toEqual([[1, 'action']]);
   });
 
+  it('as Đoạt Mệnh ties a card up like the real one, and lets it go', () => {
+    const m = start('liDon', 'latKeo');
+    say(m, 0, stand);
+    m.takeOutput();
+    say(m, 1, hit);
+    const out = m.takeOutput();
+    const { cardId: id } = out[0]!.event as Extract<(typeof out)[0]['event'], { t: 'cardDrawn' }>;
+    expect(out.map((o) => o.event.t)).toEqual(['cardDrawn', 'cardPeeked', 'cardTied']);
+    expect(out[2]!.views).toEqual(Array(5).fill({ t: 'cardTied', seat: 0, cardId: id })); // nothing about who she is
+    say(m, 0, pass);
+    expect(m.table.tied).toBeNull();
+  });
+
   it('as Chí Mạng knows nothing about the deck, and sends no card away', () => {
     const m = start('liDon', 'beLai');
     expect(askFor(m, 0)).toMatchObject({ kind: 'look', faces: [null, null, null], decoy: true });

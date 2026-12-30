@@ -40,6 +40,8 @@ Animations must never eat into anyone's thinking time, and the server does not s
   [Quyết Đấu](../client/table-and-animation.md#quyết-đấu) and Biến Hình, are
   lists of beats in [EFFECTS](../../src/protocol/pacing.ts), and an effect lasts as long as its beats together. Án Tử takes longer the more players she
   has to pass, never the more she hits. The server has settled everything before the first beat. It never waits for a browser, so a slow or hidden one holds nobody up.
+- Lengths are whole numbers of beats of the soundtrack, or of half ones, see [the beat](../client/sound.md#the-beat). The few events that wait
+  for a new bar are longer for the server than on screen, by the longest wait there can be.
 - The server adds up the lengths of what it has sent. A question's clock starts when those animations are over, and the
   server waits 1.5 seconds longer than the clock shows, for slow connections.
 - The rules say how long each kind of question lasts, and the room's waiting time multiplies that. When the leader changes

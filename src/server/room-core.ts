@@ -435,7 +435,7 @@ export class RoomCore {
     }
 
     state.busyUntil =
-      Math.max(now, state.busyUntil) + output.reduce((sum, { event }) => sum + durationOf(event), 0);
+      Math.max(now, state.busyUntil) + Math.ceil(output.reduce((sum, { event }) => sum + durationOf(event), 0));
     state.deadlines = Object.fromEntries(
       match.asks.map((ask) => [ask.id, state.deadlines[ask.id] ?? state.busyUntil + this.#timeFor(ask) + NETWORK_GRACE]),
     );

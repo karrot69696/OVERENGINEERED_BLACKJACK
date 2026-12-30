@@ -1,0 +1,75 @@
+/* The game's own style sheet is on this page as well, so everything here starts with sl-. */
+body {
+  display: grid;
+  grid-template: minmax(0, 1fr) auto / 230px minmax(0, 1fr);
+  height: 100vh;
+  color: var(--cream);
+  font: 14px/1.35 system-ui, sans-serif;
+}
+#lab { display: contents; }
+#scene {
+  grid-area: 1 / 2;
+  position: relative;
+  place-self: center;
+  aspect-ratio: 16 / 9;
+  width: min(100%, calc((100vh - 366px) * 16 / 9));
+  overflow: hidden;
+  transform: translateZ(0); /* what is fixed to the screen in the game is fixed to this box here */
+}
+.sl-shield { position: absolute; inset: 0; z-index: 90; }
+.sl-pointer {
+  position: absolute;
+  z-index: 80;
+  width: 18px;
+  height: 18px;
+  margin: -9px;
+  border: 3px solid var(--cream);
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--ink);
+  transition: translate 0.3s;
+}
+.sl-list { grid-area: 1 / 1 / 3 / 2; overflow-y: auto; padding: 12px 8px; background: var(--night); border-right: 1px solid var(--mauve); }
+.sl-list header { display: grid; gap: 6px; padding: 0 6px 8px; }
+.sl-list header b { font-size: 17px; }
+.sl-list header span, .sl-list h2, .sl-list small { color: var(--ash); }
+.sl-list h2 { margin: 14px 6px 4px; font-size: 12px; font-weight: 600; }
+.sl-list section button { display: flex; align-items: baseline; gap: 6px; width: 100%; padding: 4px 6px; border: 0; background: none; text-align: left; }
+.sl-list section button[aria-current='true'] { background: var(--gold); color: var(--ink); }
+.sl-list section button[aria-current='true'] small { color: inherit; }
+.sl-list small { font-size: 11px; }
+.sl-list i { margin-left: auto; padding: 0 5px; border-radius: 3px; background: var(--jade); color: var(--ink); font: 11px/1.5 system-ui; }
+.sl-desk { grid-area: 2 / 2; display: grid; gap: 8px; padding: 8px 12px 10px; }
+.sl-bench { display: grid; gap: 8px; }
+.sl-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; min-height: 30px; }
+.sl-bar label { display: flex; align-items: center; gap: 5px; white-space: nowrap; }
+.sl-list button, .sl-bar button, .sl-bar select {
+  padding: 5px 10px;
+  border: 1px solid var(--mauve);
+  border-radius: 5px;
+  background: var(--plum);
+  color: var(--cream);
+  font: inherit;
+  cursor: pointer;
+}
+.sl-list button:hover:not(:disabled, [aria-current='true']), .sl-bar button:hover:not(:disabled) { background: var(--mauve); }
+.sl-list button:disabled, .sl-bar button:disabled { opacity: 0.4; cursor: default; }
+.sl-list button:focus-visible, .sl-bar :focus-visible, .sl-empty:focus-visible { outline: 2px solid var(--sky); }
+.sl-bar input[type='range'] { width: 90px; accent-color: var(--gold); }
+.sl-bar .sl-play { font-weight: 700; color: var(--ink); }
+.sl-bar .sl-play.og, .sl-bar .sl-play.og:hover:not(:disabled) { background: var(--sky); }
+.sl-bar .sl-play.my, .sl-bar .sl-play.my:hover:not(:disabled) { background: var(--gold); }
+.sl-bar .sl-play.fix, .sl-bar .sl-play.fix:hover:not(:disabled) { background: var(--jade); }
+.sl-bar .sl-play.ost, .sl-bar .sl-play.ost:hover:not(:disabled) { background: var(--violet, #c9a7ff); }
+.sl-fix span { flex: 1; }
+.sl-play[aria-pressed='true'] { box-shadow: 0 0 0 3px var(--cream); }
+.sl-bar kbd { opacity: 0.65; font: 11px ui-monospace, monospace; }
+.sl-heard { flex: 1 1 0; display: flex; justify-content: flex-end; min-width: 0; height: 22px; overflow: hidden; } /* the latest one is always in sight */
+.sl-heard em { flex: none; margin-left: 4px; padding: 1px 6px; border-radius: 3px; background: var(--plum); color: var(--ash); font: 12px/1.5 ui-monospace, monospace; }
+.sl-heard em.this { background: var(--gold); color: var(--ink); }
+.sl-wave, .sl-empty { display: block; width: 100%; height: 120px; border-radius: 6px; background: #120c1c; touch-action: none; }
+.sl-empty { border: 2px dashed var(--mauve); color: var(--ash); font: inherit; cursor: pointer; }
+.sl-empty b, .sl-over b { color: var(--gold); }
+.sl-note { color: var(--ash); }
+.sl-over { position: fixed; inset: 0; z-index: 200; display: grid; place-content: center; gap: 8px; text-align: center; background: #1a1326e6; font-size: 28px; pointer-events: none; }
+.sl-over small { font-size: 14px; color: var(--ash); }
+.sl-list i + i { margin-left: 0; background: var(--sky); }

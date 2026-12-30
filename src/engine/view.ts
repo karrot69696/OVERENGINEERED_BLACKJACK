@@ -70,6 +70,7 @@ export function redact(e: TableEvent, viewer: number, { knownBy, table }: MatchS
     case 'matchEnded':
     case 'cardReturned':
     case 'cardParried':
+    case 'cardTied':
     case 'cardReleased':
     case 'cardsHidden':
     case 'cardBoosted':

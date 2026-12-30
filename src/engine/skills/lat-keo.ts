@@ -28,7 +28,9 @@ export const latKeo: Skill = {
         e.reason === 'hit' && e.seat !== g.me && g.hand().length > 0 && heldByOther(g, e.cardId),
       about: (e) => e.cardId,
       ask: (g) => ({ kind: 'card', cards: cardIds(g.hand()) }),
+      before: (g, e) => g.tie(e.cardId),
       run: (g, e, choice) => g.swap(cardIn(choice), e.cardId),
+      otherwise: (g) => g.letGo(),
     }),
   ],
 };

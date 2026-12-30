@@ -222,6 +222,8 @@ export class Match {
   #received = new Map<number, Answer>();
   #inbox: (TableEvent | Signal)[] = [];
   #causes = new Set<SkillId | 'hit'>();
+  /** A card that was hit, until the first question after that. It is still on its way. */
+  #inAir: number | null = null;
   #output: Emission[] = [];
 
   constructor(state: MatchState) {
@@ -273,6 +275,7 @@ export class Match {
 
   #resume(answers: Answer[]): void {
     this.#received.clear();
+    this.#inAir = null;
     const step = this.#flow.next(answers);
     this.#round = step.done
       ? []
@@ -634,6 +637,7 @@ export class Match {
       const cardId = trigger.about?.(cause);
       const about = cardId === undefined ? null : { seat: g.holderOf(cardId)!, cardId };
       const choices = trigger.ask(g, cause);
+      trigger.before?.(g, cause);
       const by = this.table.seats[seat]!.talisman;
       const paid = by === null ? null : forPay(choices, cost);
       if (by !== null && paid && !isEmpty(paid)) {
@@ -916,6 +920,7 @@ export class Match {
     const key = faceKey(face);
     knownBy[cardId] = [...new Set([seat, ...(foreseenBy[key] ?? [])])];
     delete foreseenBy[key];
+    if (reason === 'hit') this.#inAir = cardId;
     this.#emit({ t: 'cardDrawn', seat, cardId, face, reason, from });
   }
 
@@ -936,7 +941,7 @@ export class Match {
     const face = card.face!;
     const known = knownBy[cardId]!;
     delete knownBy[cardId];
-    if (card.fake) return this.#emit({ t: 'fakeBroken', seat, cardId });
+    if (card.fake) return this.#emit({ t: 'fakeBroken', seat, cardId, ...(reason === 'blast' && { blast: true }) });
     if (to === 'top') deck.push(face);
     else deck.unshift(face);
     foreseenBy[faceKey(face)] = known;
@@ -1043,6 +1048,7 @@ export class Match {
       timeModes,
 
       returnToDeck: (cardId, to = 'bottom') => returnToDeck(cardId, to, 'skill'),
+      blast: (cardId) => returnToDeck(cardId, 'bottom', 'blast'),
       draw: (count) => {
         for (let i = 0; i < count && state.deck.length > 0; i++) this.#draw(me, 'extra');
       },
@@ -1053,9 +1059,11 @@ export class Match {
         this.#learn(cardId, to);
         this.#emit({ t: 'cardMoved', from, to, cardId, face: card.face });
       },
-      parry: (cardId) => this.#emit({ t: 'cardParried', seat: me, cardId }),
+      parry: (cardId) => this.#emit({ t: 'cardParried', seat: me, cardId, ...(this.#inAir !== cardId && { late: true }) }),
+      tie: (cardId) => this.#emit({ t: 'cardTied', seat: me, cardId, ...(this.#inAir !== cardId && { late: true }) }),
       letGo: () => {
-        if (table.parry) this.#emit({ t: 'cardReleased', seat: me, cardId: table.parry.cardId });
+        const stopped = table.parry ?? table.tied;
+        if (stopped?.by === me) this.#emit({ t: 'cardReleased', seat: me, cardId: stopped.cardId });
       },
       steal: (cardId) => {
         const { seat: from, card } = findCard(table, cardId)!;

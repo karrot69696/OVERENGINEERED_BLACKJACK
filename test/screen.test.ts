@@ -5,9 +5,10 @@ import { pilotFor } from '../src/engine/minigames/pilot.ts';
 import { PLAYS } from '../src/engine/minigames/arena.ts';
 import { Race } from '../src/client/game/minigame/race.ts';
 import { Scramble } from '../src/client/game/minigame/scramble.ts';
-import type { StageView } from '../src/client/game/stage.ts';
+import type { StageView, Stop } from '../src/client/game/stage.ts';
 import { LESSON } from '../src/client/i18n/lesson.ts';
 import type { RoomView, ServerMessage, Waiting } from '../src/protocol/messages.ts';
+import { beats } from '../src/protocol/pacing.ts';
 import { newRoomState, RoomCore } from '../src/server/room-core.ts';
 import { cardId, hit, pass, pickCard, pickSeat, rig, say, show, skill, stand, trade } from './helpers.ts';
 import { dice } from './simulate.ts';
@@ -21,21 +22,28 @@ const { Lesson } = await import('../src/client/game/lesson.ts');
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
 
-/** The browser's game with a canvas that only takes notes. `caught`: every drawn card, and whose Chí Mạng is said to stop it. */
+/**
+ * The browser's game with a canvas that only takes notes. `caught`: every drawn card, and whose Chí Mạng is said to stop it.
+ * `stops`: every card that is drawn or let go, what stops it next, for whom, and after how long.
+ */
 function browser() {
   const shown: { view: StageView; table: Table }[] = [];
   const played: string[] = [];
   const caught: (Seat | null)[] = [];
+  const stops: [string, string | null, Seat | null, number | null][] = [];
   const game = new Game({
     fx: { shakeOn: false },
     speed: 1,
     landed: () => true,
-    brace: (e: { t: string }, catcher: Seat | null) => e.t === 'cardDrawn' && caught.push(catcher),
+    brace: ({ t }: { t: string }, stop: Stop | null) => {
+      if (t === 'cardDrawn') caught.push(stop?.t === 'cardParried' ? stop.seat : null);
+      if (t === 'cardDrawn' || t === 'cardReleased') stops.push([t, stop?.t ?? null, stop?.seat ?? null, stop?.due ?? null]);
+    },
     play: (e: { t: string }) => played.push(e.t),
     reset: () => {},
     show: (view: StageView) => view.table && shown.push({ view, table: structuredClone(view.table) }),
   } as never);
-  return { game, shown, played, caught };
+  return { game, shown, played, caught, stops };
 }
 
 /** One player's screen, fed by a real room. `shown` is everything the table looked like, moment by moment. */
@@ -139,7 +147,7 @@ it.each(MINIGAME_IDS)('plays %s against the room, and both count the same', asyn
 describe('what the page remembers for you', () => {
   /** One player's screen, fed by a match whose cards are known. */
   function screen(match: Match, you: Seat) {
-    const { game, caught } = browser();
+    const { game, caught, shown, stops } = browser();
     const waiting = (): Waiting => ({ asks: match.asks.filter((a) => a.seat === you), clocks: [], autoPass: false });
     const seats = ['An', 'Bình', 'Chi', 'Dung'].map((name) => ({ kind: 'human' as const, name, portrait: 'hero-1', online: true }));
     game.receive({ t: 'room', room: { playing: true, you, seats } as RoomView });
@@ -150,7 +158,7 @@ describe('what the page remembers for you', () => {
       game.receive({ t: 'events', events: match.takeOutput().flatMap((o) => o.views[you] ?? []), waiting: waiting() });
       do await vi.advanceTimersByTimeAsync(200); while (game.view.value.busy);
     };
-    return { play, caught, next: () => show(game.view.value.foresight), log: () => game.view.value.log.map((l) => l.text) };
+    return { game, shown, play, caught, stops, next: () => show(game.view.value.foresight), log: () => game.view.value.log.map((l) => l.text) };
   }
 
   it('keeps the glimpse of the deck honest while cards go on top and come from the bottom', async () => {
@@ -185,17 +193,45 @@ describe('what the page remembers for you', () => {
 
   it('tells the table that a card will be stopped before it has left the deck, also to somebody who gets to see it on the way', async () => {
     for (const you of [0, 1, 2, 3]) {
-      const m = rig({ hands: ['TS 6S', 'TH 6H', 'TD 4D', 'TC 9C'], next: '2S 2H 2D 3S', skills: ['traHang', 'latKeo', 'beLai', 'traHang'] });
+      const m = rig({ hands: ['TS 6S', 'TH 6H', 'TD 4D', 'TC 9C'], next: '2S 2H 2D 3S', skills: ['traHang', 'beLai', 'latKeo', 'traHang'] });
       const { play, caught } = screen(m, you);
       await play(0, hit);
-      expect(caught).toEqual([2]);
+      expect(caught).toEqual([1]);
       await play(1, pass);
       await play(2, pass);
       await play(0, stand);
-      m.table.seats[2]!.uses = 0;
+      m.table.seats[1]!.uses = 0;
       await play(1, hit);
-      expect(caught).toEqual([2, null]);
+      expect(caught).toEqual([1, null]);
     }
+  });
+
+  it('says who will stop a card next, the maid or the girl with the string, and when', async () => {
+    const hands = ['TS 6S', 'TH 6H', 'TD 4D', 'TC 9C'] as [string, string, string, string];
+    for (const you of [0, 1, 2, 3]) {
+      const m = rig({ hands, next: '2S 3S', skills: ['traHang', 'latKeo', 'beLai', 'traHang'], stopAtLook: true });
+      const { play, stops } = screen(m, you);
+      await play(2, pass); // has seen the top of the deck
+      stops.length = 0;
+      await play(0, hit);
+      // Đoạt Mệnh's owner gets to look at the card first.
+      expect(stops).toEqual([['cardDrawn', 'cardTied', 1, beats(you === 1 ? 3.5 : 2)]]);
+      await play(1, pass);
+      expect(stops.slice(1)).toEqual([['cardReleased', 'cardParried', 2, beats(0.5)]]); // so it stays where it is
+      await play(2, pass);
+      expect(stops.slice(2)).toEqual([['cardReleased', null, null, null]]);
+    }
+  });
+
+  it('calls her for nobody else while you choose a card to steal in your own turn', async () => {
+    const m = rig({ hands: ['TS 6S', 'TH 6H', 'TD 4D', 'TC 9C'], next: '2S', skills: ['latKeo', 'traHang', 'hackNao', 'traHang'] });
+    const { game, shown } = screen(m, 0);
+    const now = (): Seat | null => shown.at(-1)!.view.tempted;
+    expect(now()).toBeNull();
+    expect(game.press('s')).toBe(true);
+    expect(now()).toBe(0);
+    expect(game.press('Escape')).toBe(true);
+    expect(now()).toBeNull();
   });
 
   it('knows what Tiên Tri has left on the deck, while the others cannot tell any more', async () => {

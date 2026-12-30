@@ -40,7 +40,7 @@ The old names are in [REGISTRY.md](../../REGISTRY.md#skills), for whoever still 
 ## Giả Kim Thuật
 
 - One free extra use when your turn starts, three as the host. A player who is dealt a Xì dách has no turn, so gets none.
-- The table sees that a card went back, not what it was.
+- The table sees that a card went back, not what it was. A small girl [blasts it there](../client/table-and-animation.md#giả-kim-thuật).
 - Hitting again right after it counts as [the help of a skill](rules.md#points), so it cannot collect one bonus after another.
 
 ## Giao Kèo
@@ -65,6 +65,8 @@ The old names are in [REGISTRY.md](../../REGISTRY.md#skills), for whoever still 
 - For free, you see every card another player hits, even with no uses left.
 - **In your own turn** you can steal a card for **two** uses. You choose it from any other hand, mostly by its back, and give nothing for it.
   Players who have been battled and those who are out keep their cards.
+- As long as you have a use left and a card to give, every card that another player hits [is tied up in the middle](../client/table-and-animation.md#đoạt-mệnh)
+  of the table before you are asked about it, for everyone to see. It already belongs to whoever drew it.
 - If Chí Mạng sent the card elsewhere first, you can still swap for it with whoever holds it now. If it was sent to you,
   you are not asked.
 
@@ -85,7 +87,7 @@ The old names are in [REGISTRY.md](../../REGISTRY.md#skills), for whoever still 
 - You recognise those cards when someone draws them.
 - The card can go to anyone except you and whoever holds it, also to players who already stood.
 - As long as you have a use left, every card that is hit [stops in the middle](../client/table-and-animation.md#chí-mạng) of the table
-  before anyone is asked about it, for everyone to see. It already belongs to whoever drew it.
+  before you are asked about it, for everyone to see. It already belongs to whoever drew it.
 
 ## Giấu Bài
 
@@ -278,8 +280,9 @@ The old names are in [REGISTRY.md](../../REGISTRY.md#skills), for whoever still 
 
 One hit, with everything in play:
 
-1. The card is drawn. Đoạt Mệnh's owner sees it, and Chí Mạng stops it.
-2. Chí Mạng and Đoạt Mệnh are asked, in seat order from the player who drew. The card may move twice.
+1. The card is drawn, and Đoạt Mệnh's owner sees it.
+2. Chí Mạng and Đoạt Mệnh are asked, in seat order from the player who drew. Each stops the card right before its owner is asked, and the card
+   may move twice.
 3. New Xì dách and Ngũ linh hands are paid.
 4. Totals are compared with before the hit. Vùng Ký Ức's owner is asked at most once, however often the card moved.
 

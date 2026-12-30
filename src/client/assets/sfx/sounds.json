@@ -1,0 +1,212 @@
+{
+  "anhEm": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 505
+  },
+  "batBai": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 770
+  },
+  "beLai": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 175
+  },
+  "bienHinh": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 0
+  },
+  "camera": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 25
+  },
+  "card": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 5
+  },
+  "chains": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 395
+  },
+  "chemDau": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 0
+  },
+  "choVay": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 1125
+  },
+  "click": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 70
+  },
+  "coin": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 330
+  },
+  "count": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 0
+  },
+  "crown": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 0
+  },
+  "error": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 0
+  },
+  "flip": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 45
+  },
+  "gunSpin": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 5
+  },
+  "hackNao": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 770
+  },
+  "hit": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 90
+  },
+  "hover": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 0
+  },
+  "jackpot": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 0
+  },
+  "join": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 20
+  },
+  "khoMau": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 1110
+  },
+  "liDon": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 205
+  },
+  "lose": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 90
+  },
+  "parry": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 120
+  },
+  "quyNhap": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 75
+  },
+  "shot": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 0
+  },
+  "shuffle": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 765
+  },
+  "slash": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 95
+  },
+  "sparkle": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 880
+  },
+  "step": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 5
+  },
+  "suyLuan": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 1055
+  },
+  "thud": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 10
+  },
+  "tick": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 0
+  },
+  "tie": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 90
+  },
+  "tienTri": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 0
+  },
+  "traHang": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 1145
+  },
+  "turn": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 150
+  },
+  "unmask": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 205
+  },
+  "warn": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 0
+  },
+  "whoosh": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 15
+  },
+  "yourTurn": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 0
+  }
+}

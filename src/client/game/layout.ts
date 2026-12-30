@@ -98,7 +98,52 @@ export function guardSpot(place: Place, b: Bounds): Point & { way: 1 | -1 } {
   return { x, y, way: place === 'left' || place === 'top' ? 1 : -1 };
 }
 
-/** Where she stands in the second battle: between the two hands. */
+/** Đoạt Mệnh's girl waits there too, but your right neighbour's cards would hide her face, and those may be what you are choosing from. */
+export function thiefSpot(place: Place, b: Bounds): Point & { way: 1 | -1 } {
+  const { x, y, way } = guardSpot(place, b);
+  return { x: place === 'me' ? x - 36 : x, y, way };
+}
+
+/**
+ * Where Đoạt Mệnh's girl stands to throw her string at a card: across the table from it, with room for the string, and above your
+ * own cards. It goes from one place to another, and she keeps out of its way.
+ */
+export function throwSpot(from: Place, to: Place, card: Point, b: Bounds): Point & { way: 1 | -1 } {
+  const y = arena(b).y + 88;
+  if (from === 'right') return { x: b.w * 0.386, y, way: 1 };
+  if (from === 'left') return { x: b.w * 0.621, y, way: -1 };
+  const way = to === 'left' || (from === 'me' && to === 'top') ? -1 : 1;
+  const x = card.x - way * (from === 'me' ? 171 : 130);
+  return { x: clamp(x, b.left + 60, b.w - b.right - 60), y, way };
+}
+
+/** Where she stands with a card that somebody has just hit, as high up as the maid would, and where it hangs: below the cards at the top, and away from those at the sides. */
+export function tieSpot(way: 1 | -1, b: Bounds): { stand: Point & { way: 1 | -1 }; card: Point } {
+  const { y } = maidSpot(b);
+  const x = b.w / 2 + (way > 0 ? 62 : -14);
+  return { stand: { x: x - way * 150, y, way }, card: { x, y: y - 50 } };
+}
+
+/**
+ * Where Giả Kim Thuật's chemist stands for a whole turn: across the table from her player's cards, with room above her for the orb. In your
+ * own turn she stands above the question, and to the left, because whoever stops a card stands in the middle.
+ * `lesson`: nobody sits on either side, and the coach talks where she would stand.
+ */
+export function blastSpot(place: Place, b: Bounds, lesson: boolean): Point & { way: 1 | -1 } {
+  const y = arena(b).y + 88;
+  switch (place) {
+    case 'me':
+      return { ...(lesson ? { x: b.w * 0.72, way: -1 } : { x: Math.max(b.left + 180, b.w * 0.245), way: 1 }), y: Math.min(b.h - 164, y) };
+    case 'right':
+      return { x: Math.max(b.w / 2 + 84, b.w * 0.597), y, way: 1 };
+    case 'left':
+      return { x: b.w * 0.66, y, way: -1 };
+    case 'top':
+      return { x: b.w * 0.69, y, way: -1 }; // the sign of the turn and the waiting line are in the middle
+  }
+}
+
+/** Where the gunslinger stands in the second battle: between the two hands. */
 export const duelSpot = (b: Bounds): Point => ({ x: b.w / 2, y: arena(b).y + 88 });
 
 export const deckSpot = (b: Bounds): Point => ({ x: b.w - b.right - 26, y: 34 });

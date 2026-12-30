@@ -91,10 +91,14 @@ export interface Table {
   tags: Tag[];
   /** Chí Mạng: a card that somebody has just hit and does not get yet, because `by` may still send it elsewhere. It counts as theirs. */
   parry: { by: Seat; cardId: number } | null;
+  /** Đoạt Mệnh: the same, on a string, because `by` may still swap for it. There is never one of each. */
+  tied: { by: Seat; cardId: number } | null;
   /** Án Tử: whose scythe is waiting for the host's first battle. */
   scythe: Seat | null;
   /** Quyết Đấu's gunslinger stands next to this player, until the battle or duel that she has come for is decided. */
   gun: Seat | null;
+  /** Giả Kim Thuật's chemist stands on the table for this player, from the first time they use her in a turn until it is over. */
+  chemist: Seat | null;
   /** What it has cut off, face-up in the middle. */
   severed: { by: Seat; cards: TableCard[] } | null;
   /** The host's first battle has begun, or somebody backed out of it. */
@@ -172,7 +176,7 @@ export type TableEvent =
   // Cards
   /** `from` is null for a card that was dug out of the deck. */
   | { t: 'cardDrawn'; seat: Seat; cardId: number; face: Face | null; reason: DrawReason; from: DeckEnd | null }
-  | { t: 'cardReturned'; seat: Seat; cardId: number; to: DeckEnd; reason: 'skill' | 'trade' | 'rewind' | 'rematch' | 'rage' }
+  | { t: 'cardReturned'; seat: Seat; cardId: number; to: DeckEnd; reason: 'skill' | 'blast' | 'trade' | 'rewind' | 'rematch' | 'rage' }
   /** `stolen` by whoever has it now. Otherwise somebody else sent it there. */
   | { t: 'cardMoved'; from: Seat; to: Seat; cardId: number; face: Face | null; stolen?: true }
   /** `open` is the one of the two that everyone gets to see. */
@@ -189,11 +193,16 @@ export type TableEvent =
   | { t: 'cardFated'; seat: Seat; cardId: number }
   | { t: 'cardVoided'; seat: Seat; cardId: number }
   | { t: 'fakeAdded'; seat: Seat; cardId: number; face: Face }
-  /** Instead of going into the deck. */
-  | { t: 'fakeBroken'; seat: Seat; cardId: number }
-  // Chí Mạng
-  /** `seat` may send this card elsewhere, so it stops in the middle of the table. In a disguise too, or its absence would tell. */
-  | { t: 'cardParried'; seat: Seat; cardId: number }
+  /** Instead of going into the deck. `blast`: Giả Kim Thuật's chemist has hit it. */
+  | { t: 'fakeBroken'; seat: Seat; cardId: number; blast?: true }
+  // Chí Mạng and Đoạt Mệnh
+  /**
+   * `seat` may send this card elsewhere, so it stops in the middle of the table. In a disguise too, or its absence would tell.
+   * `late`: it does not come straight from the deck, because somebody else has been asked about it first.
+   */
+  | { t: 'cardParried'; seat: Seat; cardId: number; late?: true }
+  /** `seat` may swap for it. */
+  | { t: 'cardTied'; seat: Seat; cardId: number; late?: true }
   /** They will not, or cannot any more. It goes on to whoever has it by now. */
   | { t: 'cardReleased'; seat: Seat; cardId: number }
   // Skills
@@ -265,8 +274,10 @@ export function emptyTable(seatCount: number): Table {
     pool: null,
     tags: [],
     parry: null,
+    tied: null,
     scythe: null,
     gun: null,
+    chemist: null,
     severed: null,
     fought: false,
     minigame: null,
@@ -328,8 +339,10 @@ export function applyEvent(table: Table, e: TableEvent): void {
       table.pool = null;
       table.tags = [];
       table.parry = null;
+      table.tied = null;
       table.scythe = null;
       table.gun = null;
+      table.chemist = null;
       table.severed = null;
       table.fought = false;
       table.minigame = null;
@@ -365,10 +378,12 @@ export function applyEvent(table: Table, e: TableEvent): void {
       for (const s of table.seats) if (s.status === 'acting') s.status = 'waiting';
       table.phase = e.seat === table.host ? 'host' : 'players';
       table.turn = e.seat;
+      table.chemist = null;
       table.seats[e.seat]!.status = 'acting';
       break;
     case 'stood':
       table.seats[e.seat]!.status = 'stood';
+      if (table.chemist === e.seat) table.chemist = null;
       break;
     case 'battleResolved':
       table.seats[e.foe]!.battled = true;
@@ -388,6 +403,7 @@ export function applyEvent(table: Table, e: TableEvent): void {
     case 'roundEnded':
       table.phase = 'ended';
       table.turn = null;
+      table.chemist = null;
       break;
     case 'matchEnded':
       table.winner = e.winner;
@@ -407,14 +423,19 @@ export function applyEvent(table: Table, e: TableEvent): void {
     case 'cardParried':
       table.parry = { by: e.seat, cardId: e.cardId };
       break;
+    case 'cardTied':
+      table.tied = { by: e.seat, cardId: e.cardId };
+      break;
     case 'cardReleased':
       table.parry = null;
+      table.tied = null;
       break;
     case 'cardsSwapped': {
       const a = take(hand(e.a.seat), e.a.cardId);
       const b = take(hand(e.b.seat), e.b.cardId);
       lay(hand(e.b.seat), a, e.a.face, a.id === e.open);
       lay(hand(e.a.seat), b, e.b.face, b.id === e.open);
+      if (table.tied?.cardId === e.b.cardId) table.tied = null;
       break;
     }
     case 'cardsRevealed':
@@ -469,6 +490,9 @@ export function applyEvent(table: Table, e: TableEvent): void {
       take(hand(e.seat), e.cardId);
       break;
     case 'skillUsed':
+      table.seats[e.seat]!.uses = e.uses;
+      if (e.skill === 'traHang') table.chemist = e.seat;
+      break;
     case 'usesGained':
       table.seats[e.seat]!.uses = e.uses;
       break;

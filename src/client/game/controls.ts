@@ -92,6 +92,11 @@ export class Controls {
     return this.#mode === 'skill' && 'choices' in ask.skill ? ask.skill.choices : null;
   }
 
+  /** The skill you are choosing something for in your own turn, before anybody else knows. */
+  get trying(): SkillId | null {
+    return this.#ask?.kind === 'action' && this.#mode === 'skill' ? onHand(this.#table!.seats[this.#ask.seat]!).skill : null;
+  }
+
   /** Somebody in disguise is being asked. Whatever costs a use is only there for the looks of it. */
   get #fake(): boolean {
     const ask = this.#ask;

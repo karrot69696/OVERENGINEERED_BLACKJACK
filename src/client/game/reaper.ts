@@ -5,7 +5,6 @@
  */
 import { Container, Sprite } from 'pixi.js';
 import { EFFECTS } from '../../protocol/pacing.ts';
-import { sfx } from '../audio/sfx.ts';
 import { ANTU, LUNGE, SLAM, Walker, type Way } from './art/figure.ts';
 import { butterfly, chain } from './art/props.ts';
 import type { Point } from './fx.ts';
@@ -128,7 +127,7 @@ export class Reaper {
     if (t < 1) {
       const dx = end.x - start.x;
       this.#her.place(here, Math.abs(dx) < 4 ? this.#her.way : dx > 0 ? 1 : -1, pixel);
-      if (this.#her.step(far, pixel)) sfx.play('step');
+      this.#her.step(far, pixel);
     } else {
       this.#her.place(end, end.way, pixel);
       this.#her.idle(age - there);

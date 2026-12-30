@@ -74,13 +74,17 @@ export interface Ctx {
   timeModes(): Mode[];
 
   returnToDeck(cardId: number, to?: DeckEnd): void;
+  /** The same, to the bottom, but Giả Kim Thuật's chemist blasts it there. */
+  blast(cardId: number): void;
   /** Hands the owner cards from the top of the deck. Nobody can react to these. */
   draw(count: number): void;
   swap(myCardId: number, theirCardId: number): void;
   move(cardId: number, to: Seat): void;
   /** Stops a card in the middle of the table until it moves on, or until `letGo`. That changes nothing about whose it is. */
   parry(cardId: number): void;
-  /** Nothing to do if no card has been stopped. */
+  /** The same, on Đoạt Mệnh's string. */
+  tie(cardId: number): void;
+  /** Nothing to do if the owner has not stopped a card. */
   letGo(): void;
   /** Somebody else's card, for the owner. */
   steal(cardId: number): void;
@@ -164,6 +168,8 @@ interface Reaction<Cause> {
   cost?(choice?: Choice): number;
   /** At most once a round. */
   once?: true;
+  /** What the table sees right before the owner is asked, whoever answers for them. If nothing comes of it, `otherwise` has to undo it. */
+  before?(g: Ctx, cause: Cause): void;
   run(g: Ctx, cause: Cause, choice?: Choice): Flow | void;
   /** When nothing came of it: the condition did not hold, the owner let it pass, or somebody cancelled it. */
   otherwise?(g: Ctx, cause: Cause): void;
