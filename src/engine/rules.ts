@@ -19,6 +19,10 @@ export interface Rules {
   /** How often a blackjack, and how often five cards, pay a player in one round when a skill had a part in it. */
   helpedBonuses: number;
 
+  // ---- cards
+  /** Nobody can hit with this many real cards in their hand. More than these never fit into 21. Skills can still add cards. */
+  maxCards: number;
+
   // ---- skills
   /** New skills every round. Otherwise everyone keeps the one they picked in the first. */
   shuffleSkills: boolean;
@@ -90,6 +94,8 @@ export const DEFAULT_RULES: Rules = {
   hostBlackjack: 9,
   fiveCards: 5,
   helpedBonuses: 1,
+
+  maxCards: 11,
 
   shuffleSkills: true,
   skillChoices: 2,

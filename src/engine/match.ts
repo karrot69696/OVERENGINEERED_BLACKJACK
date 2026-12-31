@@ -41,7 +41,7 @@ import {
 import { redact } from './view.ts';
 
 /** Bump when a change would make old answers replay differently. */
-export const ENGINE_VERSION = 10;
+export const ENGINE_VERSION = 11;
 
 /** Per-player counts for the end screen and saved statistics. */
 export interface Tally {
@@ -446,14 +446,14 @@ export class Match {
   *#possess(seat: Seat): Flow {
     const by = this.table.seats[seat]!.talisman;
     if (by === null) return;
-    const { rules, deck } = this.state;
+    const { rules } = this.state;
     // A false skill is offered like the real one, or this question would give it away.
     const { disguise, ...real } = this.table.seats[seat]!;
     const { skill } = disguise ?? real;
     const option = this.#skillOption(seat, { skill, worn: disguise });
     // With Khô Máu a host would have to battle somebody, and nobody can make them do that.
     const usable = 'choices' in option && !(seat === this.table.host && skill === 'khoMau');
-    const deeds: Deed[] = [...(deck.length > 0 ? ['hit' as const] : []), ...(usable ? ['skill' as const] : [])];
+    const deeds: Deed[] = [...(this.#mayHit(seat) ? ['hit' as const] : []), ...(usable ? ['skill' as const] : [])];
     const [answer] = deeds.length === 0 ? [] : yield [
       { kind: 'react', seat: by, ms: rules.possessMs, skill: 'quyNhap', choices: { kind: 'mode', modes: deeds }, about: null, puppet: seat },
     ];
@@ -737,13 +737,19 @@ export class Match {
         kind: 'action',
         seat,
         ms: this.state.rules.actionMs,
-        hit: this.state.deck.length > 0,
+        hit: this.#mayHit(seat),
         stand: !isHost,
         battle,
         skill: this.#skillOption(seat),
       },
     ];
     return answer!;
+  }
+
+  /** A fake ace does not count: it never came out of the deck. */
+  #mayHit(seat: Seat): boolean {
+    const { deck, rules } = this.state;
+    return deck.length > 0 && this.#hand(seat).filter((c) => !c.fake).length < rules.maxCards;
   }
 
   #skillOption(seat: Seat, driven?: { skill: SkillId; worn: Disguise | null }): ActionAsk['skill'] {

@@ -2,7 +2,7 @@
 import { DEFAULT_RULES, HALF_LIMIT, type MinigameId, type RaceId, type SkillBlock, type SkillId } from '../../engine/index.ts';
 import type { EmoteId } from '../../protocol/messages.ts';
 
-const { crushPoints, duelPoints, echo, foldPoints, foresight, helpedBonuses, loan, minigameMs, minigamePoints, partyPoints, pressure, restock, robbery, stakes, stealPoints, visions } = DEFAULT_RULES;
+const { crushPoints, duelPoints, echo, foldPoints, foresight, helpedBonuses, loan, maxCards, minigameMs, minigamePoints, partyPoints, pressure, restock, robbery, stakes, stealPoints, visions } = DEFAULT_RULES;
 
 const any = (lines: readonly string[]): string => lines[Math.floor(Math.random() * lines.length)]!;
 
@@ -325,6 +325,7 @@ export const vi = {
   },
 
   hints: {
+    handFull: `Đủ ${maxCards} lá rồi, không rút thêm được`,
     crush: 'Chọn crush cho ván này. Chưa ai biết đâu!',
     trade: (who: string | null) => (who ? `${who} đòi tráo bài với bạn! Chọn 1 lá để đưa` : 'Chọn 1 lá để đưa cho crush'),
     talisman: (who: string) => `Sắp tới lượt ${who}. Yểm bùa không?`,

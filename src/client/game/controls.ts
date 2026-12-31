@@ -291,7 +291,7 @@ export class Controls {
         id: 'skill', label: vi.skills[skill].name.toUpperCase(), tone: 'skill', key: 's', skill, uses,
         ...(blocked && { blocked }), press: () => this.#open('skill'),
       },
-      { id: 'hit', label: vi.buttons.hit, tone: 'hit', key: 'r', ...(!ask.hit && { blocked: vi.blocked.noTarget }), press: () => this.#send({ do: 'hit' }) },
+      { id: 'hit', label: vi.buttons.hit, tone: 'hit', key: 'r', ...(!ask.hit && { blocked: this.#table!.deckCount > 0 ? vi.hints.handFull : vi.blocked.noTarget }), press: () => this.#send({ do: 'hit' }) },
     ];
     if (ask.stand) buttons.push({ id: 'stand', label: vi.buttons.stand, tone: 'stand', key: 'd', press: () => this.#send({ do: 'stand' }) });
     if (ask.battle.length > 0) buttons.push({ id: 'battle', label: vi.buttons.battle, tone: 'battle', key: 'd', press: () => this.#open('battle') });

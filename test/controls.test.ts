@@ -100,6 +100,12 @@ const rest: [SkillId, SkillId, SkillId] = ['hackNao', 'traHang', 'gatGio'];
 const hands: [string, string, string, string] = ['TS 8S', '5H 6H', 'TD 4D', 'TC 9C'];
 
 describe('Lừa Đảo', () => {
+  it('says why nobody can hit with eleven cards', () => {
+    const m = rig({ hands: ['TS 9S', '2H 3H', '2D 3D', '2C 3C'] });
+    for (let i = 0; i < 9; i++) say(m, 0, hit);
+    expect(at(m, 0).panel().buttons.find((b) => b.id === 'hit')!.blocked).toBe(vi.hints.handFull);
+  });
+
   it('takes one player or more, up to the uses that are left', () => {
     const mine = at(rig({ hands, skills: ['daoLua', ...rest] }), 0);
     mine.press('skill');

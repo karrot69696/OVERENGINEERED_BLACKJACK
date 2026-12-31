@@ -1,7 +1,7 @@
 /** The rules screen. Kept apart from the rest because it is long. */
 import { BUST_OVER, DEFAULT_RULES } from '../../engine/index.ts';
 
-const { partyPoints, winPoints, battle, tie, blackjack, hostBlackjack, fiveCards, helpedBonuses, minigamePoints, draftMs, skillChoices, crushPoints, duelPoints, foldPoints, stealPoints, stakes } = DEFAULT_RULES;
+const { partyPoints, winPoints, battle, tie, blackjack, hostBlackjack, fiveCards, helpedBonuses, minigamePoints, draftMs, skillChoices, crushPoints, duelPoints, foldPoints, stealPoints, stakes, maxCards } = DEFAULT_RULES;
 
 export const RULES: { title: string; lines: string[] }[] = [
   {
@@ -15,7 +15,7 @@ export const RULES: { title: string; lines: string[] }[] = [
   {
     title: 'Lượt chơi',
     lines: [
-      'Tới lượt: dùng kỹ năng, Rút thêm hoặc Dằn. Rút bao nhiêu lần cũng được. Dằn chỉ khi muốn kết thúc lượt.',
+      `Tới lượt: dùng kỹ năng, Rút thêm hoặc Dằn. Rút bao nhiêu lần cũng được, miễn là trên tay chưa đủ ${maxCards} lá. Dằn chỉ khi muốn kết thúc lượt.`,
       'Nhà cái không dằn. Nhà cái xét bài từng người, mỗi người một lần, giữa chừng vẫn được rút thêm. Ngoại lệ: kỹ năng Quyết Đấu có thể bắt nhà cái xét lại lần hai.',
     ],
   },

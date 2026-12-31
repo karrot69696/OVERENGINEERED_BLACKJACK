@@ -20,6 +20,8 @@ flowchart TD
 - **Skills:** everyone [picks a different one](#picking-a-skill) every round. If the room leader switches that off, everyone keeps
   the one they picked in round 1, and [Quyết Đấu](skills.md#quyết-đấu) is not on offer.
 - **A turn** is any number of skills and hits, then a stand.
+- **Eleven cards** in a hand are the limit for hitting, for the host and a [possessed](skills.md#quỷ-nhập) player too. A fake ace
+  does not count. Skills can still add cards, and whoever gets rid of one can hit again.
 - **The host** never stands. They battle every player once, in any order, and may hit or use a skill in between. The
   last battle ends the round. Only Quyết Đấu makes the host battle somebody a second time.
 
@@ -89,7 +91,7 @@ Some points go from one player to another, and never more than that player has:
 
 ## Going over 21 (quắc)
 
-- It does not end the turn. You can still hit, or use a skill to save yourself.
+- It does not end the turn. You can still hit, up to eleven cards, or use a skill to save yourself.
 - It is a secret, so there is no event for it. The player sees their own total turn red. The table finds out in the
   battle, or once all of that player's cards are face-up. A sound or effect for everyone at any earlier moment would give
   the hand away.
@@ -128,6 +130,9 @@ questions and minigames stay as they are. On screen the setting goes by the leng
 
 ## Decisions
 
+- **Owner:** no hitting with eleven cards. More never fit into 21 (four aces, four twos, three threes), and without a limit one
+  player could empty the deck, block everyone after them and, with Vùng Ký Ức, take it all back. Every hit also costs
+  [messages and a write](../server/hosting.md#what-the-free-plan-allows).
 - **Owner:** the host picks one player at a time, and each battle is shown and settled before the next.
 - **Owner:** a host dealt a Xì dách gets 9 and the round ends.
 - **Owner:** every new Xì dách or Ngũ linh that was dealt or hit pays, not only the first. With the help of a skill each of the

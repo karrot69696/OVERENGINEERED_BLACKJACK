@@ -100,6 +100,18 @@ describe('turns', () => {
     expect(askFor(m, 0)).toMatchObject({ hit: true, stand: true });
   });
 
+  it('stops hitting at eleven cards, and leaves the deck for the others', () => {
+    const m = rig({ hands: ['TS 9S', '2H 3H', '2D 3D', '2C 3C'] });
+    for (let i = 0; i < 9; i++) say(m, 0, hit);
+    expect(m.table.seats[0]!.hand).toHaveLength(11);
+    expect(askFor(m, 0)).toMatchObject({ hit: false, stand: true });
+    expect(() => say(m, 0, hit)).toThrow('illegal');
+    say(m, 0, skill(m.table.seats[0]!.hand[0]!.id)); // Giả Kim Thuật makes room
+    expect(askFor(m, 0)).toMatchObject({ hit: true });
+    say(m, 0, stand);
+    expect(askFor(m, 1)).toMatchObject({ hit: true });
+  });
+
   it('refuses answers that are illegal, stale or from someone else', () => {
     const m = rig({ hands: ['TS 8S', 'TH 6H', 'TD KD', 'TC 9C'] });
     const { id } = askFor(m, 0);
