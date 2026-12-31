@@ -32,6 +32,14 @@ let playing: { source: AudioBufferSourceNode; track: Track; first: number } | nu
 /** How far into the track it was switched off. */
 let paused = 0;
 
+/** Quieter, while somebody is talking. */
+let ducked = false;
+export function duckMusic(on: boolean): void {
+  if (ducked === on) return;
+  ducked = on;
+  if (out) apply();
+}
+
 const wanted = (): boolean => settings.value.music > 0 && !document.hidden;
 
 /** Every tap calls this, because browsers allow no sound before the first one. */
@@ -49,7 +57,7 @@ export function startMusic(): void {
 }
 
 function apply(): void {
-  out!.gain.setTargetAtTime(settings.value.music, wakeAudio().currentTime, 0.02);
+  out!.gain.setTargetAtTime(settings.value.music * (ducked ? 0.3 : 1), wakeAudio().currentTime, ducked ? 0.1 : 0.02);
   if (wanted()) void play();
   else halt();
 }

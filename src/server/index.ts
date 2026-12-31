@@ -1,9 +1,12 @@
-/** The Worker: a few JSON routes, and the door into each room. Everything else is static files. */
+/** The Worker: a few JSON routes, the door into each room, and another one for AIs. Everything else is static files. */
 import * as v from 'valibot';
-import { CLOSE, CODE_ALPHABET, CODE_LENGTH, CODE_PATTERN, NewRoom } from '../protocol/messages.ts';
+import { MCP_PATH } from '../protocol/agents.ts';
+import { CLOSE, CODE_PATTERN, NewRoom } from '../protocol/messages.ts';
+import { serveAgents } from './agent/mcp.ts';
 import { googleCallback, googleStart, saveProfile, signOut, whoIs } from './auth.ts';
+import { openRoom, roomStub } from './doors.ts';
 import type { Env } from './env.ts';
-import { PERSON_HEADER, refuse } from './room.ts';
+import { AGENT_HEADER, PERSON_HEADER, refuse } from './room.ts';
 import { historyOf, leaderboard, statsOf } from './stats.ts';
 
 export { Room } from './room.ts';
@@ -14,6 +17,9 @@ export default {
   async fetch(request, env): Promise<Response> {
     const { pathname, origin } = new URL(request.url);
     if (!env.SESSION_SECRET) return fail('SESSION_SECRET is not set, see README', 500);
+
+    // AIs come from anywhere, and bring no cookies that could be abused.
+    if (pathname === MCP_PATH) return serveAgents(request, env);
 
     const isSocket = request.headers.get('upgrade') === 'websocket';
     // Cookies are sent along by any site, so changes and sockets must come from our own pages.
@@ -52,6 +58,7 @@ export default {
       if (!me) return refuse(CLOSE.signedOut);
       if (!CODE_PATTERN.test(code)) return refuse(CLOSE.noRoom);
       const headers = new Headers(request.headers);
+      headers.delete(AGENT_HEADER); // only this Worker speaks for an AI, after a look at what it wants
       const { id, name, portrait, guest } = me;
       headers.set(PERSON_HEADER, encodeURIComponent(JSON.stringify({ id, name, portrait, guest })));
       return roomStub(env, code).fetch(new Request(request, { headers }));
@@ -60,17 +67,10 @@ export default {
   },
 } satisfies ExportedHandler<Env>;
 
-/** Rooms live in Asia, close to the players. */
-const roomStub = (env: Env, code: string) => env.ROOMS.get(env.ROOMS.idFromName(code), { locationHint: 'apac-se' });
-
 async function createRoom(request: Request, env: Env): Promise<Response> {
   if (!(await whoIs(request, env))) return fail('signedOut', 401);
   const wish = v.safeParse(NewRoom, await request.json().catch(() => null));
   if (!wish.success) return fail('badRequest', 400);
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const bytes = crypto.getRandomValues(new Uint32Array(CODE_LENGTH));
-    const code = Array.from(bytes, (n) => CODE_ALPHABET[n % CODE_ALPHABET.length]).join('');
-    if (await roomStub(env, code).create(code, wish.output.askTime)) return Response.json({ code });
-  }
-  return fail('busy', 503);
+  const code = await openRoom(env, wish.output.askTime);
+  return code ? Response.json({ code }) : fail('busy', 503);
 }

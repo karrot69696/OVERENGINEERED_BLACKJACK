@@ -29,7 +29,7 @@ declare const lastdeal: {
         room: RoomView | null;
         showing: TableEvent['t'] | null;
         busy: boolean;
-        panel: { buttons: { id: string; blocked?: string }[] } | null;
+        panel: { screen?: string; buttons: { id: string; blocked?: string }[] } | null;
         contest: Contest | null;
         log: { text: string }[];
       };
@@ -319,6 +319,23 @@ async function fourPeople(): Promise<void> {
   await dung.page.waitForFunction(() => phone.films.some((film) => !film.paused && film.readyState > 2));
   say('Dũng’s phone can copy the link, and its screen stays on');
 
+  await dung.press('chat');
+  await binh.press('chat');
+  await binh.page.locator('[data-id="say"]').fill('chào cả nhà');
+  await binh.page.locator('[data-id="say"]').press('Enter');
+  await dung.page.locator('[data-id="chat-panel"]', { hasText: 'chào cả nhà' }).waitFor();
+  await chi.page.locator('[data-id="unread"]', { hasText: '1' }).waitFor();
+  await binh.press('chat');
+  await dung.press('chat');
+  say('Bình writes a line, Dũng reads it on the phone, and Chi sees that there is one');
+
+  await an.press('invite');
+  await an.press('trait-salty');
+  const prompt = await an.page.locator('[data-id="mcp-prompt"]').textContent();
+  for (const part of [code, `${url}/r/${code}`, 'salty']) assert(prompt!.includes(part), `the invitation for an AI does not say ${part}: ${prompt}`);
+  await an.page.locator('.dialog .close').click();
+  say('An gets a sentence that invites an AI');
+
   await an.press('time-more');
   for (const p of everyone) await p.page.locator('[data-id="ask-time"]', { hasText: '90 giây' }).waitFor();
   assert.equal(await binh.page.locator('[data-id="time-more"]').count(), 0, 'only the leader may change the waiting time');
@@ -326,6 +343,14 @@ async function fourPeople(): Promise<void> {
 
   await an.withoutMinigames();
   await an.press('start');
+  const chiIsAsked = (): Promise<boolean> => chi.page.evaluate(() => { const { panel } = lastdeal.game.view.value; return panel !== null && panel.screen === undefined; });
+  await Promise.all(everyone.map((p) => p.play(chiIsAsked)));
+  await chi.press('chat');
+  const before = await chi.page.evaluate(() => JSON.stringify(lastdeal.game.view.value.panel));
+  await chi.page.locator('[data-id="say"]').pressSequentially('12 srd l');
+  assert.equal(await chi.page.evaluate(() => JSON.stringify(lastdeal.game.view.value.panel)), before, 'writing in the chat pressed a button of the game');
+  await chi.press('chat');
+  say('Chi writes in the middle of a question, and no letter plays a card');
   const roundTwo = async (): Promise<boolean> => ((await an.table())?.round ?? 0) >= 2;
   await Promise.all(everyone.map((p) => p.play(roundTwo)));
   say('round 1 played by clicking and tapping');
@@ -367,6 +392,13 @@ async function fourPeople(): Promise<void> {
   const inView = await dung.page.locator('.results footer').evaluate((el) => el.getBoundingClientRect().bottom <= innerHeight);
   assert(inView, 'the results do not fit on a phone');
   say(`match finished and all four see the same result: ${results[0]!.map((r) => /^\D+\d+/.exec(r ?? '')?.[0]).join(', ')}`);
+
+  await dung.press('star-4');
+  await dung.page.locator('[data-id="opinion"]').fill('Bài đẹp quá');
+  await dung.press('send-feedback');
+  await an.page.locator('[data-id="feedback"]', { hasText: 'Bài đẹp quá' }).waitFor();
+  assert.equal(await dung.page.locator('[data-id="send-feedback"]').count(), 0, 'one match, one opinion');
+  say('Dũng says what the game was like, and An reads it');
 
   await an.press('again');
   for (const p of everyone) await p.page.waitForFunction(() => lastdeal.game.view.value.table?.round === 1);

@@ -4,11 +4,14 @@ import type { Contest } from '../game/minigame/contest.ts';
 import { Race } from '../game/minigame/race.ts';
 import { Scramble } from '../game/minigame/scramble.ts';
 
+/** Somebody is writing, so the keys are letters. */
+const isWriting = ({ target }: KeyboardEvent): boolean => target instanceof HTMLInputElement && target.type !== 'checkbox' && target.type !== 'range';
+
 /** Runs `press` for every key, unless a dialog is open. It returns whether the key meant something. */
 export function useKeys(press: (key: string) => boolean): void {
   useEffect(() => {
     const onKey = (e: KeyboardEvent): void => {
-      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('.scrim')) return;
+      if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || isWriting(e) || document.querySelector('.scrim')) return;
       if (press(e.key)) e.preventDefault();
     };
     window.addEventListener('keydown', onKey);

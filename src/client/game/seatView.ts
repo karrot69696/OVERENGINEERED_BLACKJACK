@@ -39,7 +39,7 @@ const DEMO = SHOT.w / 254;
 export interface SeatLook {
   name: string;
   portrait: string;
-  bot: boolean;
+  ai: boolean;
   online: boolean;
   skill: SkillId | null;
   uses: number;
@@ -343,14 +343,17 @@ export class SeatView {
     p.text(Math.round(x + (room - textWidth(p.ctx, text, FONT)) / 2), top + 15, text, front);
   }
 
-  #ribbon(p: Pix, x: number, y: number, { name, side, acting, host }: SeatLook): void {
-    const w = Math.max(FRAME.w - 8, Math.ceil(textWidth(p.ctx, name, FONT)) + 11);
+  #ribbon(p: Pix, x: number, y: number, { name, side, acting, host, ai }: SeatLook): void {
+    const mark = ai ? 17 : 0; // everybody can tell an AI from a person
+    const w = Math.max(FRAME.w - 8, Math.ceil(textWidth(p.ctx, name, FONT)) + 11 + mark);
     const left = { left: x + 1, center: x + Math.round((FRAME.w - w) / 2), right: x + FRAME.w - w - 1 }[side];
     p.panel(left, y, w, 20, C.ink, [2, 1]);
     const [back, shade] = acting ? [C.gold, C.amber] : host ? [C.wine, C.gold] : [C.plum, C.night];
     p.panel(left + 1, y + 1, w - 2, 18, back, [1]).rect(left + 2, y + (host && !acting ? 17 : 16), w - 4, host && !acting ? 1 : 2, shade);
     if (host && !acting) p.rect(left + 2, y + 1, w - 4, 1, C.gold);
-    p.text(Math.round(left + (w - textWidth(p.ctx, name, FONT)) / 2), y + 15, name, acting ? C.ink : C.cream);
+    const start = Math.round(left + (w - mark - textWidth(p.ctx, name, FONT)) / 2);
+    if (ai) p.panel(start - 2, y + 3, 16, 13, C.ink, [1]).panel(start - 1, y + 4, 14, 11, C.sky, [1]).text(start + 1, y + 14, 'AI', C.ink);
+    p.text(start + mark, y + 15, name, acting ? C.ink : C.cream);
   }
 
   update(dt: number, time: number): void {

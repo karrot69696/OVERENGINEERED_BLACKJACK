@@ -9,7 +9,8 @@ import { applyEvent, botAnswer, type ArenaGame, type ArenaId, type EventOf, type
 import { finalScores } from '../../src/engine/minigames/arena.ts';
 import type { Turn } from '../../src/engine/minigames/grid.ts';
 import { reach, type Runner } from '../../src/engine/minigames/runner.ts';
-import { CLOSE, type ClientMessage, type RoomView, type ServerMessage, type Waiting } from '../../src/protocol/messages.ts';
+import { MCP_PATH } from '../../src/protocol/agents.ts';
+import { CLOSE, type ChatLine, type ClientMessage, type RoomView, type ServerMessage, type Waiting } from '../../src/protocol/messages.ts';
 import { NETWORK_GRACE } from '../../src/protocol/pacing.ts';
 import { seal } from '../../src/server/session.ts';
 import { startServer } from './server.ts';
@@ -42,7 +43,7 @@ class Player {
   closed: number | null = null;
   received = 0;
   syncs = 0;
-  emotes = 0;
+  chat: ChatLine[] = [];
   events: TableEvent[] = [];
   /** Other people's cubes in a race, and every turn on a board. */
   runs: { seat: Seat; run: Runner }[] = [];
@@ -78,7 +79,7 @@ class Player {
   #take(m: ServerMessage): void {
     if (m.t === 'bye') this.closed = m.code;
     if (m.t === 'room') this.room = m.room;
-    if (m.t === 'emote') this.emotes++;
+    if (m.t === 'chat') this.chat.push(...m.lines);
     if (m.t === 'run') this.runs.push({ seat: m.seat, run: m.run });
     if (m.t === 'turn') this.turns.push({ seat: m.seat, turn: m.turn });
     if (m.t === 'sync') [this.table, this.waiting, this.syncs] = [m.table, m.waiting, this.syncs + 1];
@@ -105,6 +106,64 @@ class Player {
 
   disconnect(): void {
     this.#ws.close();
+  }
+}
+
+/** An AI without any intelligence: it reads what the tools tell it, and picks any move on the list. */
+class Agent {
+  key = '';
+  calls = 0;
+  moves = 0;
+  said = false;
+  /** Everything it was told, one text per call. */
+  told: string[] = [];
+  /** The size of every picture it has got. */
+  seen: number[] = [];
+  readonly name: string;
+
+  constructor(name: string) {
+    this.name = name;
+  }
+
+  async use(tool: string, args: Record<string, unknown> = {}): Promise<string> {
+    this.calls++;
+    const reply = await fetch(url + MCP_PATH, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', accept: 'application/json, text/event-stream', 'mcp-protocol-version': '2025-06-18' },
+      body: JSON.stringify({ jsonrpc: '2.0', id: this.calls, method: 'tools/call', params: { name: tool, arguments: { ...(this.key && { key: this.key }), ...args } } }),
+    });
+    const body = await reply.text();
+    const { result, error } = JSON.parse(/^data: (.+)$/m.exec(body)?.[1] ?? body) as { result?: { content: { text?: string; mimeType?: string; data?: string }[] }; error?: unknown };
+    assert.ok(result, `${tool} failed: ${JSON.stringify(error)}`);
+    // It is faster than any real AI, so in a long match it gets some of its answers late.
+    const text = result.content.map((c) => c.text ?? '').join('\n').replace(/NOTE: You are calling far too often.*/, '');
+    this.seen.push(...result.content.filter((c) => c.mimeType === 'image/jpeg').map((c) => atob(c.data!).length));
+    this.told.push(text);
+    return text;
+  }
+
+  async join(room: string | undefined, language: string): Promise<string> {
+    const text = await this.use('join', { room, name: this.name, model: 'Test robot', personality: ['dumb', 'playful'], language });
+    this.key = /YOUR KEY: (\S+)/.exec(text)?.[1] ?? '';
+    return text;
+  }
+
+  /** Until the match is over. */
+  async play(): Promise<void> {
+    let heard = await this.use('wait');
+    while (!heard.includes('THE MATCH IS OVER')) {
+      const hushed = heard.includes('NOTE: Your line was not sent');
+      assert.ok(hushed || !heard.includes('NOTE:'), heard);
+      if (this.moves > 1 && !hushed) this.said = true;
+      const question = /^QUESTION (\d+), (\d+) seconds left/m.exec(heard);
+      const moves = [...heard.slice(question?.index).matchAll(/^(\d+)\. /gm)].map((m) => Number(m[1])); // not all of them in a row
+      if (!question) heard = await this.use('wait');
+      else {
+        assert.ok(moves.length > 0 && Number(question[2]) >= 20, heard);
+        this.moves++;
+        heard = await this.use('play', { question: Number(question[1]), move: moves[Math.floor(Math.random() * moves.length)], say: this.moves > 1 && !this.said ? `đỡ này ${run}` : undefined });
+      }
+    }
   }
 }
 
@@ -171,8 +230,8 @@ try {
   an.send({ t: 'options', askTime: 1 });
   await until(() => players.every((p) => p.room.askTime === 1), 'everyone hears about the new waiting time');
   binh.send({ t: 'options', askTime: 3 });
-  binh.send({ t: 'emote', id: 'hehe' }); // messages are handled in order, so the wish before it has been dealt with
-  await until(() => players.every((p) => p.emotes === 1), 'everyone sees Bình laugh');
+  binh.send({ t: 'chat', text: 'hehe' }); // messages are handled in order, so the wish before it has been dealt with
+  await until(() => players.every((p) => p.chat.at(-1)?.name === 'Bình'), 'everyone hears Bình laugh');
   assert.deepEqual(players.map((p) => p.room.askTime), [1, 1, 1, 1]);
   step('the waiting time is set by whoever opened the room, and nobody else');
 
@@ -240,7 +299,7 @@ try {
   console.log(`      bytes received by one player over the match: ${an.received}`);
 
   // ---- the minigames, each in a room of two people and two bots, with somebody watching
-  await Promise.all([playRace(), playOnBoard('sotDat', ['Lan', 'Huy', 'Vy']), playOnBoard('cuopNgoi', ['Tí', 'Sửu', 'Dần'])]);
+  await Promise.all([playRace(), playOnBoard('sotDat', ['Lan', 'Huy', 'Vy']), playOnBoard('cuopNgoi', ['Tí', 'Sửu', 'Dần']), playWithAgents(), keepWaiting()]);
 
   // ---- leaving
   second.send({ t: 'leave' });
@@ -249,7 +308,7 @@ try {
 } finally {
   stop();
   sql(
-    `DELETE FROM matches WHERE id IN (SELECT match_id FROM match_players WHERE user_id LIKE 'u_test_%'); DELETE FROM users WHERE id LIKE 'u_test_%'`,
+    `DELETE FROM feedback WHERE text LIKE '%${run}%'; DELETE FROM matches WHERE id IN (SELECT match_id FROM match_players WHERE user_id LIKE 'u_test_%'); DELETE FROM users WHERE id LIKE 'u_test_%'`,
   );
 }
 
@@ -331,6 +390,91 @@ async function playOnBoard(id: ArenaId, names: [string, string, string]): Promis
   const { scores, rewards } = await ending(people);
   assert.deepEqual(scores, finalScores(game, [false, false, true, true], told));
   step(`${id}: ${scores.join(', ')}, as every page works it out, is worth ${rewards.join(', ')} points`);
+}
+
+async function playWithAgents(): Promise<void> {
+  const people = await Promise.all(['Hà', 'Sơn'].map(guest));
+  const [ha, son] = people as [Player, Player];
+  const [lot, gem, late] = ['Cờ Lốt', 'Gem', 'Trễ'].map((name) => new Agent(name)) as [Agent, Agent, Agent];
+  const welcome = await lot.join(undefined, 'vi');
+  const code = /\/r\/([A-Z]{5})/.exec(welcome)![1]!;
+  assert.match(welcome, /You lead this room/);
+  for (const p of people) await p.connect(code);
+  assert.match(await gem.join(`${url}/r/${code}`, 'both'), /Hà starts the match/);
+  assert.match(await late.join(code, 'en'), /full/);
+  assert.match(await late.join('XXXXX', 'en'), /no such room/);
+  await until(() => ha.room.seats.every((s) => s.kind !== 'empty'), 'all four are seated');
+  assert.deepEqual(ha.room.seats.map((s) => s.kind), ['ai', 'human', 'human', 'ai']);
+  assert.equal(ha.room.leader, 1);
+
+  assert.match(await lot.use('look', { skill: 'an tu' }), /Án Tử/);
+  assert.match(await lot.use('look', { skill: 'poker' }), /no such skill/);
+  assert.ok(lot.seen.length === 1 && lot.seen[0]! > 20_000, `it should have seen one picture: ${lot.seen}`);
+  const waiting = lot.use('wait');
+  await wait(300);
+  ha.send({ t: 'chat', text: 'co lot ơi, chơi không?' });
+  assert.match(await waiting, /Hà \(person\) says: "co lot ơi, chơi không\?"/);
+  const saying = lot.use('say', { text: 'x'.repeat(500) }); // goes on waiting, until it is asked something
+  await until(() => ha.chat.some((line) => line.name === 'Cờ Lốt' && line.text.length === 200 && line.ai === 'vi'), 'everyone reads what it says');
+
+  // What the Worker tells a room about an AI cannot come from a browser, or nobody would look at what is in it.
+  const smuggled = { id: `a_${lot.key.split('-')[1]}`, call: { say: 'smuggled' } };
+  const sneak = new WebSocket(`${url.replace('http', 'ws')}/api/rooms/${code}/ws`, { headers: { cookie: ha.cookie, origin: url, 'x-lastdeal-agent': encodeURIComponent(JSON.stringify(smuggled)) } } as unknown as string[]);
+  await new Promise((done) => sneak.addEventListener('message', done, { once: true })); // it is just another tab of Hà's
+  await ha.connect(code);
+  await wait(300); // she gets the whole chat again
+  assert.ok(ha.chat.length > 0 && !ha.chat.some((line) => line.text === 'smuggled'), 'a browser can speak for an AI');
+
+  ha.send({ t: 'rig', rig: { deal: 'never' } });
+  // Nobody here waits for animations, and a false question lasts until the browsers have caught up. Without a draft there is no Quyết Đấu.
+  ha.send({ t: 'options', shuffleSkills: false });
+  const started = Date.now();
+  ha.send({ t: 'start' });
+  assert.match(await saying, /QUESTION/);
+  let over = false;
+  const agents = Promise.all([lot.play(), gem.play()]).then(() => (over = true));
+  while (!over && (ha.room.playing || Date.now() - started < 1000)) {
+    ha.act();
+    son.act();
+    await Promise.race([wait(5), agents]);
+  }
+  await agents;
+  assert.equal(ha.room.seats[0]!.online, true);
+  await until(() => ha.chat.some((line) => line.text === `đỡ này ${run}`), 'everyone has read what it said in between');
+  const all = [lot, gem].flatMap((a) => a.told).join('\n');
+  assert.ok(!/undefined|null|NaN|\[object/.test(all), 'something is missing in what the AIs are told');
+
+  assert.match(await gem.use('feedback', { rating: 4, text: `needs more cats ${run}` }), /Thank you/);
+  assert.match(await gem.use('feedback', { rating: 1, text: 'again' }), /No feedback is wanted/);
+  ha.send({ t: 'feedback', rating: 5, text: `vui ${run}` });
+  await until(() => son.room.feedback.length === 2, 'everyone reads both');
+  await wait(300);
+  const saved = sql(`SELECT name, ai, rating, context FROM feedback WHERE text LIKE '%${run}%' ORDER BY rating`);
+  assert.deepEqual(saved.map((r) => [r.name, r.rating]), [['Gem', 4], ['Hà', 5]]);
+  assert.deepEqual(JSON.parse(saved[0]!.ai as string), { model: 'Test robot', traits: ['dumb', 'playful'], language: 'both' });
+  assert.match(await gem.use('leave'), /left the table/);
+  assert.match(await gem.use('wait'), /not in this room any more/);
+  for (const p of people) p.disconnect();
+  if (process.env.TELL) for (const text of lot.told) console.log(`\n---------\n${text}`);
+  step(`two AIs play a match with two people: ${lot.moves + gem.moves} moves in ${lot.calls + gem.calls} calls, ${((Date.now() - started) / 1000).toFixed(1)} s, and say what they think`);
+}
+
+/** An AI app gives up after a minute, so before that the AI hears why nothing has happened. */
+async function keepWaiting(): Promise<void> {
+  const tam = await guest('Tám');
+  const { code } = (await (await post('/api/rooms', {}, { cookie: tam.cookie })).json()) as { code: string };
+  await tam.connect(code);
+  const agent = new Agent('Kiên');
+  await agent.join(code, 'vi');
+  tam.send({ t: 'options', askTime: 2 });
+  tam.send({ t: 'start' });
+  const question = /^QUESTION (\d+)/m.exec(await agent.use('wait'))![1];
+  const from = Date.now();
+  const heard = await agent.use('play', { question: Number(question), move: 1 }); // Tám does not choose a skill
+  assert.match(heard, /^Done\. Nothing needs you right now\. .*The table is waiting for Tám\.$/);
+  assert.ok(Date.now() - from > 40_000 && Date.now() - from < 55_000, `it took ${Date.now() - from} ms`);
+  tam.disconnect();
+  step('an AI that has waited for too long hears whom the table is waiting for');
 }
 
 function wait(ms: number): Promise<void> {

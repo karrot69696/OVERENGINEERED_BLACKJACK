@@ -59,6 +59,8 @@ function seatedAt(seed: number) {
     },
     close: () => {},
     finished: () => {},
+    holding: () => false,
+    brief: () => {},
     random,
     key: () => Array.from({ length: 8 }, () => Math.floor(random() * 2 ** 32)),
     newId: () => 'match',
@@ -95,6 +97,26 @@ it('keeps everyone at the table until the last round has played out', async () =
   expect([...rounds]).toEqual([]);
   expect(game.view.value.log.map((l) => l.text).filter((text) => /^ | {2}|^(rút|dùng|dằn)/.test(text))).toEqual([]);
   expect(game.view.value).toMatchObject({ table: null, room: { playing: false } });
+});
+
+it('lets an AI speak only when its moment has come on screen, and people at once', async () => {
+  const { game, played } = browser();
+  const from = { seat: null };
+  const said = () => game.chat.value.map((l) => l.text);
+  const m = rig({ hands: ['TS 8S', '5H 6H', 'TD 4D', 'TC 9C'] });
+  game.receive({ t: 'sync', table: viewOf(m.state, 0), waiting: { asks: [], clocks: [], autoPass: false } });
+  game.receive({ t: 'events', events: [{ t: 'turnStarted', seat: 1, role: 'player' }, { t: 'stood', seat: 1 }], waiting: { asks: [], clocks: [], autoPass: false } });
+  game.receive({ t: 'chat', lines: [{ id: 1, who: 7, name: 'Claude', text: 'Dằn!', ai: 'vi', ...from }] });
+  game.receive({ t: 'chat', lines: [{ id: 2, who: 8, name: 'Bình', text: 'nhanh lên', ...from }] });
+  expect(said()).toEqual(['nhanh lên']);
+  while (game.view.value.busy) await vi.advanceTimersByTimeAsync(50);
+  expect(played.slice(-2)).toEqual(['turnStarted', 'stood']);
+  expect(said()).toEqual(['nhanh lên', 'Dằn!']);
+
+  // Somebody who is not listened to any more is still written down, but gets no bubble.
+  game.mute(8);
+  game.receive({ t: 'chat', lines: [{ id: 3, who: 8, name: 'Bình', text: 'alo', ...from }] });
+  expect(game.spoken.value?.text).toBe('Dằn!');
 });
 
 /** Somebody who is good at it. */

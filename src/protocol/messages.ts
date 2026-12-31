@@ -8,6 +8,7 @@ import * as v from 'valibot';
 import { MINIGAME_IDS, SKILL_IDS, type Ask, type Seat, type SkillId, type Table, type TableEvent, type Tally } from '../engine/index.ts';
 import { DIRS, type Turn } from '../engine/minigames/grid.ts';
 import type { Runner } from '../engine/minigames/runner.ts';
+import type { AgentCard, Language } from './agents.ts';
 
 export const SEATS = 4;
 export const NAME_MAX = 12;
@@ -22,8 +23,25 @@ export const CODE_PATTERN = new RegExp(`^[${CODE_ALPHABET}]{${CODE_LENGTH}}$`);
 export const ASK_TIMES = [0.5, 1, 1.5, 2, 3] as const;
 export type AskTime = (typeof ASK_TIMES)[number];
 
+/** Phrases for whoever would rather tap than type. They go out as chat like anything else. */
 export const EMOTES = ['lendi', 'runtay', 'ngon', 'thoixong', 'bao', 'cay', 'tinhqua', 'hehe'] as const;
 export type EmoteId = (typeof EMOTES)[number];
+
+export const CHAT_MAX = 200;
+export const FEEDBACK_MAX = 300;
+/** One person can say something this often, in milliseconds. */
+export const CHAT_GAP = 1_200;
+/** So many lines are kept for whoever comes later. */
+export const CHAT_KEPT = 50;
+
+/** What somebody typed, on one line: without anything invisible that could turn the text around, or marks piled up over the lines above. */
+export const tidy = (text: string): string =>
+  text.normalize('NFC').replace(/\s+/g, ' ').replace(/[\p{C}\u2800\u3164]/gu, '').replace(/(\p{M}{2})\p{M}+/gu, '$1').trim();
+/** Counted in characters the way people do. */
+const typed = (least: number, most: number) => v.pipe(v.string(), v.transform(tidy), v.check((s) => [...s].length >= least && [...s].length <= most));
+export const ChatText = typed(1, CHAT_MAX);
+export const Opinion = v.strictObject({ rating: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(5)), text: typed(0, FEEDBACK_MAX) });
+export type Opinion = v.InferOutput<typeof Opinion>;
 
 const seat = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(SEATS - 1));
 const id = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
@@ -70,10 +88,14 @@ export const ClientMessage = v.variant('t', [
   v.strictObject({ t: v.literal('answer'), ask: id, answer: Answer }),
   /** "Stop asking me until the next turn." */
   v.strictObject({ t: v.literal('autoPass'), on: v.boolean() }),
-  v.strictObject({ t: v.literal('options'), shuffleSkills: v.optional(v.boolean()), askTime: v.optional(AskTime) }),
+  v.strictObject({ t: v.literal('options'), shuffleSkills: v.optional(v.boolean()), askTime: v.optional(AskTime), agents: v.optional(v.boolean()) }),
   v.strictObject({ t: v.literal('start') }),
   v.strictObject({ t: v.literal('leave') }),
-  v.strictObject({ t: v.literal('emote'), id: v.picklist(EMOTES) }),
+  v.strictObject({ t: v.literal('chat'), text: ChatText }),
+  /** What you think of the game, once a match is over. */
+  v.strictObject({ t: v.literal('feedback'), ...Opinion.entries }),
+  /** The leader sends an AI away. */
+  v.strictObject({ t: v.literal('remove'), seat }),
   /** Where your cube is in the race that is being asked about. */
   v.strictObject({ t: v.literal('run'), ask: id, run: Run }),
   /** On a board nobody says where they are, only which way they turn, and in which beat. */
@@ -98,11 +120,26 @@ export function parseClientMessage(raw: unknown): ClientMessage | null {
 }
 
 export interface SeatView {
-  kind: 'human' | 'bot' | 'empty';
+  kind: 'human' | 'ai' | 'bot' | 'empty';
   name: string;
   portrait: string;
   /** false while a bot stands in for someone who dropped. */
   online: boolean;
+  /** Only for an AI. */
+  ai?: AgentCard;
+}
+
+export interface ChatLine {
+  /** Counts up. */
+  id: number;
+  /** The same number for as long as somebody is in the room, whatever they are called and wherever they sit. */
+  who: number;
+  /** null for somebody who is watching. */
+  seat: Seat | null;
+  name: string;
+  text: string;
+  /** Said by an AI, and what it talks in. */
+  ai?: Language;
 }
 
 export interface Result {
@@ -110,8 +147,14 @@ export interface Result {
   name: string;
   portrait: string;
   bot: boolean;
+  ai?: AgentCard;
   points: number;
   tally: Tally;
+}
+
+export interface Feedback extends Opinion {
+  /** Whose it is, by their seat in the match that is over. */
+  seat: Seat;
 }
 
 export interface RoomView {
@@ -125,8 +168,16 @@ export interface RoomView {
   watching: number;
   shuffleSkills: boolean;
   askTime: AskTime;
+  /** Whether AIs may join. */
+  agents: boolean;
+  /** Which lines in the chat are yours. */
+  who: number;
   /** The last finished match, best first. */
   results: Result[] | null;
+  /** What people and AIs thought of it. */
+  feedback: Feedback[];
+  /** You were in that match, and have not said yet what you think. */
+  asksFeedback: boolean;
   /** Whether that match counted towards statistics. */
   ranked: boolean;
   /** Only on the computer the game is made on. */
@@ -160,7 +211,8 @@ export type ServerMessage =
   /** The whole table as you may see it. Sent on joining and reconnecting. */
   | { t: 'sync'; table: Table; waiting: Waiting }
   | { t: 'events'; events: TableEvent[]; waiting: Waiting }
-  | { t: 'emote'; seat: Seat; id: EmoteId }
+  /** One line at a time, or everything that is remembered when you join. */
+  | { t: 'chat'; lines: ChatLine[]; history?: true }
   /** Somebody else's cube in a race. */
   | { t: 'run'; seat: Seat; run: Runner }
   /** Somebody turns, from this beat on. Whoever did it hears this too, because the server may have had to move it. */

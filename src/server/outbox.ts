@@ -1,8 +1,10 @@
 /**
- * Finished matches on their way to the database. Each stays in the room's own
+ * Finished matches, and what people thought of them, on their way to the database. Each stays in the room's own
  * storage until it has arrived, so a database hiccup never loses a result.
  */
-import type { MatchReport } from './room-core.ts';
+import type { FeedbackReport, MatchReport } from './room-core.ts';
+
+export type Report = MatchReport | FeedbackReport;
 
 const PREFIX = 'report:';
 /** The wait before the second try. It doubles every time, so all of them together outlast a daily limit. */
@@ -10,7 +12,7 @@ export const FIRST_RETRY = 30_000;
 export const MAX_TRIES = 13;
 
 interface Parcel {
-  report: MatchReport;
+  report: Report;
   tries: number;
   retryAt: number;
 }
@@ -24,16 +26,16 @@ export interface KeyValue {
 
 export class Outbox {
   readonly #storage: KeyValue;
-  readonly #deliver: (report: MatchReport) => Promise<void>;
+  readonly #deliver: (report: Report) => Promise<void>;
   readonly #waiting: Map<string, Parcel>;
 
-  constructor(storage: KeyValue, deliver: (report: MatchReport) => Promise<void>) {
+  constructor(storage: KeyValue, deliver: (report: Report) => Promise<void>) {
     this.#storage = storage;
     this.#deliver = deliver;
     this.#waiting = new Map(storage.list({ prefix: PREFIX }));
   }
 
-  add(report: MatchReport): void {
+  add(report: Report): void {
     this.#put(PREFIX + report.id, { report, tries: 0, retryAt: 0 });
   }
 
@@ -51,7 +53,7 @@ export class Outbox {
       try {
         await this.#deliver(parcel.report);
       } catch (error) {
-        console.error(`match ${parcel.report.id} was not saved, try ${tries} of ${MAX_TRIES}`, error);
+        console.error(`${parcel.report.id} was not saved, try ${tries} of ${MAX_TRIES}`, error);
         if (tries < MAX_TRIES) continue;
       }
       this.#waiting.delete(key);

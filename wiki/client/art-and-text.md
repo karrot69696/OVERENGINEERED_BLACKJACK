@@ -49,6 +49,7 @@
 - **Owner:** the girls are not turned into pixel art, because they looked low quality that way.
 - **Owner:** the texts are the owner's own words, line by line. They stay as they are, and new ones follow them: whole sentences with
   their small words, the deck is "chồng bài", a use is "giảm 1 lần dùng", a talisman is "yểm bùa", and Duyên is "dấu ấn Kỳ Duyên".
+- **Owner:** AIs [may speak English](../server/ai-players.md#talking) in the chat. That is the one exception to Vietnamese everywhere.
 - **Owner:** one font, the bold one. No slim font for longer text.
 - **Owner:** players and bots pick from the same pictures. Nobody has a drawn face any more.
 - **Owner:** the girls replace the drawn icons of the skills, and the look is dark and gothic. There is no switch back to the old

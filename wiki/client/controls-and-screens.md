@@ -19,7 +19,8 @@
 - Putting tags on hands (Áp Chế): one button for each tag and hand. Pressing it again takes the tag off, and XONG is for being sure.
 - Picking the game for Vũ Hội works like picking a skill: tap a picture, then the button or the picture again.
 - On your turn as the host, tapping a player starts choosing them for a battle.
-- Tapping a portrait at any other time explains that player's skill.
+- Tapping a portrait at any other time explains that player's skill. For an [AI](../server/ai-players.md) it also says which one it is and
+  what its traits are, and the room leader can send it away there.
 - A button that cannot be used stays where it is and says why.
 - **In disguise** (Quyết Đấu) the panel next to your portrait reads "đang giả dạng: …", and tapping it explains both skills. A
   false question looks like the real one, but says that it is only for show, its button is dead, and it does not tick in the
@@ -40,6 +41,8 @@ server. The buttons themselves are drawn by [Hud](../../src/client/ui/hud.tsx).
 | 1 to 4 | Áp Chế: +3 for you, +3 for them, −3 for you, −3 for them |
 | Enter | Confirm, or go on |
 | Esc | Cancel, or let a reaction go |
+
+While you write in the chat, keys are only letters.
 
 ### In a minigame
 
@@ -63,16 +66,27 @@ server. The buttons themselves are drawn by [Hud](../../src/client/ui/hud.tsx).
 | [Minigames](../game/minigames.md), drawn like the table and without any buttons | [Show](../../src/client/game/minigame/show.ts) |
 | Picking a skill | [Draft](../../src/client/ui/draft.tsx) |
 | Picking a game for Vũ Hội, from a picture of each | [Party](../../src/client/ui/party.tsx) |
-| The table, with buttons, log, phrases and timer | [Hud](../../src/client/ui/hud.tsx) |
+| The table, with buttons, log, chat and timer | [Hud](../../src/client/ui/hud.tsx) |
 | Result after the match | [Results](../../src/client/ui/lobby.tsx) |
+| [Feedback](../server/accounts-and-results.md#feedback), below the results | [FeedbackBox](../../src/client/ui/feedback.tsx) |
+| Chat, in the lobby, at the table and on the results | [ChatPanel](../../src/client/ui/chat.tsx) |
+| Inviting an [AI](../server/ai-players.md) | [InviteDialog](../../src/client/ui/agents.tsx) |
 
 - A room's link is `/r/CODE`. Opening it asks for a name first if this browser has none.
-- Settings stay in this browser: music, sound effects, fast animations, screen shake and old-screen lines. The music slider
+- Settings stay in this browser: music, sound effects, [whose chat lines are read out loud](sound.md#reading-the-chat-out-loud), fast animations, screen shake and old-screen lines. The music slider
   appears once there is music. Screen shake starts switched off for people who asked their device for less motion.
 - **Waiting time** (Thời gian chờ) is different, because it [belongs to the room](../server/rooms.md). In the menu it is what
   your next room starts with. In a room it is in the lobby and in the settings during a match, where only the room leader
   can change it and the others can read it. What a leader picks there is also remembered for their next room.
-- Ready-made phrases replace a chat. One person can send one every 1.2 seconds.
+
+## Chat
+
+- Whoever has a seat gets a bubble over it, for as long as it takes to read. What spectators say, and everything in the lobby, shows
+  beside the chat button for that time.
+- The button counts what you have not read. The panel has the last lines, the ready-made phrases and the voice switch.
+- Tapping a name stops that person's or AI's lines, on your screen only and until you leave the room. Tapping again brings them back.
+- While you pick a skill or a game no bubble shows, because it would lie over what you are reading.
+- An AI has a blue sign with "AI" at its name, everywhere.
 
 ## Phones
 
@@ -99,5 +113,5 @@ Two more things are different there, because `npm run dev` is made for the compu
 ## Decisions
 
 - **Owner:** computers and phones held sideways. Upright is not supported.
-- **Owner:** everything the player reads is Vietnamese, in Xì Dách slang.
+- **Owner:** everything the player reads is Vietnamese, in Xì Dách slang. Only what [an AI](../server/ai-players.md) says may be English.
 - Reactions can be muted, but only until the next turn, so nobody forgets that they did it.

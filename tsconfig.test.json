@@ -17,6 +17,8 @@
     "src/protocol",
     "src/server/room-core.ts",
     "src/server/session.ts",
+    "tools/feedback.ts",
+    "tools/stills.ts",
     "vite.config.ts",
     "vitest.config.ts"
   ],

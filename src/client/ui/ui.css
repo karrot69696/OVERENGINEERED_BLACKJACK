@@ -672,13 +672,13 @@ dd {
   background: #0003;
 }
 .chairs b,
-.results b {
+.results ol b {
   max-width: 100%;
 }
 /* Long names end in dots. The extra height keeps stacked accents (Ế, Ổ) from being cut off. */
 .me b,
 .chairs b,
-.results b,
+.results ol b,
 .ticker li {
   overflow: hidden;
   margin-block: -4px;
@@ -686,7 +686,7 @@ dd {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.chairs .human {
+.chairs :is(.human, .ai) {
   animation: drop 0.4s cubic-bezier(0.3, 1.9, 0.5, 1);
 }
 .chairs .away {
@@ -706,6 +706,10 @@ dd {
 .frame.small {
   width: 54px;
   height: 66px;
+}
+.results .frame.small {
+  width: 46px;
+  height: 56px;
 }
 .empty .frame {
   display: grid;
@@ -740,7 +744,7 @@ dd {
   gap: 7px;
   margin: 6px 0;
 }
-.results li {
+.results ol li {
   display: grid;
   justify-items: center;
   align-content: start;
@@ -749,13 +753,13 @@ dd {
   background: #0003;
   animation: drop 0.45s cubic-bezier(0.3, 1.8, 0.5, 1) backwards;
 }
-.results li.first {
+.results ol li.first {
   background: #ffc83d2b;
 }
-.results li:not(.first) .frame {
+.results ol li:not(.first) .frame {
   background: var(--mauve);
 }
-.results li strong {
+.results ol li strong {
   color: var(--gold);
   font-size: 32px;
   line-height: 26px;
@@ -1148,32 +1152,219 @@ dd {
   line-height: 0.85;
 }
 
+.ai-mark {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 0 3px 1px;
+  background: var(--sky);
+  color: var(--ink);
+  font-style: normal;
+  line-height: 12px;
+  clip-path: var(--corners);
+}
+.btn sup {
+  position: absolute;
+  top: -1px;
+  right: -1px;
+  padding: 0 4px 1px;
+  background: var(--red);
+  clip-path: var(--corners);
+  color: #fff;
+  font-size: 16px;
+  line-height: 13px;
+}
+.chat-corner {
+  position: absolute;
+  z-index: 6;
+  bottom: 6px;
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+}
+.chat-corner .tools {
+  position: static;
+}
+.chat {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  width: 262px;
+  padding: 2px 3px 3px;
+  animation: drop 0.25s cubic-bezier(0.3, 1.7, 0.5, 1);
+}
+.chat header,
+.chat form,
+.feedback form {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.chat header b {
+  flex: 1;
+  color: var(--gold);
+}
+.chat header .btn > span {
+  min-height: 18px;
+}
+.chat > ul {
+  display: grid;
+  align-content: start;
+  gap: 3px;
+  height: 112px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--mauve) transparent;
+}
+.chat li,
+.whispers li,
+.feedback li {
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+.chat li button {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #7cc4ff;
+  font: inherit;
+  cursor: pointer;
+}
+.chat .mine button {
+  color: var(--gold);
+  cursor: default;
+}
+.chat .off {
+  opacity: 0.45;
+}
+.chat li,
+.copyable code {
+  user-select: text;
+  -webkit-user-select: text;
+}
+.ui :is(.chat, .feedback) input {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  padding-block: 4px 5px;
+}
+.whispers {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  width: 220px;
+}
+.whispers li {
+  padding: 2px 6px 3px;
+  background: #120c1ce6;
+  clip-path: var(--corners);
+  animation: slide 0.2s;
+}
+.whispers b {
+  color: #7cc4ff;
+}
+.about {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: end start;
+  padding: 0 0 5px 5px;
+  border: 0;
+  background: none;
+  font: inherit;
+  cursor: pointer;
+}
+.agent {
+  display: grid;
+  gap: 3px;
+}
+.agent p b {
+  color: #7cc4ff;
+}
+.copyable {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 3px 0;
+}
+.copyable code {
+  flex: 1;
+  min-width: 0;
+  padding: 4px 7px 5px;
+  background: #120c1c;
+  color: var(--cream);
+  font: inherit;
+  line-height: 16px;
+  overflow-wrap: anywhere;
+}
+.traits {
+  gap: 4px;
+  margin: 3px 0;
+}
+.feedback {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 5px;
+}
+.connect h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.feedback b {
+  color: #7cc4ff;
+}
+.feedback ul {
+  display: grid;
+  max-height: 31px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: var(--mauve) transparent;
+}
+.stars {
+  display: flex;
+}
+.stars button {
+  padding: 0 2px;
+  border: 0;
+  background: none;
+  color: var(--mauve);
+  font: 16px 'LastDeal Pixel';
+  cursor: pointer;
+}
+.stars .on,
+.given {
+  color: var(--gold);
+}
+
 .bubble {
   position: absolute;
   z-index: 5;
+  width: max-content;
+  max-width: 190px;
   padding: 4px 8px 6px;
   background: var(--cream);
   clip-path: var(--corners);
   color: var(--ink);
-  white-space: nowrap;
+  line-height: 15px;
+  overflow-wrap: anywhere;
   animation: pop 0.35s cubic-bezier(0.3, 2, 0.5, 1);
 }
 .bubble.left,
 .bubble.top {
   translate: 30px 0;
 }
-.bubble.right,
-.bubble.me {
+.bubble.right {
   translate: calc(-100% - 30px) 0;
 }
+/* Upwards, or a long one would leave the screen. */
+.bubble.me {
+  translate: calc(-100% - 30px) calc(-100% + 24px);
+}
 .phrases {
-  position: absolute;
-  bottom: 6px;
   display: grid;
-  grid-template-columns: repeat(2, auto);
+  grid-template-columns: repeat(2, 1fr);
   gap: 4px;
-  padding: 3px;
-  animation: drop 0.25s cubic-bezier(0.3, 1.7, 0.5, 1);
 }
 .log {
   display: grid;

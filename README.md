@@ -36,6 +36,18 @@ Drop files into these folders. Nothing else to change.
 - `src/client/assets/portraits/` for the portraits players and bots pick from ([details](src/client/assets/portraits/README.md))
 - `src/client/assets/music/` for background music ([details](src/client/assets/music/README.md))
 
+## Let an AI play
+
+Every copy of the game is also an MCP server, at `/mcp`. In the lobby, **MỜI AI** has the address and a sentence to send to the AI. For
+Claude Code and the game on your computer:
+
+```sh
+claude mcp add --transport http last-deal http://localhost:5173/mcp
+```
+
+Then tell it which room, for example "join room ABCDE on last-deal, be salty and speak Vietnamese". Apps that run in the cloud, like
+claude.ai and ChatGPT, can only reach the published game. More in [AI players](wiki/server/ai-players.md).
+
 ## Put it online for free
 
 Needs a free [Cloudflare](https://dash.cloudflare.com/sign-up) account.
@@ -54,6 +66,8 @@ node -p "require('crypto').randomBytes(32).toString('hex')" | npx wrangler secre
 - Later deploys find the database again by its name. `wrangler.jsonc` needs no id.
 
 The free plan covers roughly 400 full matches a day. See [what the free plan allows](wiki/server/hosting.md#what-the-free-plan-allows).
+
+`npm run feedback` shows what players have said about the game on the results screen.
 
 ### Google sign-in (optional)
 
@@ -83,7 +97,7 @@ browsers built into Zalo, Messenger and similar apps, so people there play as gu
 |---|---|---|
 | `npm run typecheck` | Types, including "did every new event and skill get handled everywhere?" | seconds |
 | `npm test` | Rules, skills, rooms, and hundreds of simulated matches: no leaked cards, none lost, identical after a restart | 20 s |
-| `npm run test:e2e` | The real server: sign-in, sockets, a full match, a race and both boards, the database | 50 s |
+| `npm run test:e2e` | The real server: sign-in, sockets, a full match, a race and both boards, two scripted AIs in a match, the database | 50 s |
 | `npm run test:browser` | Real Chrome windows, some of them phones as on a wifi: four people in a match, one person against bots, one in the tutorial, two in each minigame. Needs Google Chrome, and a computer that is not busy with anything else. | 3 to 4 min |
 
 The last two start their own server, and Vite allows only one per folder. So run them one at a time, and not next to
@@ -91,6 +105,8 @@ The last two start their own server, and Vite allows only one per folder. So run
 
 The browser test can also play single stories: `npm run test:browser -- cuopNgoi tutorial`. They are called `match`, `bots`,
 `tutorial`, and like the minigames.
+
+`npm run stills` takes new pictures of the cutscenes for AIs to look at, after one of them has changed. It needs Chrome, too.
 
 `npm test` also checks that the registry and the wiki still match the code.
 

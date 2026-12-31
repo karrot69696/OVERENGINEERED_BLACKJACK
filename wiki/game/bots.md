@@ -53,6 +53,8 @@
 ## Decisions
 
 - **Owner:** bots fill empty seats and replace people who disconnect.
+- A bot also answers for an [AI player](../server/ai-players.md) that takes too long, and plays minigames for it. The two are not the same:
+  a bot is a few rules in the game, an AI is somebody's Claude or ChatGPT.
 - **Owner:** bots play and answer to every skill, and never read a hidden one.
 - Bots choose by the **kind** of choice (a card, players, save or go back) unless they were taught about that skill or step.
   So they can use a new skill at once, but with the judgement meant for an old one until

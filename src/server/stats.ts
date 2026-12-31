@@ -1,6 +1,13 @@
-/** Finished matches and the totals behind the leaderboard. */
+/** Finished matches, the totals behind the leaderboard, and what people thought of it. */
 import type { HistoryRow, LeaderboardRow, Stats } from '../protocol/api.ts';
-import type { MatchReport } from './room-core.ts';
+import type { FeedbackReport, MatchReport } from './room-core.ts';
+
+export async function saveFeedback(db: D1Database, { id, matchId, at, userId, name, ai, rating, text, context }: FeedbackReport): Promise<void> {
+  await db
+    .prepare('INSERT OR IGNORE INTO feedback (id, match_id, created_at, user_id, name, ai, rating, text, context) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+    .bind(id, matchId, at, userId, name, ai && JSON.stringify(ai), rating, text, JSON.stringify(context))
+    .run();
+}
 
 /** Safe to repeat: a match that is already stored is left alone. */
 export async function saveMatch(db: D1Database, report: MatchReport): Promise<void> {

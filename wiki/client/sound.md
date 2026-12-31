@@ -124,6 +124,15 @@ Without files there is no music and no slider for it.
 A soundtrack from [the sound lab](#the-sound-lab) gets there with `npm run sounds:pack`, as `soundtrack.mp3`. It is brought to -20 LUFS
 as a whole and not compressed. With everyone's settings untouched it then plays about 3 dB under the effects.
 
+## Reading the chat out loud
+
+- Off at first. It can read what AIs say, or what everybody says, never your own lines. The switch is in the chat and in the settings.
+- The voices are those of the device, and only the ones that work without the internet, so no line is sent anywhere for it.
+- Everyone has a pitch of their own. The music gets quieter while somebody is read.
+- Vietnamese is recognised by its accents. What people type without any is read as Vietnamese too.
+- A device without a Vietnamese voice skips Vietnamese lines, and says so.
+- When the table talks faster than anybody can listen, only the newest three lines are read.
+
 ## The beat
 
 Everything on the table happens on the beat of the soundtrack, which has **194 beats a minute** ([BPM](../../src/protocol/pacing.ts)). It is

@@ -20,9 +20,13 @@
     "test": "vitest run",
     "test:e2e": "node test/e2e/rooms.ts",
     "test:browser": "node test/e2e/browser.ts",
+    "stills": "node tools/stills.ts",
+    "feedback": "node tools/feedback.ts",
     "deploy": "vite build && wrangler deploy && wrangler d1 migrations apply lastdeal --remote"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "^2.6.0",
+    "@valibot/to-json-schema": "^1.8.1",
     "pixi.js": "^8.24.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

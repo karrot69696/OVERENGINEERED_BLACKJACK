@@ -10,8 +10,10 @@
  * starts then. Bots answer at once. Their thinking time is just another event.
  */
 import {
+  answersTo,
   botAnswer,
   emptyTable,
+  foreseen,
   Match,
   newMatchState,
   timeoutAnswer,
@@ -19,28 +21,44 @@ import {
   type Answer,
   type Ask,
   type Emission,
+  type Face,
   type MatchSave,
   type Rules,
   type Seat,
+  type SkillId,
+  type Table,
+  type TableAnswer,
+  type TableEvent,
+  type TableSeat,
   type Tally,
 } from '../engine/index.ts';
 import { finalScores, settleTurn } from '../engine/minigames/arena.ts';
 import { LATE_MS, type Turn } from '../engine/minigames/grid.ts';
 import { isRace } from '../engine/minigames/index.ts';
 import { metresOf, reach, stepsIn, type Runner } from '../engine/minigames/runner.ts';
+import type { AgentCard } from '../protocol/agents.ts';
 import {
+  CHAT_GAP,
+  CHAT_KEPT,
   CLOSE,
+  NAME_MAX,
   SEATS,
   type AskTime,
+  type ChatLine,
   type ClientMessage,
+  type Feedback,
+  type Opinion,
   type Result,
   type Rig,
   type RoomView,
   type ServerMessage,
   type Waiting,
 } from '../protocol/messages.ts';
-import { durationOf, NETWORK_GRACE } from '../protocol/pacing.ts';
+import { durationOf, NETWORK_GRACE, TURN_LIMIT, TURN_REST } from '../protocol/pacing.ts';
 import { PORTRAIT_IDS } from '../protocol/portraits.ts';
+import { blurts } from './agent/blurts.ts';
+import { remember, whoAnswers, type Deed } from './agent/hearing.ts';
+import { movesFor, topicsOf, type Move, type Topic } from './agent/moves.ts';
 
 /** A dropped player gets this long to come back before a bot plays for them. */
 export const AWAY_GRACE = 7_000;
@@ -51,7 +69,18 @@ export const EMPTY_ROOM_TTL = 10 * 60_000;
 /** If only spectators are left, they wait this long before the match is called off. */
 export const ABANDONED_TTL = 90_000;
 const MAX_PEOPLE = 16;
-const EMOTE_GAP = 1_200;
+/** An AI needs a while to read a question at all, so it always gets this long. */
+export const AGENT_TIME = 25_000;
+/** An AI has no connection that could break. If it has not called for this long, a bot plays for it. */
+export const AGENT_GRACE = 120_000;
+/** Between matches it may be waiting for whoever has sent it. */
+export const AGENT_LOBBY_GRACE = 10 * 60_000;
+/** How exactly the room knows when an AI last called. Writing that down every time would cost too much. */
+const AGENT_NOTED = 30_000;
+/** AIs would fill the screen if they were let. */
+export const AGENT_CHAT_GAP = 3_000;
+/** So much news waits for an AI. The oldest goes first. */
+const NEWS_KEPT = 200;
 /** Steps a cube may be ahead of our clock: a browser's runs a little differently. */
 const AHEAD = 15;
 
@@ -60,13 +89,84 @@ export interface Person {
   name: string;
   portrait: string;
   guest: boolean;
+  /** Only for an AI. */
+  ai?: AgentCard;
+}
+
+/** Something an AI has not been told yet. */
+export type News =
+  | { t: 'event'; event: TableEvent }
+  /** `to`: the names of the AIs that should answer. */
+  | { t: 'chat'; line: ChatLine; to?: string[] }
+  /** It took too long, and a bot has answered for it. */
+  | { t: 'late' }
+  /** It has told the table what it is holding. */
+  | { t: 'blurted' };
+
+/** What the room keeps for an AI, which only hears something when it calls. */
+interface Desk {
+  /** When it last called, give or take `AGENT_NOTED`. */
+  seen: number;
+  news: News[];
+  /** Some of it should not wait until it is asked something. */
+  urgent: boolean;
+  /** What it need not be told again in this match, and in which round it was last told who it is. */
+  read?: { round: number; topics: Topic[] };
+  /** The question in which it has said that it will use its skill, see `movesFor`. */
+  aiming?: number;
 }
 
 interface Member extends Person {
+  /** See `ChatLine`. */
+  who: number;
   seat: Seat | null;
   /** When their connection dropped. null while connected. */
   awaySince: number | null;
   autoPass: boolean;
+  /** When they last said something. */
+  spoke?: number;
+  /** Only for an AI: a line that came too soon after the last one. It is said as soon as it may be. */
+  later?: string;
+  desk?: Desk;
+}
+
+/** What an AI does with one call, in this order. `play` counts the moves it was given from 0. */
+export interface AgentCall {
+  say?: string;
+  feedback?: Opinion;
+  /** The leader's button. */
+  start?: true;
+  /** `swaps` for Tiên Tri: places in the hand and in the row of cards. */
+  play?: { ask: number; answer: number | { swaps: [number, number][] } };
+  leave?: true;
+  /** Wait for something to happen, if nothing has. */
+  hold: boolean;
+}
+
+/** Why something it wanted did not happen. */
+export type Snag = 'tooLate' | 'illegal' | 'hushed' | 'noFeedback' | 'notLeader';
+
+/** All an AI needs to know to go on. */
+export interface Briefing {
+  you: { name: string; seat: Seat | null; card: AgentCard };
+  room: RoomView;
+  table: Table | null;
+  ask: Exclude<Ask, { kind: 'game' | 'look' }> | null;
+  /** What it can answer. */
+  moves: Move[];
+  /** Until a bot answers for it. */
+  endsIn: number;
+  news: News[];
+  /** Whoever sat where while that happened. */
+  names: string[];
+  /** Whom the table is waiting for, apart from this AI. */
+  awaited: string[];
+  /** What it knows of the top of the deck, see `foreseen`. */
+  ahead: (Face | null)[];
+  /** What is mentioned here for the first time in this match. */
+  fresh: Topic[];
+  /** Whether it is time to remind it of who it is. */
+  remind: boolean;
 }
 
 interface Look {
@@ -79,6 +179,8 @@ export interface RoomState {
   shuffleSkills: boolean;
   /** Stretches or shortens every time to answer. */
   askTime: AskTime;
+  /** Whether AIs may join. Missing in rooms from before there were any. */
+  agents?: boolean;
   /** In order of arrival. The first one seated and online leads the room. */
   members: Member[];
   match: {
@@ -88,10 +190,18 @@ export interface RoomState {
     /** Whose result this is, seat by seat. null for bots. Fixed at the start. */
     players: (Person | null)[];
     bots: Look[];
+    /** Seat by seat, the skill of every round so far. */
+    skills?: SkillId[][];
   } | null;
   busyUntil: number;
   /** When each open question runs out, by ask id. */
   deadlines: Record<number, number>;
+  /** How long a question lasts if that is less than usual, because the turn has taken long already. */
+  cuts?: Record<number, number>;
+  /** For how long whoever has the turn has been thinking in it. */
+  thought?: number;
+  /** Who has lately done something, and to whom. */
+  deeds?: Deed[];
   /**
    * When a disguise's prompt really closes, by ask id, and how long it was open.
    * Only its owner is told. The table sees the usual time, or the difference would give them away.
@@ -105,6 +215,14 @@ export interface RoomState {
   rig?: Rig | null;
   results: Result[] | null;
   ranked: boolean;
+  /** The match those results are of: who played, seat by seat, and with what in every round. */
+  last?: { id: string; rounds: number; players: (Person | null)[]; skills: SkillId[][] } | null;
+  feedback?: Feedback[];
+  /** The last lines, oldest first, and how many there have ever been. */
+  chat?: ChatLine[];
+  said?: number;
+  /** How many different members there have been. */
+  met?: number;
   /** Since when nothing can happen here: nobody connected, or a match with no players connected. */
   idleSince: number | null;
 }
@@ -115,14 +233,29 @@ export interface MatchReport {
   startedAt: number;
   endedAt: number;
   rounds: number;
-  /** Best first. */
+  /** Best first. An AI counts as a bot. */
   players: { seat: Seat; userId: string | null; name: string; bot: boolean; points: number; tally: Tally }[];
+}
+
+/** What somebody thinks of the game, for whoever makes it. */
+export interface FeedbackReport extends Opinion {
+  id: string;
+  matchId: string;
+  at: number;
+  userId: string | null;
+  name: string;
+  ai: AgentCard | null;
+  context: { place: number; points: number; rounds: number; people: number; ais: number; skills: SkillId[] };
 }
 
 export interface RoomPorts {
   send(personId: string, message: ServerMessage): void;
   close(personId: string, code: number): void;
-  finished(report: MatchReport): void;
+  /** To be sent to the database. */
+  finished(report: MatchReport | FeedbackReport): void;
+  /** Is this AI holding the line? Then it can be told something. */
+  holding(agentId: string): boolean;
+  brief(agentId: string, briefing: Briefing): void;
   random(): number;
   /** Fresh secret randomness for shuffling. */
   key(): number[];
@@ -145,6 +278,7 @@ export function newRoomState(code: string, now: number, askTime: AskTime = 1): R
     code,
     shuffleSkills: true,
     askTime,
+    agents: true,
     members: [],
     match: null,
     busyUntil: 0,
@@ -155,14 +289,21 @@ export function newRoomState(code: string, now: number, askTime: AskTime = 1): R
   };
 }
 
+type Newer = 'decoys' | 'runs' | 'turns' | 'agents' | 'cuts' | 'thought' | 'deeds' | 'last' | 'feedback' | 'chat' | 'said' | 'met';
+
+/** For finding a name in what somebody typed, with or without its accents. */
+const plain = (text: string): string => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'd');
+
 export class RoomCore {
-  readonly state: RoomState & Required<Pick<RoomState, 'decoys' | 'runs' | 'turns'>>;
+  readonly state: RoomState & Required<Pick<RoomState, Newer>>;
   readonly #ports: RoomPorts;
   #match: Match | null;
-  #lastEmote = new Map<string, number>();
 
   constructor(state: RoomState, ports: RoomPorts) {
-    this.state = { ...state, askTime: state.askTime ?? 1, decoys: state.decoys ?? {}, runs: state.runs ?? {}, turns: state.turns ?? {} }; // rooms saved before these existed lack them
+    // Rooms saved before these existed lack them.
+    const later = { askTime: 1, decoys: {}, runs: {}, turns: {}, agents: true, cuts: {}, thought: 0, deeds: [], last: null, feedback: [], chat: [], said: 0, met: state.members.length } as const;
+    this.state = { ...structuredClone(later), ...state } as RoomCore['state'];
+    this.state.members.forEach((m, i) => (m.who ??= i));
     this.#ports = ports;
     this.#match = state.match && Match.restore(state.match.save);
   }
@@ -180,19 +321,35 @@ export class RoomCore {
     let member = this.#member(person.id);
     if (!member) {
       if (state.members.length >= MAX_PEOPLE) return this.#ports.close(person.id, CLOSE.full);
-      member = { ...person, seat: null, awaySince: null, autoPass: false };
-      state.members.push(member);
+      member = this.#welcome(person);
     }
+    Object.assign(member, { name: person.name, portrait: person.portrait });
+    this.#present(member, now, () => {
+      this.#ports.send(member.id, { t: 'chat', lines: state.chat, history: true });
+      this.#sendTable(member, now);
+    });
+    this.#ring(now);
+  }
+
+  #welcome(person: Person): Member {
+    const member: Member = { ...person, who: this.state.met++, seat: null, awaySince: null, autoPass: false };
+    this.state.members.push(member);
+    return member;
+  }
+
+  /** Somebody is here, for the first time or again. `greet` tells them what they have missed. */
+  #present(member: Member, now: number, greet?: () => void): void {
+    const { state } = this;
     const wasPaused = this.#paused();
-    Object.assign(member, { name: person.name, portrait: person.portrait, awaySince: null });
+    member.awaySince = null;
     this.#fillSeats();
     this.#noteIdle(now);
     this.#sendRoom();
-    this.#sendTable(member, now);
+    greet?.();
     if (wasPaused && !this.#paused()) {
       state.busyUntil = now;
       state.deadlines = {};
-      state.decoys = {};
+      [state.decoys, state.cuts] = [{}, {}];
       [state.runs, state.turns] = [{}, {}]; // a minigame starts over
       this.#advance(now);
     }
@@ -208,7 +365,263 @@ export class RoomCore {
 
   /** After a restart, sockets may have gone without a close event. */
   reconcile(connected: ReadonlySet<string>, now: number): void {
-    for (const m of [...this.state.members]) if (!connected.has(m.id)) this.drop(m.id, now);
+    for (const m of [...this.state.members]) if (!m.desk && !connected.has(m.id)) this.drop(m.id, now);
+  }
+
+  // ------------------------------------------------------------------- AIs
+
+  /** An AI wants to play. Returns how things stand, or why it cannot come in. */
+  admit(person: Omit<Person, 'portrait' | 'guest'> & { ai: AgentCard }, now: number): Briefing | 'full' | 'noAgents' {
+    const { members, agents } = this.state;
+    if (!agents) return 'noAgents';
+    if (members.length >= SEATS) return 'full'; // people who watch are waiting for a seat, too
+    const looks = PORTRAIT_IDS.filter((id) => members.every((m) => m.portrait !== id));
+    const name = this.#newName(person.name);
+    const member = this.#welcome({ ...person, name, portrait: looks[Math.floor(this.#ports.random() * looks.length)]!, guest: true });
+    member.desk = { seen: now, news: [], urgent: false };
+    this.#present(member, now);
+    this.#ring(now);
+    return this.#briefing(member, now);
+  }
+
+  /** People call an AI by its name, so there cannot be two of them. */
+  #newName(wanted: string): string {
+    const taken = new Set(this.state.members.map((m) => plain(m.name)));
+    if (!taken.has(plain(wanted))) return wanted;
+    for (let n = 2; ; n++) {
+      const name = `${[...wanted].slice(0, NAME_MAX - String(n).length - 1).join('').trim()} ${n}`;
+      if (!taken.has(plain(name))) return name;
+    }
+  }
+
+  /**
+   * An AI calls. `briefing` is what it gets to hear at once. If that is null although it wanted to hold the line, it hears from `ports.brief` as soon as
+   * there is something. Returns null when nobody here goes by that id, any more or ever.
+   */
+  call(id: string, { say, feedback, start, play, leave, hold }: AgentCall, now: number): { briefing: Briefing | null; snag: Snag | null; changed: boolean } | null {
+    const member = this.#member(id);
+    const desk = member?.desk;
+    if (!desk) return null;
+    let changed = this.#sayWaiting(now);
+    let snag: Snag | null = null;
+    const attempt = (worked: boolean, otherwise: Snag): void => {
+      changed ||= worked;
+      if (!worked) snag ??= otherwise;
+    };
+    if (now - desk.seen > AGENT_NOTED || member.awaySince !== null) {
+      desk.seen = now;
+      changed = true;
+      if (member.awaySince !== null) this.#present(member, now);
+    }
+    if (say !== undefined) {
+      const said = this.#say(member, say, now);
+      attempt(said, 'hushed');
+      if (said && this.#blurts(member, say)) this.#note(member, [{ t: 'blurted' }]);
+    }
+    if (feedback) attempt(this.#judge(member, feedback, now), 'noFeedback');
+    if (start) attempt(this.#leader() === member && !this.state.match && (this.#start(now), true), 'notLeader');
+    if (play) {
+      const ask = this.#questionFor(member);
+      const move = ask?.id === play.ask ? this.#meant(member, ask, play.answer) : null;
+      if (move?.do === 'aim') [desk.aiming, changed] = [play.ask, true];
+      else attempt(move !== null && this.#answer(ask!, move, now), ask?.id === play.ask ? 'illegal' : 'tooLate');
+    }
+    if (leave) {
+      if (member.later !== undefined) this.#utter(member, member.later, now); // there is no later
+      this.#leave(member, now);
+      this.#ring(now);
+      return { briefing: null, snag, changed: true };
+    }
+    this.#ring(now);
+    const briefing = hold && (snag || this.#due(member)) ? this.#briefing(member, now) : null;
+    return { briefing, snag, changed: changed || briefing !== null };
+  }
+
+  #movesFor({ desk }: Member, ask: NonNullable<Briefing['ask']>): Move[] {
+    return movesFor(ask, this.#match!.table.seats[ask.seat]!.hand, desk!.aiming === ask.id);
+  }
+
+  /** Which move an AI means. The rules still have to allow it. */
+  #meant(member: Member, ask: NonNullable<Briefing['ask']>, answer: NonNullable<AgentCall['play']>['answer']): Move | null {
+    if (typeof answer === 'number') return this.#movesFor(member, ask)[answer] ?? null;
+    if (ask.kind !== 'pick' || ask.choices.kind !== 'exchange') return null;
+    const { cards } = ask.choices;
+    return { do: 'pick', choice: { kind: 'exchange', give: answer.swaps.map(([mine]) => cards[mine] ?? -1), take: answer.swaps.map(([, top]) => top) } };
+  }
+
+  /** What an AI has to decide. The rest is done for it: minigames, a look at some cards, and pretending to think. */
+  #questionFor(member: Member): Briefing['ask'] {
+    for (const ask of this.#match?.asks ?? []) {
+      if (ask.seat === member.seat && ask.kind !== 'game' && ask.kind !== 'look' && !('decoy' in ask && ask.decoy)) return ask;
+    }
+    return null;
+  }
+
+  #due(member: Member): boolean {
+    return member.desk!.urgent || this.#questionFor(member) !== null;
+  }
+
+  /** Whatever it has not heard. After this, it has. */
+  #briefing(member: Member, now: number): Briefing {
+    const { state } = this;
+    const desk = member.desk!;
+    const ask = this.#questionFor(member);
+    const { news, read = { round: 0, topics: [] } } = desk;
+    [desk.news, desk.urgent] = [[], false];
+    const moves = ask ? this.#movesFor(member, ask) : [];
+    const topics = [...news.flatMap((n) => (n.t === 'event' && n.event.t === 'skillsDealt' ? n.event.skills : [])), ...topicsOf(moves)];
+    const fresh = [...new Set(topics)].filter((topic) => !read.topics.includes(topic));
+    const round = this.#match?.table.round ?? read.round;
+    desk.read = { round, topics: [...read.topics, ...fresh] };
+    return {
+      you: { name: member.name, seat: member.seat, card: member.ai! },
+      room: this.#roomFor(member),
+      table: this.#match && viewOf(this.#match.state, member.seat ?? SEATS),
+      ask,
+      moves,
+      endsIn: ask ? (state.deadlines[ask.id] ?? now) - now : 0,
+      news,
+      names: this.#names(),
+      awaited: this.awaited(member.id),
+      ahead: this.#match && member.seat !== null ? foreseen(this.#match.state, member.seat) : [],
+      fresh,
+      remind: round !== read.round,
+    };
+  }
+
+  #names(): string[] {
+    const { match, results } = this.state;
+    return Array.from({ length: SEATS }, (_, seat) => (match ? (match.players[seat] ?? match.bots[seat]) : (results?.find((r) => r.seat === seat) ?? this.#playerAt(seat)))?.name ?? '');
+  }
+
+  /** Everybody but this one who is being asked something. False questions are among them, like in the clocks that people see. */
+  awaited(id: string): string[] {
+    const names = this.#names();
+    const seats = new Set(this.#match?.asks.map((ask) => ask.seat));
+    return names.filter((_, seat) => seats.has(seat) && this.#playerAt(seat)?.id !== id);
+  }
+
+  /** Tells every AI on the line that has something to hear. Returns whether there was one. */
+  #ring(now: number): boolean {
+    let rang = false;
+    for (const m of this.state.members) {
+      if (!m.desk || !this.#due(m) || !this.#ports.holding(m.id)) continue;
+      this.#ports.brief(m.id, this.#briefing(m, now));
+      rang = true;
+    }
+    return rang;
+  }
+
+  #note(member: Member, news: News[], urgent = false): void {
+    const desk = member.desk!;
+    desk.news = [...desk.news, ...news].slice(-NEWS_KEPT);
+    desk.urgent ||= urgent;
+  }
+
+  /** How long an AI can stay silent before it counts as gone. */
+  get #patience(): number {
+    return this.state.match ? AGENT_GRACE : AGENT_LOBBY_GRACE;
+  }
+
+  #rollCall(now: number): void {
+    let gone = false;
+    for (const m of this.state.members) {
+      if (!m.desk || m.awaySince !== null || now < m.desk.seen + this.#patience) continue;
+      if (this.#ports.holding(m.id)) m.desk.seen = now;
+      else [m.awaySince, gone] = [now - AWAY_GRACE, true]; // it has been waited for long enough
+    }
+    if (!gone) return;
+    this.#noteIdle(now);
+    this.#sendRoom();
+  }
+
+  // ------------------------------------------------------------------ chat
+
+  /** False when they have only just said something. An AI cannot see that coming, so one line of it waits. */
+  #say(member: Member, text: string, now: number): boolean {
+    if (now - (member.spoke ?? -Infinity) >= (member.ai ? AGENT_CHAT_GAP : CHAT_GAP)) this.#utter(member, text, now);
+    else if (member.ai && member.later === undefined) member.later = text;
+    else return false;
+    return true;
+  }
+
+  /** Whether they are giving away a hand that the others cannot see. */
+  #blurts({ seat }: Member, text: string): boolean {
+    if (!this.#match || seat === null) return false;
+    const [mine, outside] = [seat, SEATS].map((viewer) => viewOf(this.#match!.state, viewer).seats[seat]!) as [TableSeat, TableSeat];
+    return outside.hand.some((c) => c.face === null) && blurts(text, mine.hand, mine.halved);
+  }
+
+  /** Lines that have waited long enough. Returns whether there was one. */
+  #sayWaiting(now: number): boolean {
+    const ready = this.state.members.filter((m) => m.later !== undefined && now >= m.spoke! + AGENT_CHAT_GAP);
+    for (const m of ready) this.#utter(m, m.later!, now);
+    return ready.length > 0;
+  }
+
+  #utter(member: Member, text: string, now: number): void {
+    member.spoke = now;
+    delete member.later;
+    const { state } = this;
+    const line: ChatLine = { id: ++state.said, who: member.who, seat: member.seat, name: member.name, text, ...(member.ai && { ai: member.ai.language }) };
+    state.chat = [...state.chat, line].slice(-CHAT_KEPT);
+    this.#broadcast({ t: 'chat', lines: [line] });
+    // An AI is only disturbed by people, or two of them would keep each other talking for ever.
+    const answering = member.ai ? [] : this.#whoAnswers(member, text, now);
+    const to = answering.map((m) => m.name);
+    for (const m of state.members) if (m.desk && m !== member) this.#note(m, [{ t: 'chat', line, ...(to.length > 0 && { to }) }], answering.includes(m));
+  }
+
+  /** Which AIs a person is talking to. */
+  #whoAnswers(speaker: Member, text: string, now: number): Member[] {
+    const { members, deeds } = this.state;
+    const here = members.filter((m) => m.awaySince === null);
+    const ears = here.filter((m) => m.desk).map((m) => ({
+      member: m,
+      named: plain(text).includes(plain(m.name)),
+      dealt: deeds.filter((deed) => [speaker, m].every(({ seat }) => seat !== null && deed.includes(seat))).length,
+      moved: deeds.at(-1)?.[0] === m.seat,
+      quiet: now - (m.spoke ?? -Infinity),
+      busy: !this.#ports.holding(m.id),
+    }));
+    return whoAnswers(ears, here.length - ears.length < 2).map((ear) => ear.member);
+  }
+
+  /** What somebody thinks of the match they have played. Once. */
+  #judge(member: Member, opinion: Opinion, now: number): boolean {
+    const { last, results, match } = this.state;
+    const seat = this.#mayJudge(member);
+    if (seat === null || !last || !results || match) return false;
+    const { rating, text } = opinion;
+    this.state.feedback.push({ seat, rating, text });
+    const players = last.players.filter((p) => p !== null);
+    const ais = players.filter((p) => p.ai).length;
+    this.#ports.finished({
+      id: `${last.id}:${seat}`,
+      matchId: last.id,
+      at: now,
+      userId: member.guest ? null : member.id,
+      name: last.players[seat]!.name,
+      ai: member.ai ?? null,
+      rating,
+      text,
+      context: {
+        place: results.findIndex((r) => r.seat === seat) + 1,
+        points: results.find((r) => r.seat === seat)!.points,
+        rounds: last.rounds,
+        people: players.length - ais,
+        ais,
+        skills: last.skills[seat] ?? [],
+      },
+    });
+    this.#sendRoom();
+    return true;
+  }
+
+  /** The seat they had in the last match, if they have not said anything about it. */
+  #mayJudge(member: Member): Seat | null {
+    const seat = this.state.last?.players.findIndex((p) => p?.id === member.id) ?? -1;
+    return seat < 0 || this.state.feedback.some((f) => f.seat === seat) ? null : seat;
   }
 
   // -------------------------------------------------------------- messages
@@ -217,15 +630,19 @@ export class RoomCore {
   receive(personId: string, message: ClientMessage, now: number): boolean | 'soon' {
     const member = this.#member(personId);
     if (!member) return false;
+    const spoken = this.#sayWaiting(now);
+    const changed = this.#handle(member, message, now);
+    return this.#ring(now) || spoken || changed;
+  }
+
+  #handle(member: Member, message: ClientMessage, now: number): boolean | 'soon' {
     const { state } = this;
     const leads = this.#leader() === member;
 
     switch (message.t) {
       case 'answer': {
         const ask = this.#match?.asks.find((a) => a.id === message.ask && a.seat === member.seat);
-        if (!ask || !this.#match!.submit(ask.id, message.answer)) return false;
-        this.#advance(now);
-        return true;
+        return ask !== undefined && this.#answer(ask, message.answer, now);
       }
       case 'autoPass':
         if (member.autoPass === message.on) return false;
@@ -233,14 +650,14 @@ export class RoomCore {
         this.#advance(now);
         return true;
       case 'options': {
-        const { shuffleSkills = state.shuffleSkills, askTime = state.askTime } = message;
+        const { shuffleSkills = state.shuffleSkills, askTime = state.askTime, agents = state.agents } = message;
         // The time can change halfway through a match, the rules of the match cannot.
         if (!leads || (state.match && shuffleSkills !== state.shuffleSkills)) return false;
-        state.shuffleSkills = shuffleSkills;
+        [state.shuffleSkills, state.agents] = [shuffleSkills, agents];
         if (askTime !== state.askTime) {
           state.askTime = askTime;
           // Whoever is being asked right now gets the whole new time. A minigame always takes as long as it takes.
-          if (!this.#match?.table.minigame) state.deadlines = {};
+          if (!this.#match?.table.minigame) [state.deadlines, state.cuts] = [{}, {}];
         }
         this.#sendRoom();
         this.#advance(now);
@@ -253,12 +670,19 @@ export class RoomCore {
       case 'leave':
         this.#leave(member, now);
         return true;
-      case 'emote':
-        if (member.seat !== null && now - (this.#lastEmote.get(member.id) ?? 0) >= EMOTE_GAP) {
-          this.#lastEmote.set(member.id, now);
-          this.#broadcast({ t: 'emote', seat: member.seat, id: message.id });
-        }
-        return false;
+      case 'chat':
+        // In a match the next answer saves it, unless an AI still has to hear it. A sleeping room would forget.
+        return this.#say(member, message.text, now) && (!state.match || state.members.some((m) => m.desk));
+      case 'feedback':
+        return this.#judge(member, message, now);
+      case 'remove': {
+        const agent = this.#playerAt(message.seat);
+        if (!leads || !agent?.desk) return false;
+        state.members = state.members.filter((m) => m !== agent);
+        this.#ports.close(agent.id, CLOSE.left);
+        this.#settle(now);
+        return true;
+      }
       case 'run':
       case 'turn': {
         const ask = this.#match?.asks.find((a) => a.id === message.ask && a.seat === member.seat && a.kind === 'game');
@@ -280,17 +704,41 @@ export class RoomCore {
 
   /** Call when `nextWake` comes due. Calling early or twice does no harm. */
   tick(now: number): void {
-    const match = this.#match;
-    if (!match) return this.#freeAbandonedSeats(now - LOBBY_GRACE);
-    if (this.#paused()) {
-      if (this.#online() && now >= this.state.idleSince! + ABANDONED_TTL) this.#endMatch(now);
-      return;
-    }
+    this.#sayWaiting(now);
+    this.#rollCall(now);
+    if (!this.#match) this.#freeAbandonedSeats(now - LOBBY_GRACE);
+    else if (!this.#paused()) this.#timeUp(this.#match, now);
+    else if (this.#online() && now >= this.state.idleSince! + ABANDONED_TTL) this.#endMatch(now);
+    this.#ring(now);
+  }
+
+  /** Answers whatever has been open for too long. */
+  #timeUp(match: Match, now: number): void {
     let scores: number[] | undefined; // once for everybody, because on a board they hang together
-    for (const ask of match.asks) {
-      if (now >= this.#closes(ask)) match.submit(ask.id, ask.kind === 'game' ? { do: 'score', score: (scores ??= this.#scores())[ask.seat]! } : timeoutAnswer(ask, this.#ports.random));
+    for (const ask of match.asks.filter((a) => now >= this.#closes(a))) {
+      const agent = this.#playerAt(ask.seat);
+      const slow = ask.kind !== 'game' && agent?.desk !== undefined && !('decoy' in ask && ask.decoy);
+      this.state.thought += this.#thinking(ask, now);
+      if (ask.kind === 'game') match.submit(ask.id, { do: 'score', score: (scores ??= this.#scores())[ask.seat]! });
+      // An AI that is too slow has not decided to stand there, so a bot plays for it.
+      else if (!slow || !match.submit(ask.id, botAnswer(ask, viewOf(match.state, ask.seat), this.#ports.random))) match.submit(ask.id, timeoutAnswer(ask, this.#ports.random));
+      if (slow) this.#note(agent, [{ t: 'late' }]);
     }
     this.#advance(now);
+  }
+
+  #answer(ask: Ask, answer: Answer, now: number): boolean {
+    const thinking = this.#thinking(ask, now);
+    if (!this.#match!.submit(ask.id, answer)) return false;
+    this.state.thought += thinking;
+    this.#advance(now);
+    return true;
+  }
+
+  /** How long somebody has been thinking about a question of their own turn. */
+  #thinking(ask: Ask, now: number): number {
+    if (ask.kind === 'game' || ask.seat !== this.#match!.table.turn) return 0;
+    return Math.max(0, now - (this.state.deadlines[ask.id]! - NETWORK_GRACE - this.#timeFor(ask)));
   }
 
   /** What everyone has reached in a minigame when time is up, seat by seat. Whoever is not here has nothing. */
@@ -300,8 +748,8 @@ export class RoomCore {
     const known = <T>(kept: Record<number, T>): (T | undefined)[] => table.seats.map((_, seat) => kept[asks.find((a) => a.seat === seat)?.id ?? -1]);
     const reached = isRace(table.minigame!)
       ? known(state.runs).map((run) => (run ? metresOf(run) : 0))
-      : finalScores(table.minigame!, table.seats.map((_, seat) => !this.#playerAt(seat)), known(state.turns).map((turns) => turns ?? []));
-    return reached.map((score, seat) => (typeof this.#playerAt(seat)?.awaySince === 'number' ? 0 : score));
+      : finalScores(table.minigame!, table.seats.map((_, seat) => !this.#personAt(seat)), known(state.turns).map((turns) => turns ?? []));
+    return reached.map((score, seat) => (typeof this.#personAt(seat)?.awaySince === 'number' ? 0 : score));
   }
 
   /** Milliseconds since a minigame started. */
@@ -324,7 +772,7 @@ export class RoomCore {
     if (!inTime || !farEnough) return false;
     state.runs[ask.id] = run;
     for (const m of state.members) {
-      if (m.awaySince === null && m.seat !== ask.seat) this.#ports.send(m.id, { t: 'run', seat: ask.seat, run });
+      if (m.awaySince === null && m.seat !== ask.seat && !m.desk) this.#ports.send(m.id, { t: 'run', seat: ask.seat, run });
     }
     if (run.tick < end) return 'soon';
     this.#match!.submit(ask.id, { do: 'score', score: metresOf(run) });
@@ -358,14 +806,18 @@ export class RoomCore {
 
   nextWake(): number | null {
     const { state } = this;
-    if (state.idleSince !== null) return state.idleSince + (this.#online() ? ABANDONED_TTL : EMPTY_ROOM_TTL);
+    const calls = state.members.flatMap((m) => [
+      ...(m.desk && m.awaySince === null ? [m.desk.seen + this.#patience] : []),
+      ...(m.later !== undefined ? [m.spoke! + AGENT_CHAT_GAP] : []),
+    ]);
+    if (state.idleSince !== null) return Math.min(state.idleSince + (this.#online() ? ABANDONED_TTL : EMPTY_ROOM_TTL), ...calls);
     const times = this.#match
       ? this.#match.asks.map((ask) => {
           const away = ask.kind === 'game' ? Infinity : (this.#playerAt(ask.seat)?.awaySince ?? Infinity);
           return Math.min(this.#closes(ask), away + AWAY_GRACE);
         })
       : state.members.flatMap((m) => (m.awaySince === null ? [] : m.awaySince + LOBBY_GRACE));
-    return times.length > 0 ? Math.min(...times) : null;
+    return times.length + calls.length > 0 ? Math.min(...times, ...calls) : null;
   }
 
   // ----------------------------------------------------------------- match
@@ -375,7 +827,7 @@ export class RoomCore {
     this.#freeAbandonedSeats(now - AWAY_GRACE); // someone reloading the page keeps their seat
     const players = Array.from({ length: SEATS }, (_, seat): Person | null => {
       const m = this.#playerAt(seat);
-      return m ? { id: m.id, name: m.name, portrait: m.portrait, guest: m.guest } : null;
+      return m ? { id: m.id, name: m.name, portrait: m.portrait, guest: m.guest, ...(m.ai && { ai: m.ai }) } : null;
     });
     const mixed = <T>(all: readonly T[]): T[] =>
       all.map((one) => ({ one, order: this.#ports.random() })).sort((a, b) => a.order - b.order).map(({ one }) => one);
@@ -390,10 +842,13 @@ export class RoomCore {
       save: this.#match.save(),
       players,
       bots: names.slice(0, SEATS).map((name, i): Look => ({ name, portrait: free[i]! })),
+      skills: Array.from({ length: SEATS }, () => []),
     };
-    state.results = null;
+    [state.results, state.last, state.feedback] = [null, null, []];
     state.busyUntil = now;
-    state.deadlines = {};
+    [state.deadlines, state.cuts, state.thought, state.deeds] = [{}, {}, 0, []];
+    for (const { desk } of state.members) if (desk) [desk.read, desk.aiming] = [undefined, undefined];
+    this.#rollCall(now); // an AI that has fallen asleep in the lobby
     this.#sendRoom();
     this.#broadcast({ t: 'sync', table: emptyTable(SEATS), waiting: { asks: [], clocks: [], autoPass: false } });
     this.#advance(now);
@@ -418,8 +873,14 @@ export class RoomCore {
     const output: Emission[] = [];
     const collect = (): void => {
       for (const emission of match.takeOutput()) {
+        const { event, views } = emission;
         output.push(emission);
-        if (emission.event.t === 'turnStarted' || emission.event.t === 'turnResumed') for (const m of state.members) m.autoPass = false;
+        const seen = views[SEATS]; // by everybody
+        if (seen) state.deeds = remember(state.deeds, seen);
+        if (event.t === 'skillsDealt') event.skills.forEach((skill, seat) => state.match!.skills?.[seat]?.push(skill));
+        if (event.t !== 'turnStarted' && event.t !== 'turnResumed') continue;
+        for (const m of state.members) m.autoPass = false;
+        state.thought = 0;
       }
     };
     collect();
@@ -436,6 +897,11 @@ export class RoomCore {
 
     state.busyUntil =
       Math.max(now, state.busyUntil) + Math.ceil(output.reduce((sum, { event }) => sum + durationOf(event), 0));
+    for (const ask of match.asks) {
+      const left = Math.max(TURN_REST, TURN_LIMIT * state.askTime - state.thought);
+      if (ask.id in state.deadlines || ask.kind === 'game' || ask.seat !== match.table.turn || left >= this.#timeFor(ask)) continue;
+      state.cuts[ask.id] = left;
+    }
     state.deadlines = Object.fromEntries(
       match.asks.map((ask) => [ask.id, state.deadlines[ask.id] ?? state.busyUntil + this.#timeFor(ask) + NETWORK_GRACE]),
     );
@@ -443,17 +909,19 @@ export class RoomCore {
       match.asks.flatMap((ask) => ('decoy' in ask && ask.decoy ? [[ask.id, state.decoys[ask.id] ?? this.#pretend(match)]] : [])),
     );
     const open = <T>(kept: Record<number, T>): Record<number, T> => Object.fromEntries(match.asks.flatMap(({ id }) => (kept[id] ? [[id, kept[id]]] : [])));
-    [state.runs, state.turns] = [open(state.runs), open(state.turns)];
+    [state.runs, state.turns, state.cuts] = [open(state.runs), open(state.turns), open(state.cuts)];
     for (const m of state.members) {
-      if (m.awaySince !== null) continue;
       const events = output.flatMap(({ views }) => views[m.seat ?? SEATS] ?? []);
-      this.#ports.send(m.id, { t: 'events', events, waiting: this.#waiting(m, now) });
+      if (m.desk) this.#note(m, events.flatMap((event) => (event.t === 'thinking' ? [] : [{ t: 'event', event }])));
+      else if (m.awaySince === null) this.#ports.send(m.id, { t: 'events', events, waiting: this.#waiting(m, now) });
     }
     if (match.table.winner !== null) this.#finish(match, now);
   }
 
   #timeFor(ask: Ask): number {
-    return ask.kind === 'game' ? ask.ms : ask.ms * this.state.askTime;
+    if (ask.kind === 'game') return ask.ms;
+    const usual = ask.ms * this.state.askTime;
+    return this.state.cuts[ask.id] ?? (this.#playerAt(ask.seat)?.desk ? Math.max(usual, AGENT_TIME) : usual);
   }
 
   /** How long somebody in disguise seems to think about it. Not stretched by the room's waiting time, because nobody really does. */
@@ -468,11 +936,13 @@ export class RoomCore {
     for (const ask of this.#match!.asks) {
       const player = this.#playerAt(ask.seat);
       const gone = player && player.awaySince !== null && now >= player.awaySince + AWAY_GRACE;
-      // Nobody plays a minigame for somebody else, and what a bot has on a board is only known once everybody is done.
-      if (ask.kind === 'game' && (player || !isRace(this.#match!.table.minigame!))) continue;
-      if (!player || gone) {
+      // Nobody plays a minigame for a person, and what a bot has on a board is only known once everybody is done.
+      if (ask.kind === 'game' && (this.#personAt(ask.seat) || !isRace(this.#match!.table.minigame!))) continue;
+      if (!player || gone || ask.kind === 'game') {
         return { ask, answer: botAnswer(ask, viewOf(this.#match!.state, ask.seat), this.#ports.random) };
       }
+      // It has been told what the cards are. In a disguise it is just as quick, or the wait would give it away.
+      if (ask.kind === 'look' && player.desk) return { ask, answer: { do: 'pass' } };
       if (ask.kind === 'react' && ask.puppet === undefined && player.autoPass) return { ask, answer: { do: 'pass' } };
     }
     return null;
@@ -490,10 +960,12 @@ export class RoomCore {
       name: (players[seat] ?? bots[seat]!).name,
       portrait: (players[seat] ?? bots[seat]!).portrait,
       bot: players[seat] === null,
+      ...(players[seat]?.ai && { ai: players[seat].ai }),
       points: seats[seat]!.points,
       tally: match.state.tally[seat]!,
     }));
-    state.ranked = players.filter(Boolean).length >= 2;
+    state.last = { id, rounds: round, players, skills: state.match!.skills ?? [] };
+    state.ranked = players.filter((p) => p && !p.ai).length >= 2;
     // A match between guests has nobody to remember it for.
     if (state.ranked && players.some((p) => p && !p.guest)) {
       this.#ports.finished({
@@ -502,9 +974,9 @@ export class RoomCore {
         startedAt,
         endedAt: now,
         rounds: round,
-        players: state.results.map(({ seat, name, bot, points, tally }) => {
+        players: state.results.map(({ seat, name, bot, ai, points, tally }) => {
           const person = players[seat];
-          return { seat, name, bot, points, tally, userId: person && !person.guest ? person.id : null };
+          return { seat, name, bot: bot || ai !== undefined, points, tally, userId: person && !person.guest ? person.id : null };
         }),
       });
     }
@@ -517,9 +989,10 @@ export class RoomCore {
     this.#match = null;
     state.match = null;
     state.deadlines = {};
-    state.decoys = {};
+    [state.decoys, state.cuts] = [{}, {}];
     [state.runs, state.turns] = [{}, {}];
     state.members = state.members.filter((m) => m.awaySince === null || now < m.awaySince + AWAY_GRACE);
+    for (const m of state.members) if (m.desk) m.desk.urgent = true;
     this.#fillSeats();
     this.#noteIdle(now);
     this.#sendRoom();
@@ -535,6 +1008,11 @@ export class RoomCore {
       state.members = state.members.filter((m) => m !== member);
     }
     this.#ports.close(member.id, CLOSE.left);
+    this.#settle(now);
+  }
+
+  /** Somebody has gone for good. */
+  #settle(now: number): void {
     this.#fillSeats();
     this.#noteIdle(now);
     this.#sendRoom();
@@ -550,14 +1028,17 @@ export class RoomCore {
     this.#sendRoom();
   }
 
-  /** Between matches, whoever is waiting takes the free seats. */
+  /** Between matches, whoever is waiting takes the free seats. People come first, and an AI gets up for them. */
   #fillSeats(): void {
-    if (this.state.match) return;
-    for (const m of this.state.members) {
+    const { match, members } = this.state;
+    if (match) return;
+    for (const m of [...members.filter((m) => !m.desk), ...members.filter((m) => m.desk)]) {
       if (m.seat !== null) continue;
       const free = Array.from({ length: SEATS }, (_, s) => s).find((s) => !this.#playerAt(s));
-      if (free === undefined) return;
-      m.seat = free;
+      const polite = free === undefined && !m.desk ? members.findLast((other) => other.desk && other.seat !== null) : undefined;
+      if (free === undefined && !polite) return;
+      m.seat = free ?? polite!.seat;
+      if (polite) polite.seat = null;
     }
   }
 
@@ -583,21 +1064,30 @@ export class RoomCore {
     return this.state.members.find((m) => m.seat === seat);
   }
 
+  /** The person in this seat. An AI is none. */
+  #personAt(seat: Seat): Member | undefined {
+    const player = this.#playerAt(seat);
+    return player?.desk ? undefined : player;
+  }
+
+  /** An AI only leads a room without people. */
   #leader(): Member | undefined {
     const seated = this.state.members.filter((m) => m.seat !== null);
-    return seated.find((m) => m.awaySince === null) ?? seated[0];
+    const people = seated.filter((m) => !m.desk);
+    const candidates = people.length > 0 ? people : seated;
+    return candidates.find((m) => m.awaySince === null) ?? candidates[0];
   }
 
   // ---------------------------------------------------------------- output
 
   #sendRoom(): void {
     for (const m of this.state.members) {
-      if (m.awaySince === null) this.#ports.send(m.id, { t: 'room', room: this.#roomFor(m) });
+      if (m.awaySince === null && !m.desk) this.#ports.send(m.id, { t: 'room', room: this.#roomFor(m) });
     }
   }
 
   #broadcast(message: ServerMessage): void {
-    for (const m of this.state.members) if (m.awaySince === null) this.#ports.send(m.id, message);
+    for (const m of this.state.members) if (m.awaySince === null && !m.desk) this.#ports.send(m.id, message);
   }
 
   #sendTable(member: Member, now: number): void {
@@ -638,16 +1128,21 @@ export class RoomCore {
         const look = player ?? state.match?.players[seat] ?? state.match?.bots[seat];
         if (!look) return { kind: 'empty', name: '', portrait: '', online: false };
         return {
-          kind: player ? 'human' : 'bot',
+          kind: !player ? 'bot' : player.ai ? 'ai' : 'human',
           name: look.name,
           portrait: look.portrait,
           online: player ? player.awaySince === null : true,
+          ...(player?.ai && { ai: player.ai }),
         };
       }),
-      watching: state.members.filter((m) => m.seat === null && m.awaySince === null).length,
+      watching: state.members.filter((m) => m.seat === null && m.awaySince === null && !m.desk).length,
       shuffleSkills: state.shuffleSkills,
       askTime: state.askTime,
+      agents: state.agents,
+      who: member.who,
       results: state.results,
+      feedback: state.feedback,
+      asksFeedback: state.results !== null && this.#mayJudge(member) !== null,
       ranked: state.ranked,
       rig: state.rig ?? null,
     };

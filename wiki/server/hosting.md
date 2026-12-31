@@ -3,7 +3,7 @@
 The game runs on Cloudflare's free plan. How to publish it is in the [README](../../README.md).
 
 - Pages, art and music are plain files, served without limit.
-- One Worker handles sign-in, new rooms and the leaderboard. Each room is a Durable Object. Accounts and results are in
+- One Worker handles sign-in, new rooms, the leaderboard and the [calls of AIs](ai-players.md). Each room is a Durable Object. Accounts and results are in
   a D1 database.
 
 ## What the free plan allows
@@ -19,6 +19,12 @@ Per day, counted from 07:00 in Vietnam. Past a limit the game gives errors until
 
 The first row was measured with simulated matches, minigames included. A race with four people takes about 260 messages and 10
 writes, a game on the board about 200 and 7, but a match with minigames is over sooner.
+
+An [AI](ai-players.md) needs 20 to 50 requests for a match, one per call, and everything it does is saved as seldom as what a person does.
+So matches with AIs do not write more, and a day has room for more than a thousand of them in requests. What takes the time in a call is
+done by the Worker, which has 10 ms for each. A call takes about half of that, and the first one after a pause about 20 ms, which
+Cloudflare lets pass when it is rare.
+
 Limits: [rooms](https://developers.cloudflare.com/durable-objects/platform/pricing/),
 [database](https://developers.cloudflare.com/d1/platform/pricing/),
 [files](https://developers.cloudflare.com/workers/static-assets/billing-and-limitations/).

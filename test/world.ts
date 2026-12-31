@@ -2,9 +2,10 @@
 import { applyEvent, botAnswer, isRace, Match, viewOf, type Seat, type Table, type TableAnswer } from '../src/engine/index.ts';
 import { beatsIn, DIRS, LATE_MS, type Dir, type Turn } from '../src/engine/minigames/grid.ts';
 import { reach, stepsIn, type Runner } from '../src/engine/minigames/runner.ts';
-import { parseClientMessage, type ClientMessage, type RoomView, type ServerMessage, type Waiting } from '../src/protocol/messages.ts';
+import type { AgentCard } from '../src/protocol/agents.ts';
+import { parseClientMessage, type ChatLine, type ClientMessage, type RoomView, type ServerMessage, type Waiting } from '../src/protocol/messages.ts';
 import { durationOf, NETWORK_GRACE } from '../src/protocol/pacing.ts';
-import { newRoomState, RoomCore, type MatchReport, type RoomPorts, type RoomState } from '../src/server/room-core.ts';
+import { newRoomState, RoomCore, type AgentCall, type Briefing, type FeedbackReport, type MatchReport, type RoomPorts, type RoomState, type Snag } from '../src/server/room-core.ts';
 import { dice } from './simulate.ts';
 
 /** A browser reduced to what matters: it knows only what it was sent. */
@@ -21,10 +22,12 @@ export class Client {
   runs: { seat: Seat; run: Runner }[] = [];
   /** Every turn on a board. */
   turns: { seat: Seat; turn: Turn }[] = [];
+  chat: ChatLine[] = [];
 
   take(m: ServerMessage): void {
     this.raw.push(JSON.stringify(m));
     if (m.t === 'room') this.room = m.room;
+    if (m.t === 'chat') this.chat.push(...m.lines.filter((line) => this.chat.every((known) => known.id !== line.id)));
     if (m.t === 'run') this.runs.push({ seat: m.seat, run: m.run });
     if (m.t === 'turn') this.turns.push({ seat: m.seat, turn: m.turn });
     if (m.t === 'sync') [this.table, this.waiting] = [structuredClone(m.table), m.waiting];
@@ -39,10 +42,30 @@ export class Client {
   }
 }
 
+/** An AI reduced to what matters: whether it holds the line, and the last thing it heard. */
+export class Agent {
+  holding = false;
+  /** Everything it heard, the last one at the end. */
+  heard: Briefing[] = [];
+  snag: Snag | null = null;
+  gone = false;
+  readonly id: string;
+
+  constructor(id: string) {
+    this.id = id;
+  }
+
+  get last(): Briefing {
+    return this.heard.at(-1)!;
+  }
+}
+
 export class World {
   now = 1_000_000;
   clients = new Map<string, Client>();
+  agents = new Map<string, Agent>();
   reports: MatchReport[] = [];
+  feedback: FeedbackReport[] = [];
   random: () => number;
   core: RoomCore;
   sleepy: boolean;
@@ -53,8 +76,18 @@ export class World {
     this.sleepy = sleepy;
     this.#ports = {
       send: (id, m) => this.clients.get(id)!.take(JSON.parse(JSON.stringify(m))),
-      close: (id, code) => (this.clients.get(id)!.closed = code),
-      finished: (r) => this.reports.push(r),
+      close: (id, code) => {
+        const agent = this.agents.get(id);
+        if (agent) [agent.holding, agent.gone] = [false, true];
+        else this.clients.get(id)!.closed = code;
+      },
+      finished: (r) => void ('rating' in r ? this.feedback.push(r) : this.reports.push(r)),
+      holding: (id) => this.agents.get(id)!.holding,
+      brief: (id, briefing) => {
+        const agent = this.agents.get(id)!;
+        agent.holding = false;
+        agent.heard.push(JSON.parse(JSON.stringify(briefing)) as Briefing);
+      },
       random: this.random,
       key: () => Array.from({ length: 8 }, () => Math.floor(this.random() * 2 ** 32)),
       newId: () => 'match',
@@ -77,6 +110,30 @@ export class World {
     this.core.join({ id, name: id, portrait: 'dark-blue', guest }, this.now);
     this.#after();
     return client;
+  }
+
+  /** An AI comes in, or is told why not. */
+  admit(name: string, card: Partial<AgentCard> = {}): Agent | string {
+    const agent = new Agent(`a_${name}_${this.agents.size}`);
+    this.agents.set(agent.id, agent);
+    const heard = this.core.admit({ id: agent.id, name, ai: { model: 'Test', traits: ['salty'], language: 'vi', ...card } }, this.now);
+    this.#after();
+    if (typeof heard === 'string') return heard;
+    agent.heard.push(JSON.parse(JSON.stringify(heard)) as Briefing);
+    return agent;
+  }
+
+  /** An AI calls, and stays on the line if there is nothing to say. Returns whether anything had to be saved. */
+  call(agent: Agent, call: Partial<AgentCall> = {}): boolean {
+    const reply = this.core.call(agent.id, { hold: true, ...call }, this.now);
+    if (!reply) agent.gone = true;
+    else {
+      agent.snag = reply.snag;
+      if (reply.briefing) agent.heard.push(JSON.parse(JSON.stringify(reply.briefing)) as Briefing);
+      else agent.holding = call.hold ?? !call.leave;
+    }
+    this.#after();
+    return reply?.changed ?? false;
   }
 
   /** Puts a match with known cards on the table, in place of the one that is being played. */

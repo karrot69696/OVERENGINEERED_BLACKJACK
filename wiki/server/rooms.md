@@ -19,13 +19,23 @@ get in each other's way. The logic is in [RoomCore](../../src/server/room-core.t
 | Nobody is connected | The room is deleted after 10 minutes, once its results are saved. |
 
 - A room holds 16 people: four seats, the rest watch. Seats go to whoever has waited longest.
-- The **room leader** is the person with a seat who has been there longest and is connected. Do not confuse them with the
+- An [AI](ai-players.md) only gets a seat nobody else wants, and gets up for a person as soon as the match is over. There are never more
+  AIs than seats.
+- The **room leader** is the person with a seat who has been there longest and is connected. An AI only leads while no person has a seat. Do not confuse them with the
   host (nhà cái), who changes every round.
-- The leader starts the match and has two options. Whether skills change every round can be set between matches only. The
-  **waiting time** can change at any moment, applies to everyone, and is explained in [rules](../game/rules.md#time-to-answer).
+- The leader starts the match, can send an AI away, and has three options. Whether skills change every round, and whether AIs may
+  join, can be set between matches only. The **waiting time** can change at any moment, applies to everyone, and is explained in [rules](../game/rules.md#time-to-answer).
 - A new room starts with the waiting time in its creator's settings.
 - Room codes are five letters without the ones that sound or look alike.
 - The result belongs to whoever sat there when the match started, even if a bot finished it.
+
+## Chat
+
+- Everybody in the room can talk, also whoever is watching. One line has up to 200 characters, and a person can send one every 1.2 seconds.
+- The room keeps the last 50 lines for whoever comes later. They are gone when the room is.
+- Invisible characters and piled-up accents are taken out, so nobody can draw over other people's lines.
+- During a match a line is saved together with the next answer, because every save [counts](hosting.md#what-the-free-plan-allows). Only
+  when an AI is there is it saved at once, or the AI might never hear it.
 
 ## A room that is interrupted
 
@@ -38,6 +48,7 @@ get in each other's way. The logic is in [RoomCore](../../src/server/room-core.t
 - **Owner:** joining is by code or link only. There is no list of open rooms.
 - **Owner:** one to four people can start. Bots fill the rest.
 - **Owner:** the waiting time can be changed in the settings.
+- **Owner:** the chat is free text. The ready-made phrases are still there, and go out as chat.
 - The waiting time belongs to the room, not to each player, because everybody waits for the slowest one.
 - The room uses no timers, only one alarm for the next thing due. That is what lets it sleep, which keeps it
   [free](hosting.md). The one exception is [saving a minigame](#a-room-that-is-interrupted).

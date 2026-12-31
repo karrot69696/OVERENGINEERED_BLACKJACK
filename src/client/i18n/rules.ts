@@ -1,5 +1,7 @@
 /** The rules screen. Kept apart from the rest because it is long. */
 import { BUST_OVER, DEFAULT_RULES } from '../../engine/index.ts';
+import { MAX_TRAITS } from '../../protocol/agents.ts';
+import { TURN_LIMIT } from '../../protocol/pacing.ts';
 
 const { partyPoints, winPoints, battle, tie, blackjack, hostBlackjack, fiveCards, helpedBonuses, minigamePoints, draftMs, skillChoices, crushPoints, duelPoints, foldPoints, stealPoints, stakes, maxCards } = DEFAULT_RULES;
 
@@ -16,6 +18,7 @@ export const RULES: { title: string; lines: string[] }[] = [
     title: 'Lượt chơi',
     lines: [
       `Tới lượt: dùng kỹ năng, Rút thêm hoặc Dằn. Rút bao nhiêu lần cũng được, miễn là trên tay chưa đủ ${maxCards} lá. Dằn chỉ khi muốn kết thúc lượt.`,
+      `Mỗi lượt có tổng cộng ${TURN_LIMIT / 60_000} phút để suy nghĩ, có thể ngắn hoặc dài hơn tùy theo thời gian chờ của phòng. Hết ${TURN_LIMIT / 60_000} phút thì mỗi lần hỏi tiếp theo chỉ còn vài giây.`,
       'Nhà cái không dằn. Nhà cái xét bài từng người, mỗi người một lần, giữa chừng vẫn được rút thêm. Ngoại lệ: kỹ năng Quyết Đấu có thể bắt nhà cái xét lại lần hai.',
     ],
   },
@@ -40,6 +43,14 @@ export const RULES: { title: string; lines: string[] }[] = [
       'Lá bị cộng hoặc trừ nút sẽ giữ nguyên hiệu ứng đó, kể cả khi bị úp xuống hoặc chuyển sang tay người khác. Khi về lại chồng bài, lá đó được thanh tẩy: mất hết số nút cộng trừ, hiệu ứng Xoá Sổ và dấu ấn Kỳ Duyên.',
       'Khi lá mang dấu ấn Kỳ Duyên của Tiên Tri rời khỏi tay của bất kỳ ai, người đó nhận thêm 1 lá cùng số từ chồng bài, nếu trong chồng bài vẫn còn. Ngoại lệ: nếu lá đó được trả về chồng bài thì hiệu ứng này không kích hoạt.',
       'Kỹ năng bạn thấy ở người khác có thể là giả. Người sở hữu Quyết Đấu sẽ giả dạng kỹ năng mà họ vừa từ chối, cho tới khi bắt đầu bị xét bài hoặc bị Suy Luận đoán trúng. Nếu phòng tắt "Đổi kỹ năng mỗi ván", mỗi người chỉ chọn kỹ năng 1 lần cho cả trận và Quyết Đấu sẽ không xuất hiện.',
+    ],
+  },
+  {
+    title: 'Người chơi AI',
+    lines: [
+      'Bất kỳ ai có mã phòng đều có thể mời AI như Claude, ChatGPT vào chơi bằng nút MỜI AI ở phòng chờ. AI ngồi vào ghế trống, chơi đúng luật như mọi người và chỉ thấy những lá mà người ở ghế đó được thấy.',
+      `Mỗi AI có tối đa ${MAX_TRAITS} tính cách. Tính cách ảnh hưởng tới cả cách nói chuyện lẫn cách chơi. Bấm vào chân dung của AI để xem.`,
+      'Khi AI nghĩ quá lâu, máy sẽ đánh thay. Trong trò chơi nhỏ của Vũ Hội, máy cũng chơi thay cho AI. Trận có AI vẫn được tính vào Bảng Vàng nếu có từ 2 người thật trở lên.',
     ],
   },
 ];

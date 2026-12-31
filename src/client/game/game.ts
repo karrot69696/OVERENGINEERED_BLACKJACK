@@ -9,10 +9,11 @@
 import { applyEvent, DEFAULT_RULES, findCard, isRace, type Face, type Minigame, type Seat, type SkillId, type Table, type TableAnswer, type TableCard, type TableAsk, type TableEvent } from '../../engine/index.ts';
 import type { Turn } from '../../engine/minigames/grid.ts';
 import type { Runner } from '../../engine/minigames/runner.ts';
-import type { ClientMessage, EmoteId, RoomView, ServerMessage, Waiting } from '../../protocol/messages.ts';
+import type { ChatLine, ClientMessage, RoomView, ServerMessage, Waiting } from '../../protocol/messages.ts';
 import { BAR, cueOf, durationOf, EFFECTS, leadOf, NETWORK_GRACE, playTime } from '../../protocol/pacing.ts';
 import { rhythm } from '../audio/rhythm.ts';
 import { sfx } from '../audio/sfx.ts';
+import { hush, speak } from '../audio/voice.ts';
 import { isCalm, settings } from '../settings.ts';
 import { Store } from '../store.ts';
 import { Controls, type Panel, type Swaps } from './controls.ts';
@@ -24,7 +25,7 @@ import { Race } from './minigame/race.ts';
 import { Scramble } from './minigame/scramble.ts';
 import type { Stage, Stop } from './stage.ts';
 
-type Step = { event: TableEvent } | { waiting: Waiting; at: number } | { room: RoomView };
+type Step = { event: TableEvent } | { waiting: Waiting; at: number } | { room: RoomView } | { line: ChatLine };
 
 export interface Clock {
   seat: Seat;
@@ -74,7 +75,11 @@ interface Preview {
 
 export class Game {
   readonly view = new Store<Snapshot>(EMPTY);
-  readonly emotes = new Store<{ seat: Seat; id: EmoteId; key: number } | null>(null);
+  readonly chat = new Store<readonly ChatLine[]>([]);
+  /** The line that somebody is just saying. */
+  readonly spoken = new Store<ChatLine | null>(null);
+  /** Whoever you do not want to hear, by `ChatLine.who`. */
+  readonly muted = new Store<ReadonlySet<number>>(new Set());
   /** Returns false when there is no line to send it on. */
   send: (message: ClientMessage) => boolean = () => false;
   /** Leaves skills out of the picture. The tutorial starts that way. */
@@ -135,7 +140,10 @@ export class Game {
         else this.#enter(message.room);
         break;
       case 'sync':
-        for (const step of this.#queue) if ('room' in step) this.#enter(step.room);
+        for (const step of this.#queue) {
+          if ('room' in step) this.#enter(step.room);
+          else if ('line' in step) this.#hear(step.line);
+        }
         this.#halt();
         this.#table = message.table;
         this.#foresight = [];
@@ -147,9 +155,15 @@ export class Game {
         this.#queue.push(...message.events.map((event) => ({ event })), { waiting: message.waiting, at: performance.now() });
         void this.#run();
         break;
-      case 'emote':
-        this.emotes.set({ seat: message.seat, id: message.id, key: this.#nextId++ });
-        sfx.play('join');
+      case 'chat':
+        if (message.history) this.chat.set(message.lines);
+        else {
+          for (const line of message.lines) {
+            // An AI is as far ahead as the server. It must not cheer about a card that nobody here has seen yet.
+            if (line.ai && this.#running) this.#queue.push({ line });
+            else this.#hear(line);
+          }
+        }
         return;
     }
     this.#publish();
@@ -187,6 +201,26 @@ export class Game {
     this.clear();
   }
 
+  /** Not to hear somebody any more, or to hear them again. */
+  mute(who: number): void {
+    const muted = new Set(this.muted.value);
+    if (!muted.delete(who)) {
+      muted.add(who);
+      hush();
+    }
+    this.muted.set(muted);
+  }
+
+  #hear(line: ChatLine): void {
+    if (this.chat.value.some((l) => l.id === line.id)) return;
+    this.chat.set([...this.chat.value, line].slice(-LOG_LENGTH));
+    if (this.muted.value.has(line.who)) return;
+    this.spoken.set(line);
+    if (line.who === this.#room?.who) return;
+    sfx.play('join');
+    speak(line);
+  }
+
   /** Drops whatever was still going to be shown. */
   #halt(): void {
     this.#generation++;
@@ -203,13 +237,17 @@ export class Game {
     this.#room = this.#table = this.#ask = this.#peek = this.#contest = this.#contestAsk = this.#latest = null;
     this.#clocks = [];
     this.#log = [];
+    this.chat.set([]);
+    this.spoken.set(null);
+    this.muted.set(new Set());
+    hush();
     this.#controls.ask(null, null, this.name);
     this.#stage.reset(null);
     this.#publish();
   }
 
   #enter(room: RoomView): void {
-    const people = (r: RoomView): number => r.seats.filter((s) => s.kind === 'human').length;
+    const people = (r: RoomView): number => r.seats.filter((s) => s.kind === 'human' || s.kind === 'ai').length;
     if (this.#room && people(room) > people(this.#room)) sfx.play('join');
     this.#room = room;
     this.#rollCall();
@@ -251,6 +289,7 @@ export class Game {
       const step = this.#queue.shift()!;
       if (!('event' in step)) {
         if ('room' in step) this.#enter(step.room);
+        else if ('line' in step) this.#hear(step.line);
         else this.#settle(step.waiting, step.at);
         this.#publish();
         continue;
@@ -312,7 +351,7 @@ export class Game {
         queued += durationOf(step.event);
         continue;
       }
-      if ('room' in step || step.waiting.clocks.length === 0) continue;
+      if (!('waiting' in step) || step.waiting.clocks.length === 0) continue;
       const opens = Math.min(...step.waiting.clocks.map((c) => step.at + c.endsIn - c.ms - NETWORK_GRACE));
       const left = opens - performance.now();
       if (left < -NETWORK_GRACE) return Infinity;
@@ -409,11 +448,11 @@ export class Game {
       return ask !== null && this.send('run' in news ? { t: 'run', ask, ...news } : { t: 'turn', ask, ...news });
     };
     if (!isRace(game)) {
-      const bots = seats.map((s) => s.kind === 'bot');
+      const bots = seats.map((s) => s.kind !== 'human'); // an AI cannot steer, so it plays the way a bot does
       const turned = (turn: Turn): boolean => tell({ turn });
       return game.game === 'sotDat' ? new LandRush(game, bots, you, turned) : new CrownHunt(game, bots, you, turned);
     }
-    const drivers = seats.map((s, seat) => (seat === you ? 'you' : s.kind === 'bot' ? 'bot' : s.online ? 'other' : 'away'));
+    const drivers = seats.map((s, seat) => (seat === you ? 'you' : s.kind !== 'human' ? 'bot' : s.online ? 'other' : 'away'));
     return new Race(game, drivers, (run) => tell({ run }));
   }
 

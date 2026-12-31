@@ -1,6 +1,9 @@
 import { ASK_TIMES, type AskTime } from '../protocol/messages.ts';
 import { Store } from './store.ts';
 
+/** Whose chat lines are read out loud, from nobody to everybody. */
+export const VOICES = ['off', 'ai', 'all'] as const;
+
 export interface Settings {
   /** Volumes from 0 to 1. */
   music: number;
@@ -12,13 +15,16 @@ export interface Settings {
   pace: number;
   /** How long people get to answer in the rooms you open. The room itself remembers it from then on. */
   askTime: AskTime;
+  voice: (typeof VOICES)[number];
+  /** The address for AIs has been copied once, so it is no longer the first thing to read about. */
+  connected: boolean;
 }
 
 const KEY = 'lastdeal.settings';
 const still = matchMedia('(prefers-reduced-motion: reduce)');
 /** Somebody who asked their device for less motion. Big effects fade for them instead of flying about. */
 export const isCalm = (): boolean => still.matches;
-const defaults: Settings = { music: 0.5, sfx: 0.7, scanlines: false, shake: !isCalm(), pace: 1, askTime: 1 };
+const defaults: Settings = { music: 0.5, sfx: 0.7, scanlines: false, shake: !isCalm(), pace: 1, askTime: 1, voice: 'off', connected: false };
 
 function read(): Settings {
   try {

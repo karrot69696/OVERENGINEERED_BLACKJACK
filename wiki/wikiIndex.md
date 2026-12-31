@@ -21,6 +21,8 @@ flowchart LR
     room --> db
     worker --> db
   end
+  ai["AI apps"] -- "MCP" --> worker
+  worker -- "holds the line for an AI" --> room
   browser <-- "WebSocket: choices up, events down" --> room
   browser -- "HTTPS" --> worker
 ```
@@ -53,7 +55,8 @@ flowchart LR
 | To find out | Read |
 |---|---|
 | Seats, leader, spectators, dropping out, coming back, when a room closes | [rooms.md](server/rooms.md) |
-| Guests, Google sign-in, statistics, leaderboard, results that fail to save | [accounts-and-results.md](server/accounts-and-results.md) |
+| Guests, Google sign-in, statistics, leaderboard, feedback, results that fail to save | [accounts-and-results.md](server/accounts-and-results.md) |
+| AI players: inviting one, what it sees and may do, personalities, what happens when it is slow | [ai-players.md](server/ai-players.md) |
 | Why Cloudflare, what the free plan allows, what would break it | [hosting.md](server/hosting.md) |
 
 ## client/ — what is on screen and what you hear
@@ -61,9 +64,9 @@ flowchart LR
 | To find out | Read |
 |---|---|
 | Table layout, how events become animation, how cards move | [table-and-animation.md](client/table-and-animation.md) |
-| Buttons, picking cards and players, keys, screens, settings | [controls-and-screens.md](client/controls-and-screens.md) |
+| Buttons, picking cards and players, keys, screens, chat, settings | [controls-and-screens.md](client/controls-and-screens.md) |
 | What the tutorial teaches, and how it plays the same way every time | [tutorial.md](client/tutorial.md) |
-| Sound effects, using an audio file, music | [sound.md](client/sound.md) |
+| Sound effects, using an audio file, music, reading the chat out loud | [sound.md](client/sound.md) |
 | Portraits, the girls of the skills, card faces, icons, colours, fonts, Vietnamese text | [art-and-text.md](client/art-and-text.md) |
 
 ## project/

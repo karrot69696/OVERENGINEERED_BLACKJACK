@@ -11,24 +11,27 @@ The browser sends choices. The server sends what happened. All of them are in
 | `run` | Where your cube is in [a race](../game/minigames.md#who-moves-what): twice a second, and at once after a crash. Anything impossible is ignored. |
 | `turn` | On [the board](../game/minigames.md#who-moves-what): which way you turn, and in which beat. |
 | `autoPass` | "Don't ask me until the next turn" |
-| `start` `options` | Room leader only. `start`, and whether skills change every round, only between matches. The waiting time at any moment. |
-| `emote` `leave` | |
+| `start` `options` `remove` | Room leader only. `start`, whether skills change every round and whether AIs may join, only between matches. The waiting time, and sending an AI away, at any moment. |
+| `chat` | Up to 200 characters, see [chat](../server/rooms.md#chat) |
+| `feedback` | One to five stars and a text, once after a match you played |
+| `leave` | |
 | `sync` | "Send me the whole table again" |
 | `rig` | Only `npm run dev` listens to it: [trying out minigames](../game/minigames.md#trying-them-out) and [skills](../engine/new-skill.md#trying-it-out) |
 
 | From the server | |
 |---|---|
-| `room` | Who is here, who leads, the options, the last results |
+| `room` | Who is here, who leads, the options, the last results and what people thought of the game |
 | `sync` | The whole table as you may see it, when you join, come back or ask for it |
 | `events` | What happened, then who the table is waiting for |
 | `run` | Where somebody else's cube is in a race |
 | `turn` | Somebody turns on the board. You hear about your own turns too, because the server decides from which beat on they count. |
-| `emote` | |
+| `chat` | One line, or the last 50 when you join |
 | `bye` | Why the connection is about to close. A browser may take ten seconds to notice the closing itself. |
 
 - What is legal is decided in one place, [isLegal](../../src/engine/asks.ts). The browser uses it to enable buttons, the
   server to refuse bad answers.
 - Anything from a browser is checked before use, and limited to 1 KB and 20 messages a second.
+- AIs do not use these messages. They have [their own way in](../server/ai-players.md), which ends at the same room and the same rules.
 
 ## Time
 
@@ -46,6 +49,8 @@ Animations must never eat into anyone's thinking time, and the server does not s
   server waits 1.5 seconds longer than the clock shows, for slow connections.
 - The rules say how long each kind of question lasts, and the room's waiting time multiplies that. When the leader changes
   it, whoever is being asked at that moment gets the whole new time.
+- Whoever takes a turn has three minutes for all their questions in it, stretched by the waiting time. After that each further question
+  gets 5 seconds. Only thinking counts, never an animation or somebody else's reaction.
 - Bots answer at once. Their "thinking" is one more event with a length.
 - A false question to [somebody in disguise](../game/skills.md#the-disguise) has two clocks: the real one, 3 to 5 seconds and
   sent to that player only, and the one everybody else sees, which is that of a real question.
@@ -60,6 +65,8 @@ Animations must never eat into anyone's thinking time, and the server does not s
 - News about the room (`room`) waits in the same line. With nobody left to ask, the server plays the last round to its end
   at once and sends the bots away, while browsers still have half a minute of it to show. Taken at once, that news would
   leave empty seats at a table where bots are still playing.
+
+- What an [AI](../server/ai-players.md) says waits in the same line, because the AI is as far ahead as the server.
 
 ## A bad connection
 

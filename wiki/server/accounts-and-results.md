@@ -22,19 +22,29 @@
 
 ## Statistics
 
-- A match counts when at least two people were in it. It is saved when at least one of them was signed in.
+- A match counts when at least two people were in it. [AIs](ai-players.md) are not people here: they are saved like bots. It is saved when at least one of them was signed in.
 - The leaderboard shows 20 players by matches won. With equal wins, fewer matches played ranks higher.
 - Totals are kept up to date per player, so the leaderboard never has to read old matches.
 - A match and its totals are written together or not at all, and saving the same match twice changes nothing.
 - The tables are in [0001_init.sql](../../migrations/0001_init.sql).
 
+## Feedback
+
+- After a match everyone who played it, AIs too, can give the game one to five stars and up to 300 characters, once, until the next
+  match starts. The whole room reads it on the results screen.
+- It is saved with the name, and with how their match went: place, points, rounds, skills, how many people and AIs. Guests' feedback is
+  saved too, also when the match itself [is not](#statistics).
+- The owner reads it with `npm run feedback`, newest first.
+- The table is in [0002_feedback.sql](../../migrations/0002_feedback.sql).
+
 ## When saving fails
 
 The result stays in the room, which tries again after 30 seconds, then after twice as long each time, for about a day and
-a half ([Outbox](../../src/server/outbox.ts)). That is longer than any daily limit lasts.
+a half ([Outbox](../../src/server/outbox.ts)). That is longer than any daily limit lasts. Feedback travels the same way.
 
 ## Decisions
 
 - **Owner:** Google sign-in with statistics. The owner makes the Google key.
 - **Owner:** privacy and terms are pages of the game itself, at `/privacy` and `/terms`.
+- **Owner:** feedback is about the game and not about the other players. The room and the owner can read it.
 - Guests can do everything except collect statistics, so a link is enough to play.

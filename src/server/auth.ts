@@ -12,7 +12,7 @@ const SESSION_AGE = 180 * 24 * 3600;
 const OAUTH_AGE = 600;
 
 /** Letters of any language, digits, spaces and a little punctuation. No control or invisible characters. */
-const cleanName = v.pipe(
+export const cleanName = v.pipe(
   v.string(),
   v.transform((s) => s.normalize('NFC').replace(/\s+/g, ' ').trim()),
   v.regex(/^[\p{L}\p{M}\p{N} ._\-!?]+$/u),

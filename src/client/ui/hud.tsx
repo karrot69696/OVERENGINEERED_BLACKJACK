@@ -1,15 +1,17 @@
 /** Everything around the table while a match is on. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { battleValue, BUST_OVER, type Seat } from '../../engine/index.ts';
-import { EMOTES, type RoomView } from '../../protocol/messages.ts';
+import type { RoomView } from '../../protocol/messages.ts';
 import { sfx } from '../audio/sfx.ts';
 import { RANK_TEXT } from '../game/art/cards.ts';
 import { SKILL_COLOUR } from '../game/art/icons.ts';
 import type { Clock, Game, Snapshot } from '../game/game.ts';
-import { handZone, placeOf, seatSpot, type Place } from '../game/layout.ts';
+import { handZone } from '../game/layout.ts';
 import { vi } from '../i18n/vi.ts';
 import { useStore, type Store } from '../store.ts';
 import { viewport } from '../viewport.ts';
+import { AgentInfo, RemoveAgent } from './agents.tsx';
+import { Bubbles, ChatButton, ChatPanel, useUnread, Whispers } from './chat.tsx';
 import { RulesDialog, SettingsDialog, SkillInfo } from './dialogs.tsx';
 import { Draft } from './draft.tsx';
 import { Party } from './party.tsx';
@@ -27,6 +29,7 @@ export function Hud({ game, view, room, inspected, onLeave }: {
   const table = view.table!;
   const { you } = room;
   const film = useStore(game.film);
+  const unread = useUnread(game, open === 'chat');
   const toggle = (what: typeof open): void => setOpen(open === what ? null : what);
 
   return (
@@ -46,7 +49,7 @@ export function Hud({ game, view, room, inspected, onLeave }: {
 
       <div className="tools" style={{ left: bounds.left + 6 }}>
         <Btn id="log" title={vi.misc.log} onClick={() => toggle('log')}><Icon id="log" /></Btn>
-        <Btn id="chat" title={vi.misc.chat} disabled={you === null} onClick={() => toggle('chat')}><Icon id="chat" /></Btn>
+        <ChatButton unread={unread} open={open === 'chat'} onClick={() => toggle('chat')} />
         <Btn id="menu" title={vi.misc.menu} onClick={() => toggle('menu')}><Icon id="menu" /></Btn>
       </div>
 
@@ -55,7 +58,9 @@ export function Hud({ game, view, room, inspected, onLeave }: {
         : <Console game={game} view={view} />}
       <Skills game={game} view={view} inspected={inspected} />
 
-      <Emotes game={game} room={room} />
+      {/* Nothing may lie over what somebody is choosing from. The chat still has it. */}
+      <div hidden={view.panel?.screen !== undefined}><Bubbles game={game} room={room} /></div>
+      {open !== 'chat' && <div className="chat-corner" style={{ left: bounds.left + 50 }}><Whispers game={game} /></div>}
 
       {film && <button type="button" className="curtain" aria-label={vi.buttons.skip} onPointerDown={game.skip} />}
       {open === 'log' && (
@@ -64,9 +69,7 @@ export function Hud({ game, view, room, inspected, onLeave }: {
         </Dialog>
       )}
       {open === 'chat' && (
-        <div className="panel phrases" style={{ left: bounds.left + 50 }}>
-          {EMOTES.map((id) => <Btn key={id} onClick={() => (game.send({ t: 'emote', id }), setOpen(null))}>{vi.emotes[id]}</Btn>)}
-        </div>
+        <div className="chat-corner" style={{ left: bounds.left + 50 }}><ChatPanel game={game} room={room} onClose={() => setOpen(null)} /></div>
       )}
       {open === 'menu' && (
         <Dialog title={vi.misc.menu} onClose={() => setOpen(null)}>
@@ -147,9 +150,11 @@ export function Skills({ game, view, inspected }: { game: Game; view: Snapshot; 
   useEffect(() => () => inspected.set(null), [inspected]);
   const { seats, round, phase } = view.table!;
   const you = view.room!.you;
-  if (view.plain || round === 0 || phase === 'draft') return null;
-  const mine = you === null ? null : seats[you]!;
-  const read = inspect === null ? null : seats[inspect];
+  if (view.plain) return null;
+  const unknown = round === 0 || phase === 'draft'; // nobody has a skill yet
+  const mine = you === null || unknown ? null : seats[you]!;
+  const read = inspect === null || unknown ? null : seats[inspect];
+  const card = inspect === null ? undefined : view.room!.seats[inspect]?.ai;
   return (
     <>
       {mine && !onStage(view) && view.showing !== 'scytheSwung' && view.panel?.screen !== 'party' && (
@@ -159,11 +164,13 @@ export function Skills({ game, view, inspected }: { game: Game; view: Snapshot; 
           <small>{mine.disguise ? vi.disguise.as(vi.skills[mine.disguise.skill].name) : vi.rules.usesLeft(mine.uses)}</small>
         </button>
       )}
-      {read && (
+      {(read || card) && (
         <Dialog title={game.name(inspect!)} onClose={() => inspected.set(null)}>
-          <SkillInfo id={read.skill} uses={read.uses} />
-          {read.disguise && <h3>{vi.disguise.seen}</h3>}
-          {read.disguise && <SkillInfo id={read.disguise.skill} uses={read.disguise.uses} />}
+          {card && <AgentInfo card={card} />}
+          {card && <RemoveAgent game={game} room={view.room!} seat={inspect!} onDone={() => inspected.set(null)} />}
+          {read && <SkillInfo id={read.skill} uses={read.uses} />}
+          {read?.disguise && <h3>{vi.disguise.seen}</h3>}
+          {read?.disguise && <SkillInfo id={read.disguise.skill} uses={read.disguise.uses} />}
         </Dialog>
       )}
     </>
@@ -213,29 +220,4 @@ function Log({ lines }: { lines: Snapshot['log'] }) {
       {lines.map((l) => <li key={l.id} className={l.strong ? 'strong' : ''}>{l.text}</li>)}
     </ul>
   );
-}
-
-function Emotes({ game, room }: { game: Game; room: RoomView }) {
-  const latest = useStore(game.emotes);
-  const bounds = useStore(viewport);
-  const [shown, setShown] = useState<NonNullable<typeof latest>[]>([]);
-  useEffect(() => {
-    if (latest) setShown((s) => [...s.filter((e) => e.seat !== latest.seat), latest]);
-  }, [latest]);
-  return shown.map((e) => {
-    const place = placeOf(e.seat, room.you, room.seats.length);
-    const at = seatSpot(place, bounds);
-    const gone = (): void => setShown((s) => s.filter((other) => other.key !== e.key));
-    return <Bubble key={e.key} text={vi.emotes[e.id]} place={place} x={at.x} y={at.y - 34} onGone={gone} />;
-  });
-}
-
-/** Each bubble times itself, so one person talking never keeps another's on screen. */
-function Bubble({ text, place, x, y, onGone }: { text: string; place: Place; x: number; y: number; onGone: () => void }) {
-  const gone = useRef(onGone);
-  useEffect(() => {
-    const t = setTimeout(() => gone.current(), 2600);
-    return () => clearTimeout(t);
-  }, []);
-  return <div className={`bubble ${place}`} style={{ left: x, top: y }}>{text}</div>;
 }

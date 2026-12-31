@@ -1,0 +1,28 @@
+/** The list an AI chooses from, and what on it needs explaining. */
+import { answersTo, MINIGAME_IDS, type MinigameId, type Mode, type SkillId, type TableAnswer } from '../../engine/index.ts';
+import type { Briefing } from '../room-core.ts';
+
+/** `aim`: it wants to use its skill, and has yet to say on which card. */
+export type Move = TableAnswer | { do: 'aim' };
+/** Everything there is a longer text about. */
+export type Topic = SkillId | MinigameId;
+
+export const isGame = (mode: Mode): mode is MinigameId => (MINIGAME_IDS as readonly Mode[]).includes(mode);
+
+/**
+ * A skill for any card on the table would bring its long list back after every card that is drawn. So it is one move at first, and the cards follow once an
+ * AI has chosen that. No number ever changes its meaning, so a call that comes twice does no harm.
+ */
+export function movesFor(ask: NonNullable<Briefing['ask']>, own: readonly { id: number }[], aiming: boolean): Move[] {
+  const answers = answersTo(ask);
+  if (ask.kind !== 'action' || !('choices' in ask.skill) || ask.skill.choices.kind !== 'card') return answers;
+  if (ask.skill.choices.cards.every((card) => own.some((c) => c.id === card))) return answers;
+  const [uses, others] = [true, false].map((wanted) => answers.filter((a) => (a.do === 'skill') === wanted)) as [TableAnswer[], TableAnswer[]];
+  return [...others, { do: 'aim' }, ...(aiming ? uses : [])];
+}
+
+export const topicsOf = (moves: readonly Move[]): Topic[] =>
+  moves.flatMap((move) => {
+    if (move.do === 'draft') return [move.skill];
+    return 'choice' in move && move.choice.kind === 'mode' && isGame(move.choice.mode) ? [move.choice.mode] : [];
+  });

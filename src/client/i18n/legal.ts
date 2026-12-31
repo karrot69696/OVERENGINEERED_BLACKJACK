@@ -3,7 +3,7 @@
  * They are promises: when the game starts or stops keeping something, change them in the same commit.
  */
 const CONTACT = 'Viết tới địa chỉ email hỗ trợ của Last Deal. Địa chỉ này hiện trên màn hình đăng nhập Google khi bạn bấm vào tên trò chơi.';
-const UPDATED = 'Cập nhật ngày 25/12/2026.';
+const UPDATED = 'Cập nhật ngày 31/12/2026.';
 
 export const LEGAL = {
   privacy: {
@@ -34,13 +34,29 @@ export const LEGAL = {
         ],
       },
       {
+        title: 'Khi bạn trò chuyện và góp ý',
+        lines: [
+          'Phòng chơi giữ 50 câu trò chuyện gần nhất để người vào sau đọc được. Những câu này bị xóa cùng với phòng.',
+          'Góp ý sau trận được lưu lại để người làm trò chơi đọc, gồm số sao, lời góp ý, tên bạn đã dùng và kết quả trận đó của bạn: thứ hạng, điểm, số ván, kỹ năng, số người và số AI trong trận.',
+          'Nếu bạn bật phần đọc to lời trò chuyện, giọng đọc là của chính máy bạn. Lời trò chuyện không được gửi đi đâu để đọc.',
+        ],
+      },
+      {
+        title: 'Khi trong phòng có AI',
+        lines: [
+          'Ai có mã phòng cũng có thể mời AI vào chơi. AI luôn có dấu "AI" bên cạnh tên.',
+          'AI đọc được những gì một người chơi ở ghế đó đọc được: tên mọi người, diễn biến trận đấu và lời trò chuyện. Những thứ này được gửi tới ứng dụng AI của người đã mời, và công ty làm ra ứng dụng đó xử lý chúng theo quy định riêng của họ.',
+          'Nếu bạn không muốn vậy, chủ phòng có thể mời AI ra khỏi phòng hoặc tắt "Cho AI vào phòng".',
+        ],
+      },
+      {
         title: 'Dữ liệu dùng để làm gì',
-        lines: ['Để bạn đăng nhập, chơi cùng người khác, xem lại thành tích và có tên trên Bảng Vàng. Không dùng vào việc nào khác.'],
+        lines: ['Để bạn đăng nhập, chơi và trò chuyện cùng người khác, xem lại thành tích và có tên trên Bảng Vàng, và để trò chơi hay hơn nhờ góp ý. Không dùng vào việc nào khác.'],
       },
       {
         title: 'Ai nhìn thấy dữ liệu',
         lines: [
-          'Người trong cùng phòng thấy tên, chân dung và những gì bạn làm trong trận.',
+          'Người và AI trong cùng phòng thấy tên, chân dung, lời trò chuyện, góp ý sau trận và những gì bạn làm trong trận.',
           'Bảng Vàng cho mọi người xem tên, chân dung, số trận, số trận thắng và số điểm của những người dẫn đầu đã đăng nhập.',
           'Trò chơi chạy trên máy chủ của Cloudflare, nên dữ liệu được lưu ở đó. Cloudflare cũng ghi nhật ký kỹ thuật trong thời gian ngắn, có thể gồm địa chỉ IP, để máy chủ hoạt động và được bảo vệ.',
           'Ngoài ra, dữ liệu không được chia sẻ cho ai khác, trừ khi pháp luật bắt buộc.',
@@ -49,8 +65,8 @@ export const LEGAL = {
       {
         title: 'Lưu trong bao lâu',
         lines: [
-          'Phòng chơi được xóa khoảng 10 phút sau khi người cuối cùng rời đi.',
-          'Tài khoản, kết quả trận và thành tích được giữ cho tới khi bạn yêu cầu xóa.',
+          'Phòng chơi, kèm lời trò chuyện, được xóa khoảng 10 phút sau khi người cuối cùng rời đi.',
+          'Tài khoản, kết quả trận, thành tích và góp ý được giữ cho tới khi bạn yêu cầu xóa.',
           'Cài đặt như âm lượng chỉ nằm trên trình duyệt của bạn.',
         ],
       },
@@ -58,7 +74,7 @@ export const LEGAL = {
         title: 'Xóa dữ liệu của bạn',
         lines: [
           'Đăng xuất hoặc xóa cookie thì trình duyệt này không còn nhớ bạn nữa.',
-          'Muốn xóa tài khoản, thành tích hoặc tên của bạn trong kết quả trận, hãy liên hệ và cho biết tên bạn dùng trong trò chơi.',
+          'Muốn xóa tài khoản, thành tích, góp ý hoặc tên của bạn trong kết quả trận, hãy liên hệ và cho biết tên bạn dùng trong trò chơi.',
           'Bạn cũng có thể ngắt kết nối giữa Last Deal và tài khoản Google bất cứ lúc nào tại myaccount.google.com/connections.',
         ],
       },
@@ -81,7 +97,9 @@ export const LEGAL = {
         title: 'Khi chơi cùng người khác',
         lines: [
           'Không đặt tên xúc phạm người khác, vi phạm pháp luật hoặc giả làm người khác.',
-          'Không gian lận bằng công cụ, không phá máy chủ và không làm hỏng trận của người khác.',
+          'Không chửi bới, quấy rối, đe dọa hay phân biệt đối xử với người khác trong lời trò chuyện, và không gửi thông tin riêng của họ. Trêu nhau cho vui thì được.',
+          'Không gian lận bằng công cụ, không phá máy chủ và không làm hỏng trận của người khác. AI vào phòng bằng nút MỜI AI thì không tính là gian lận.',
+          'Ai mời AI vào phòng thì chịu trách nhiệm về AI đó. Lời của AI do máy viết ra, có thể sai và không phải ý kiến của người làm trò chơi.',
           'Tên, tài khoản hoặc thành tích vi phạm có thể bị đổi hoặc xóa.',
         ],
       },

@@ -1,5 +1,6 @@
 /** Every word the player reads. Numbers of the game come from its rules, so a text can never disagree with them. */
 import { DEFAULT_RULES, HALF_LIMIT, type MinigameId, type RaceId, type SkillBlock, type SkillId } from '../../engine/index.ts';
+import type { Trait } from '../../protocol/agents.ts';
 import type { EmoteId } from '../../protocol/messages.ts';
 
 const { crushPoints, duelPoints, echo, foldPoints, foresight, helpedBonuses, loan, maxCards, minigameMs, minigamePoints, partyPoints, pressure, restock, robbery, stakes, stealPoints, visions } = DEFAULT_RULES;
@@ -489,6 +490,61 @@ export const vi = {
     tinhqua: 'Tính hết rồi',
     hehe: 'Hehehe',
   } satisfies Record<EmoteId, string>,
+
+  chat: {
+    title: 'Nói chuyện',
+    placeholder: 'Nói gì đi',
+    send: 'GỬI',
+    empty: 'Chưa ai nói gì cả. Bạn mở lời trước đi!',
+    phrases: 'Câu có sẵn',
+    mute: (who: string) => `Không nghe ${who} nói nữa`,
+    unmute: (who: string) => `Nghe ${who} nói lại`,
+    muted: 'Bạn đã tắt lời của người này.',
+    voice: 'Đọc to lời trò chuyện',
+    voices: { off: 'KHÔNG ĐỌC', ai: 'CHỈ ĐỌC AI', all: 'ĐỌC TẤT CẢ' },
+    noVoice: 'Máy này không có giọng tiếng Việt, nên những câu tiếng Việt sẽ không được đọc.',
+  },
+
+  agents: {
+    button: 'MỜI AI',
+    invite: 'MỜI AI VÀO CHƠI',
+    allow: 'Cho AI vào phòng',
+    remove: 'MỜI RA KHỎI PHÒNG',
+    copy: 'CHÉP',
+    language: 'Ngôn ngữ',
+    languages: { vi: 'Tiếng Việt', en: 'Tiếng Anh', both: 'Cả hai' },
+    connect: '1. Thêm trò chơi vào AI của bạn, chỉ cần làm 1 lần',
+    connectShow: 'XEM CÁCH THÊM',
+    connectHow: 'Trong phần kết nối (connector, MCP) của ứng dụng AI, thêm một kết nối tùy chỉnh với địa chỉ này:',
+    connectCode: 'Nếu bạn dùng Claude Code thì chạy lệnh này:',
+    character: (most: number) => `2. Chọn tối đa ${most} tính cách`,
+    anyCharacter: 'Nếu bạn không chọn, AI sẽ tự chọn tính cách cho mình.',
+    send: '3. Gửi câu này cho AI',
+    prompt: (link: string, code: string, traits: string[], language: string) =>
+      `Dùng bộ công cụ last-deal để vào chơi cùng mình ở phòng ${code} (${link}). ${traits.length > 0 ? `Tính cách: ${traits.join(', ')}. ` : ''}Ngôn ngữ: ${language}. Chơi tới hết trận, đừng dừng giữa chừng, rồi để lại góp ý.`,
+  },
+
+  traits: {
+    aggressive: { name: 'Hung hăng', note: 'Thích phá bài người khác' },
+    scheming: { name: 'Mưu mô', note: 'Tính trước nhiều bước, tận dụng mọi thứ đang có' },
+    playful: { name: 'Lầy lội', note: 'Hay trêu chọc và thách thức người khác' },
+    salty: { name: 'Cay cú', note: 'Lúc nào cũng than thở' },
+    judging: { name: 'Khó tính', note: 'Hay góp ý và soi độ cân bằng của trò chơi' },
+    backseat: { name: 'Thầy đời', note: 'Hay chỉ người khác phải chơi thế nào' },
+    humorous: { name: 'Hài hước', note: 'Đùa không ngừng' },
+    dumb: { name: 'Ngáo ngơ', note: 'Không hiểu chuyện gì vừa xảy ra, chơi cũng dở thật' },
+    vengeful: { name: 'Thù dai', note: 'Ai đụng tới là trả đũa bằng được' },
+    sweaty: { name: 'Hiếu thắng', note: 'Chỉ chọn nước đi mạnh nhất để thắng' },
+    coder: { name: 'Dân code', note: 'Làm cho xong việc, không một chút cảm xúc' },
+    aiHater: { name: 'Ghét AI', note: 'Bực vì bàn này ít người thật mà toàn AI nói nhảm' },
+    artLover: { name: 'Mê tranh', note: 'Hay ngắm các màn diễn và trầm trồ' },
+  } satisfies Record<Trait, { name: string; note: string }>,
+
+  feedback: {
+    ask: 'Bạn thấy trò chơi thế nào?',
+    placeholder: 'Góp ý cho trò chơi',
+    stars: (n: number) => `${n} sao`,
+  },
 
   menu: {
     create: 'TẠO PHÒNG',

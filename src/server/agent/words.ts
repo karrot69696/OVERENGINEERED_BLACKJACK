@@ -1,0 +1,308 @@
+/**
+ * What an AI reads: the table, what has happened, and its question with every answer numbered.
+ *
+ * The frame is English, because every model understands it. The game's own words are the ones people see, from the same texts, so an AI talks about
+ * "Nợ Máu" and "quắc" like everybody else at the table.
+ */
+import { battleValue, BUST_OVER, DEFAULT_RULES, onHand, RANK_TEXT, SKILL_IDS, type Choice, type Face, type MinigameId, type Mode, type Seat, type SkillId, type Table, type TableCard } from '../../engine/index.ts';
+import { Controls } from '../../client/game/controls.ts';
+import { describe } from '../../client/game/log.ts';
+import { RULES } from '../../client/i18n/rules.ts';
+import { vi, type SkillText } from '../../client/i18n/vi.ts';
+import { NETWORK_GRACE } from '../../protocol/pacing.ts';
+import type { Briefing, News, Snag } from '../room-core.ts';
+import { isGame, type Move, type Topic } from './moves.ts';
+import { reminderOf } from './persona.ts';
+
+type Question = NonNullable<Briefing['ask']>;
+type Names = (seat: Seat) => string;
+
+const SUIT = { S: '♠', H: '♥', D: '♦', C: '♣' } as const;
+const faceText = (face: Face | null): string => (face ? RANK_TEXT[face.rank] + SUIT[face.suit] : '?');
+
+/** With what skills have done to it, and whether the others know it. */
+function cardText({ face, bonus, zero, fake, fate, faceUp }: TableCard, mine: boolean): string {
+  const marks = [bonus !== 0 && vi.table.tag(bonus), zero && 'counts 0', fake && 'fake ace', fate && 'Duyên', mine && faceUp && 'face-up'].filter(Boolean);
+  return faceText(face) + (marks.length > 0 ? `(${marks.join(', ')})` : '');
+}
+
+export const skillText = (id: SkillId): string => {
+  const { name, use, passive }: SkillText = vi.skills[id];
+  return `${name} (${DEFAULT_RULES.uses[id]} uses a round): ${use}${passive ? ` Nội tại: ${passive}` : ''}`;
+};
+
+/** Every text is read once in a match. After that the name is enough. */
+const skillOnce = (id: SkillId, fresh: readonly Topic[]): string => (fresh.includes(id) ? skillText(id) : vi.skills[id].name);
+const AGAIN = '(`rules` explains a skill again.)';
+
+/** Somebody may only have a rough idea of what a skill is called. */
+export function findSkill(wanted: string): SkillId | undefined {
+  const plain = (s: string): string => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'd').replace(/[^a-z]/g, '');
+  return SKILL_IDS.find((id) => [id, vi.skills[id].name].some((name) => plain(name) === plain(wanted)));
+}
+
+export const rulesText = (): string => RULES.map(({ title, lines }) => `## ${title}\n${lines.map((l) => `- ${l}`).join('\n')}`).join('\n\n');
+
+// ----------------------------------------------------------------- the table
+
+function totalOf(hand: readonly TableCard[], halved: boolean): string {
+  const known = hand.flatMap((c) => (c.face ? [{ ...c, face: c.face }] : []));
+  if (known.length < hand.length) return 'hidden from you';
+  const { total, value } = battleValue(known, halved);
+  return `${total}${halved ? `, of which half counts: ${value}` : ''}${value > BUST_OVER ? ' (over 21, quắc)' : ''}`;
+}
+
+function seatText(table: Table, seat: Seat, you: Seat | null, names: readonly string[], kind: string): string {
+  const s = table.seats[seat]!;
+  const { status, battled, disguise, talisman, duel, snapshot, crush } = s;
+  const mine = seat === you;
+  const name = names[seat] ?? '';
+  const facts = [
+    `match score ${s.points}`, // "6 points" was taken for a hand of 6
+    seat === table.host && 'HOST (nhà cái)',
+    table.turn === seat && status !== 'stood' && 'has the turn', // until the next turn starts, it is still theirs
+    status === 'stood' && 'stood',
+    status === 'out' && 'was dealt a Xì dách, already paid, out of this round',
+    battled && 'already battled',
+    talisman !== null && 'has a talisman (Quỷ Nhập) on',
+    duel !== null && 'has a duel coming',
+    crush && `has a crush on ${crush.seat === you ? 'you' : names[crush.seat]} (Chiếm Hữu)${crush.shown ? '' : ', which nobody else knows'}`,
+    snapshot && (snapshot.ranks ? `saved hand: ${snapshot.ranks.map((r) => RANK_TEXT[r]).join(' ')}` : 'has saved a hand'),
+  ].filter(Boolean);
+  const skill = table.round === 0 || table.phase === 'draft' ? '' : `; skill ${vi.skills[s.skill].name}, ${s.uses} uses left${disguise ? ` (the others believe it is ${vi.skills[disguise.skill].name})` : ''}`;
+  const hand = s.hand.length === 0 ? 'no cards yet' : `cards: ${s.hand.map((c) => cardText(c, mine)).join(' ')} = ${totalOf(s.hand, s.halved)}`;
+  return `[${seat}] ${mine ? `YOU, ${name}` : `${name} (${kind})`}: ${facts.join(', ')}${skill}; ${hand}`;
+}
+
+export function tableText({ table, room, you, names, ahead }: Briefing): string {
+  if (!table) return '';
+  const kinds = { human: 'person', ai: 'AI', bot: 'bot', empty: 'bot' } as const;
+  const lines = table.seats.flatMap((_, seat) => [
+    seatText(table, seat, you.seat, names, kinds[room.seats[seat]?.kind ?? 'bot']),
+    ...(seat === you.seat && ahead.length > 0 ? [`    You know these cards on top of the deck, the next one first: ${ahead.map(faceText).join(' ')}`] : []),
+  ]);
+  const middle = [
+    table.pool && `In the middle: ${table.pool.cards.map((c) => cardText(c, false)).join(' ')}`,
+    table.severed && `Cut off by Án Tử: ${table.severed.cards.map((c) => cardText(c, false)).join(' ')}`,
+    table.scythe !== null && `Án Tử of ${names[table.scythe]} strikes before the host's first battle.`,
+  ].filter(Boolean);
+  return [`TABLE, round ${table.round}, a match score of ${DEFAULT_RULES.winPoints} wins, ${table.deckCount} cards in the deck. "?" is a card you cannot see.`, ...lines, ...middle].join('\n');
+}
+
+// ------------------------------------------------------------------- answers
+
+const GLOSS: Partial<Record<Mode, string>> = {
+  snapshot: 'save your hand for later', rewind: 'go back to the saved hand', accept: 'accept', fold: `back out, which costs ${DEFAULT_RULES.foldPoints} point`,
+  hit: 'they have to draw a card first', skill: 'they have to use their skill first, the way you say', bust: 'accuse them of being over 21', alive: 'say they are not over 21', liar: 'say they secretly have Quyết Đấu',
+};
+
+/** People choose from four pictures. */
+const GAMES: Record<MinigameId, string> = {
+  chayNo: 'a race, everyone on their own: jump over the obstacles, whoever gets furthest wins',
+  lachLuat: 'a race, everyone on their own: fly through the gaps, whoever gets furthest wins',
+  sotDat: 'all on one board: every plot you cross is yours, also if it was somebody else\'s, and the most plots win',
+  cuopNgoi: 'all on one board: wearing the crown earns gold, touching its wearer steals it, and the most gold wins',
+};
+
+const whom = (seat: Seat, you: Seat, names: Names): string => (seat === you ? 'yourself' : names(seat));
+
+function choiceText(choice: Choice, table: Table, you: Seat, names: Names, fresh: readonly Topic[]): string {
+  switch (choice.kind) {
+    case 'card': {
+      const owner = table.seats.findIndex((s) => s.hand.some((c) => c.id === choice.card));
+      const card = owner >= 0 ? table.seats[owner]!.hand.find((c) => c.id === choice.card) : [...(table.pool?.cards ?? []), ...(table.severed?.cards ?? [])].find((c) => c.id === choice.card);
+      const place = owner < 0 ? ' from the middle' : ` ${owner === you ? 'of yours' : `of ${names(owner)}`}, card ${table.seats[owner]!.hand.findIndex((c) => c.id === choice.card) + 1}`;
+      return (card ? cardText(card, false) : '?') + place;
+    }
+    case 'seats':
+      return choice.seats.map((seat) => whom(seat, you, names)).join(' and ');
+    case 'mode': {
+      const { mode } = choice;
+      if (isGame(mode)) return vi.minigames[mode].name + (fresh.includes(mode) ? `, ${GAMES[mode]}` : '');
+      return GLOSS[mode] ?? 'use it';
+    }
+    case 'tags': {
+      const { pressure } = DEFAULT_RULES;
+      const parts = [choice.plus !== null && `+${pressure} on ${whom(choice.plus, you, names)}`, choice.minus !== null && `-${pressure} on ${whom(choice.minus, you, names)}`].filter(Boolean);
+      return parts.join(' and ') || 'no tags at all';
+    }
+    case 'exchange':
+      return '';
+  }
+}
+
+/** Skills that get rid of one card for every use, and nothing else. */
+const DISCARDS: readonly SkillId[] = ['traHang', 'gatGio'];
+
+/** Whether this is about a card of your own that goes away, so that what is left is known. */
+function dropsCard(ask: Question, table: Table): boolean {
+  switch (ask.kind) {
+    case 'draft':
+      return false;
+    case 'action':
+      return DISCARDS.includes(onHand(table.seats[ask.seat]!).skill);
+    case 'react':
+      return ask.skill === 'batBai' && ask.puppet === undefined;
+    case 'pick':
+      return ['drop', 'toss', 'rage'].includes(ask.step) && ask.puppet === undefined;
+  }
+}
+
+/** The adding up is done for them. Which card is best is still theirs to find out. */
+function leftText(choice: Choice, ask: Question, table: Table): string {
+  if (choice.kind !== 'card' || !dropsCard(ask, table)) return '';
+  const { hand, halved } = table.seats[ask.seat]!;
+  const rest = hand.filter((c) => c.id !== choice.card);
+  return rest.length > 0 ? `, leaves ${totalOf(rest, halved)}` : ', leaves no cards';
+}
+
+/** Drawing is free and getting rid of cards is not, which is easy to overlook until there are too many. */
+function limitText(ask: Question, table: Table): string {
+  if (ask.kind !== 'action' || !ask.hit || !('choices' in ask.skill) || !dropsCard(ask, table)) return '';
+  const { hand, uses } = table.seats[ask.seat]!;
+  const least = hand.length - uses;
+  if (least < 1) return ''; // even after another card, a single one could be left, and that is never too much
+  return `(You can still get rid of ${uses} of your ${hand.length} cards, so you keep at least ${least}, or at least ${least + 1} if you draw again.)`;
+}
+
+function movesText({ ask, moves, fresh }: Briefing, table: Table, names: Names): string[] {
+  const aims = moves.some((move) => move.do === 'aim');
+  return moves.map((move, i) => {
+    if (move.do === 'aim') {
+      const { name } = vi.skills[onHand(table.seats[ask!.seat]!).skill];
+      return i < moves.length - 1 ? `Or use ${name} on one of these:` : `${i + 1}. use ${name}: then you get the list of cards to choose from`;
+    }
+    return `${i + 1}. ${aims && move.do === 'skill' ? choiceText(move.choice, table, ask!.seat, names, fresh) : moveText(move, ask!, table, names, fresh)}`;
+  });
+}
+
+function moveText(answer: Exclude<Move, { do: 'aim' }>, ask: Question, table: Table, names: Names, fresh: readonly Topic[]): string {
+  switch (answer.do) {
+    case 'draft':
+      return skillOnce(answer.skill, fresh);
+    case 'hit':
+      return 'RÚT: draw a card';
+    case 'stand':
+      return 'DẰN: stand, which ends your turn';
+    case 'battle':
+      return `XÉT BÀI: battle ${names(answer.seat)}`;
+    case 'pass':
+      return ask.kind === 'react' ? 'BỎ QUA: do nothing' : 'none';
+    case 'skill':
+      return `use ${vi.skills[onHand(table.seats[ask.seat]!).skill].name}: ${choiceText(answer.choice, table, ask.seat, names, fresh)}${leftText(answer.choice, ask, table)}`;
+    case 'pick':
+      return choiceText(answer.choice, table, ask.seat, names, fresh) + leftText(answer.choice, ask, table);
+  }
+}
+
+function questionText(briefing: Briefing): string {
+  const { ask, table, endsIn, names, you, moves, fresh, remind } = briefing;
+  if (!ask || !table) return '';
+  const name: Names = (seat) => names[seat] ?? '';
+  const controls = new Controls(() => {}, () => {});
+  controls.ask(ask, table, name);
+  const { hint } = controls.panel!;
+  const seconds = Math.max(1, Math.round((endsIn - NETWORK_GRACE) / 1000));
+  const about = ask.kind === 'react' && !ask.puppet ? ` Your ${vi.skills[ask.skill].name} can react, which costs a use.` : '';
+  const lines = movesText(briefing, table, name);
+  if (moves.some((move) => move.do === 'draft' && !fresh.includes(move.skill))) lines.push(AGAIN);
+  if (ask.kind === 'pick' && ask.choices.kind === 'exchange') {
+    const { cards } = ask.choices;
+    const hand = cards.map((id, i) => `[${i + 1}] ${cardText(table.seats.flatMap((s) => s.hand).find((c) => c.id === id)!, false)}`);
+    lines.push(`Or swap: hand ${hand.join(' ')} with the deck, next card first: ${(ask.faces ?? []).map((f, i) => `[${i + 1}] ${faceText(f)}`).join(' ')}`);
+    lines.push('For that leave out `move` and send `swaps` as [hand, deck] pairs, for example [[1, 3], [2, 1]]. The last card you take gets Duyên.');
+  }
+  lines.push(...[limitText(ask, table)].filter(Boolean));
+  if (fresh.some((topic) => topic in GAMES)) lines.push('(Everybody plays it at the same time. A bot plays it for you.)');
+  const { loan } = DEFAULT_RULES;
+  if (ask.kind === 'pick' && ask.step === 'borrow') lines.push(`Everybody sees the card you choose. It gets +${loan}, so your total can go up by ${loan}, also over ${BUST_OVER}.`);
+  if (ask.kind === 'pick' && ask.step === 'lend') lines.push(`Everybody sees the card you choose. It loses ${loan}, and theirs gets +${loan}.`);
+  if (ask.kind === 'action' && 'blocked' in ask.skill) lines.push(`(Your ${vi.skills[onHand(table.seats[ask.seat]!).skill].name} cannot be used now: ${vi.blocked[ask.skill.blocked]})`);
+  return [
+    `QUESTION ${ask.id}, ${seconds} seconds left. "${hint}"${about}`,
+    ...lines,
+    `Answer with play(question: ${ask.id}, move: a number from the list), and add \`say\` if you want to talk.${remind ? ` ${reminderOf(you.card)}` : ''}`,
+  ].join('\n');
+}
+
+// ---------------------------------------------------------------------- news
+
+/** Things only this player gets to know are missing from the log that everyone reads. */
+function eventText(news: Extract<News, { t: 'event' }>, name: Names, you: Seat | null, fresh: readonly Topic[]): string | null {
+  const { event: e } = news;
+  switch (e.t) {
+    case 'deckPeeked':
+      if (e.viewer === you && e.faces) return `You see the next cards of the deck, the next one first: ${e.faces.map(faceText).join(' ')}`;
+      break;
+    case 'cardPeeked':
+      return e.face ? `You see the card that ${name(e.seat)} has drawn: ${faceText(e.face)}` : null;
+    case 'cardDrawn':
+      if (e.seat === you && e.reason !== 'deal') return `You draw ${faceText(e.face)}`;
+      break;
+    case 'cardsRevealed':
+      if (e.reason === 'skill' || e.reason === 'expose') return `Face-up now: ${e.cards.map((c) => `${faceText(c.face)} of ${name(c.seat)}`).join(', ')}`;
+      break;
+    case 'skillsDealt':
+      return [
+        'The skills of this round are known:',
+        ...e.skills.map((id, seat) => `  ${seat === you ? 'YOU' : name(seat)}: ${skillOnce(id, fresh)}`),
+        ...(e.skills.every((id) => fresh.includes(id)) ? [] : [`  ${AGAIN}`]),
+      ].join('\n');
+    case 'matchEnded':
+      return `${name(e.winner)} wins the match.`;
+  }
+  return describe(e, name)?.text ?? null;
+}
+
+export function newsText({ news, names, you, fresh }: Briefing): string {
+  const name: Names = (seat) => names[seat] ?? '';
+  const lines = news.flatMap((n) => {
+    if (n.t === 'late') return ['You took too long, so a bot has answered for you.'];
+    if (n.t === 'blurted') return ['WARNING: you have just said your own total or your own cards out loud, and now everybody can use them against you. Keep them to yourself from now on: bluff, or talk about the hands of others. If you meant something else, never mind.'];
+    if (n.t === 'chat') return [`${n.line.name} (${n.line.ai ? 'AI' : 'person'}) says: ${JSON.stringify(n.line.text)}${n.to ? ` (${n.to.map((one) => (one === you.name ? 'you' : one)).join(' and ')} should answer this)` : ''}`];
+    const text = eventText(n, name, you.seat, fresh);
+    return text ? [text] : [];
+  });
+  return lines.length > 0 ? `SINCE YOU LAST LOOKED\n${lines.map((l) => `- ${l}`).join('\n')}` : '';
+}
+
+const SNAGS: Record<Snag, string> = {
+  tooLate: 'That question is over, so your move did not count. Look at what is being asked now.',
+  illegal: 'That is not one of the answers on the list. Look again.',
+  hushed: 'Your line was not sent: the one before it is still waiting for its turn. The room only lets you say something every few seconds.',
+  noFeedback: 'No feedback is wanted from you right now: only after a match you played, once, and before the next one starts.',
+  notLeader: 'You cannot start the match. The room leader does that, and it has to be over.',
+};
+export const snagText = (snag: Snag | null): string => (snag ? `NOTE: ${SNAGS[snag]}` : '');
+
+export const awaitedText = (names: string[]): string => (names.length > 0 ? `The table is waiting for ${names.join(' and ')}.` : '');
+
+// ----------------------------------------------------------- the whole thing
+
+function lobbyText({ room, news, you }: Briefing, link: string): string {
+  const { results, seats, leader } = room;
+  const over = news.some((n) => n.t === 'event' && n.event.t === 'matchEnded');
+  const score = over && results ? ['THE MATCH IS OVER', ...results.map((r, i) => `${i + 1}. ${r.name}${r.seat === you.seat ? ' (you)' : ''}: ${r.points} points`)] : [];
+  const here = seats.flatMap((s) => (s.kind === 'empty' || s.kind === 'bot' ? [] : [`${s.name} (${s.kind === 'ai' ? 'AI' : 'person'})`]));
+  return [
+    ...score,
+    room.asksFeedback ? 'Tell the people who make the game what you think of it, with `feedback`: 1 to 5 stars and a sentence or two about the game itself.' : '',
+    `ROOM ${room.code}, no match is going on. Here: ${here.join(', ') || 'nobody'}. Bots take the empty seats. People can join at ${link}`,
+    you.seat === null ? 'You have no seat right now and watch. You get one as soon as there is one.' : '',
+    leader === you.seat && leader !== null ? 'You lead this room: call `start` when everybody is here, or `wait`.' : `${seats[leader ?? 0]?.name || 'The leader'} starts the match. Call \`wait\` until then.`,
+  ].filter(Boolean).join('\n');
+}
+
+export function briefingText(briefing: Briefing, link: string): string {
+  const { room, ask, you, awaited, remind } = briefing;
+  const parts = [newsText(briefing)];
+  if (!room.playing) parts.push(lobbyText(briefing, link));
+  else {
+    parts.push(tableText(briefing), questionText(briefing));
+    if (!ask) {
+      const idle = you.seat === null ? 'You are watching this match and get a free seat after it.' : 'Nothing to decide for you right now.';
+      parts.push([idle, awaitedText(awaited), 'Call `wait` to go on.', remind && reminderOf(you.card)].filter(Boolean).join(' '));
+    }
+  }
+  return parts.filter(Boolean).join('\n\n');
+}

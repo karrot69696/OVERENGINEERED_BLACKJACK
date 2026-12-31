@@ -6,6 +6,7 @@ import type { HistoryRow, LeaderboardRow, Stats } from '../../protocol/api.ts';
 import { ASK_TIMES, NAME_MAX, type RoomView } from '../../protocol/messages.ts';
 import { PORTRAIT_IDS } from '../../protocol/portraits.ts';
 import { hasMusic } from '../audio/music.ts';
+import { canSpeak, lacksVietnamese } from '../audio/voice.ts';
 import { SKILL_COLOUR } from '../game/art/icons.ts';
 import { anyPortrait, portraitId } from '../game/art/portraits.ts';
 import type { Game } from '../game/game.ts';
@@ -13,7 +14,7 @@ import { LEGAL, type LegalPage } from '../i18n/legal.ts';
 import { RULES } from '../i18n/rules.ts';
 import { vi, type SkillText } from '../i18n/vi.ts';
 import { googleUrl, inAppBrowser, loadBoard, loadStats, saveProfile, session, signOut } from '../net/api.ts';
-import { changeSettings, settings, type Settings } from '../settings.ts';
+import { changeSettings, settings, VOICES, type Settings } from '../settings.ts';
 import { useStore } from '../store.ts';
 import { Btn, Dialog, Hero, Portrait } from './parts.tsx';
 
@@ -171,6 +172,14 @@ export function SettingsDialog({ inRoom, onClose }: { inRoom?: InRoom; onClose: 
       <AskTimeSetting inRoom={inRoom} />
       {hasMusic && slider('music')}
       {slider('sfx')}
+      {canSpeak && (
+        <label className="setting">
+          <span>{vi.chat.voice}{lacksVietnamese() && <small>{vi.chat.noVoice}</small>}</span>
+          <select data-id="voice-setting" value={s.voice} onChange={(e) => changeSettings({ voice: e.target.value as Settings['voice'] })}>
+            {VOICES.map((v) => <option key={v} value={v}>{vi.chat.voices[v]}</option>)}
+          </select>
+        </label>
+      )}
       {toggle(vi.settings.fast, s.pace > 1, (on) => ({ pace: on ? 2 : 1 }))}
       {toggle(vi.settings.shake, s.shake, (shake) => ({ shake }))}
       {toggle(vi.settings.scanlines, s.scanlines, (scanlines) => ({ scanlines }))}

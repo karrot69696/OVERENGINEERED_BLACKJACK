@@ -124,6 +124,9 @@ until someone leads alone.
 | A false question to [somebody in disguise](skills.md#the-disguise) | 3 to 5 s, by chance | Pass. The others see the time of a real one |
 | A [minigame](minigames.md) | 3 s to get ready, 30 s to play | What you have reached by then counts |
 
+A whole turn has three minutes. Somebody who has thought for that long, over all their questions in it, gets 5 seconds for each
+further one, as many as they still want. An [AI](../server/ai-players.md) has at least 25 seconds for every question.
+
 The room leader can make all of them shorter or longer together: half, one and a half, two or three times these. Only false
 questions and minigames stay as they are. On screen the setting goes by the length of a turn, from 30 to 180 seconds. See
 [rooms](../server/rooms.md).
@@ -140,6 +143,8 @@ questions and minigames stay as they are. On screen the setting goes by the leng
   when playing for nothing else. Now that is 3 %.
 - The limit counts per round, like the uses of a skill, and separately for Xì dách and Ngũ linh.
 - **Owner:** 60 seconds for a turn and 16 per reaction, twice as long as in the first version, with a setting to change it.
+- **Owner:** three minutes for a whole turn, because every hit starts a new 60 seconds, and one player could hold up the table for eleven
+  of them.
 - **Owner:** the times of the five newer skills, and what happens when they run out. The waiting time also stretches Lừa Đảo
   's 6 seconds, to anything from 3 to 18, but never the 3 to 5 seconds of a false question.
 - **Owner:** the same cards never pay twice, so neither going back in time nor changing a card's points can farm a bonus.

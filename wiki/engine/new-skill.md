@@ -30,7 +30,10 @@ export const cuuNet: Skill = {
    that shows the small portrait.
 3. Bots play it legally from the start, but not cleverly: they aim it at an enemy, or try to improve their own hand.
    Teach them in [Mind](../../src/engine/bot.ts).
-4. Give it a test in `test/skills.test.ts`, a row in [skills.md](../game/skills.md) and a row in
+4. Take the picture that [AI players](../server/ai-players.md) get to see of it: `npm run stills -- cuuNet`. A test asks for it. A skill with
+   a scene of its own gets its best moment in [MOMENTS](../../tools/stills.ts), otherwise it is the stripe. When a new
+   question needs more explaining than its hint, say it in [words.ts](../../src/server/agent/words.ts).
+5. Give it a test in `test/skills.test.ts`, a row in [skills.md](../game/skills.md) and a row in
    [REGISTRY.md](../../REGISTRY.md).
 
 A skill used on your own turn has an `active` part instead of a trigger. [hackNao](../../src/engine/skills/hack-nao.ts)

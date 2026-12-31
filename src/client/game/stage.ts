@@ -644,7 +644,7 @@ export class Stage {
     view.set({
       name: info?.name ?? '',
       portrait: this.#face(seat),
-      bot: info?.kind === 'bot',
+      ai: info?.kind === 'ai',
       online: info?.online ?? true,
       skill: this.#skillOf(seat),
       uses,

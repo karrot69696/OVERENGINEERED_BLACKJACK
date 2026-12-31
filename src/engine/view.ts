@@ -1,6 +1,7 @@
 /** What each viewer is allowed to know. Nothing else may send table data to a client. */
+import { faceKey, type Face } from './cards.ts';
 import type { MatchState } from './match.ts';
-import type { Disguise, SkillId, Table, TableEvent } from './table.ts';
+import type { Disguise, Seat, SkillId, Table, TableEvent } from './table.ts';
 
 interface Held {
   skill: SkillId;
@@ -107,6 +108,17 @@ export function redact(e: TableEvent, viewer: number, { knownBy, table }: MatchS
     case 'thinking':
       return e;
   }
+}
+
+/** Three cards that Chí Mạng has seen, and three that Giấu Bài can put on them. */
+const DEPTH = 6;
+
+/** The top of the deck as far as this player knows it, the next card first. For somebody who may have forgotten. */
+export function foreseen({ deck, foreseenBy, rules, table }: MatchState, seat: Seat): (Face | null)[] {
+  // Nobody hears which places somebody else's Tiên Tri has changed, so from then on this would say too much.
+  if (table.seats.some((s, other) => other !== seat && s.skill === 'tienTri' && s.uses < rules.uses.tienTri)) return [];
+  const top = deck.slice(-DEPTH).reverse().map((face) => (foreseenBy[faceKey(face)]?.includes(seat) ? face : null));
+  return top.slice(0, top.findLastIndex((face) => face !== null) + 1);
 }
 
 /** The whole table for one viewer. Sent on joining or reconnecting; events keep it current after that. */

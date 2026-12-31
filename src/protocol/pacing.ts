@@ -303,3 +303,9 @@ export function playTime(e: TableEvent): number {
 
 /** Allowance for the network and for a slow phone catching up. */
 export const NETWORK_GRACE = 1500;
+/**
+ * All the time somebody can think in one turn, whatever they do in it. After that they get a few seconds for each question. Stretched by the waiting time
+ * like everything else.
+ */
+export const TURN_LIMIT = 180_000;
+export const TURN_REST = 5_000;

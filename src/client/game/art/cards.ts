@@ -1,14 +1,12 @@
 /** Draws all 52 faces and the back, large and small, into one texture. */
 import type { Face, Rank, Suit } from '../../../engine/index.ts';
-import { RANKS, SUITS } from '../../../engine/cards.ts';
+import { RANK_TEXT, RANKS, SUITS } from '../../../engine/cards.ts';
 import { C } from './palette.ts';
 import { Pix, type Bitmap } from './pix.ts';
 import { inStar } from './props.ts';
 import { drawSuit, flipped, mediumSuit, SUIT_COLOUR } from './suits.ts';
 
-export const RANK_TEXT: Record<Rank, string> = {
-  1: 'A', 2: '2', 3: '3', 4: '4', 5: '5', 6: '6', 7: '7', 8: '8', 9: '9', 10: '10', 11: 'J', 12: 'Q', 13: 'K',
-};
+export { RANK_TEXT };
 
 export type CardSize = 'big' | 'small';
 /** The mesh is a little larger than the card, so outlines and soft edges have room. */

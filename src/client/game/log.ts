@@ -1,7 +1,6 @@
 /** One line of history per event worth remembering. */
-import type { Seat, TableEvent } from '../../engine/index.ts';
+import { RANK_TEXT, type Seat, type TableEvent } from '../../engine/index.ts';
 import { vi } from '../i18n/vi.ts';
-import { RANK_TEXT } from './art/cards.ts';
 
 export function describe(e: TableEvent, name: (seat: Seat) => string): { text: string; strong: boolean } | null {
   const line = (text: string, strong = false) => ({ text, strong });

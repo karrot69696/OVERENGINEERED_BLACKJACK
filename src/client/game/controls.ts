@@ -4,10 +4,9 @@
  * of the thumb never costs a card.
  */
 import {
-  enough, MINIGAME_IDS, onHand, type Choice, type ChoiceSpec, type DraftAsk, type MinigameId, type Mode as TimeMode, type PickAsk, type Seat, type SkillId, type Table, type TableAnswer, type TableAsk,
+  enough, MINIGAME_IDS, onHand, RANK_TEXT, type Choice, type ChoiceSpec, type DraftAsk, type MinigameId, type Mode as TimeMode, type PickAsk, type Seat, type SkillId, type Table, type TableAnswer, type TableAsk,
 } from '../../engine/index.ts';
 import { vi } from '../i18n/vi.ts';
-import { RANK_TEXT } from './art/cards.ts';
 
 const isMinigame = (mode: string): mode is MinigameId => (MINIGAME_IDS as readonly string[]).includes(mode);
 
