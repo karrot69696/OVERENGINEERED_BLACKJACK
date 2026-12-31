@@ -20,6 +20,9 @@ import tientriUrl from '../../assets/figures/tientri.webp?url';
 import togiac from '../../assets/figures/togiac.json';
 import togiacUrl from '../../assets/figures/togiac.webp?url';
 import strikeUrl from '../../assets/figures/togiac-strike.webp?url';
+import vungkyuc from '../../assets/figures/vungkyuc.json';
+import vungkyucUrl from '../../assets/figures/vungkyuc.webp?url';
+import clockUrl from '../../assets/figures/vungkyuc-clock.webp?url';
 import { GUN_SPEED, MAID_SPEED } from '../../../protocol/pacing.ts';
 import type { Point } from '../fx.ts';
 
@@ -57,14 +60,19 @@ export class Cast<Pose extends string> {
   readonly #url: string;
   readonly #tall: number;
   readonly #speed: number;
+  readonly #scaleMode: 'linear' | 'nearest';
   #art: Promise<Record<Pose, Texture[]> | null> | undefined;
 
-  /** `tall`: from the ground to the top of her head when she stands there. `speed`: how much faster than her pictures say she does what is not waiting. */
-  constructor(pictures: Record<Pose, readonly Picture[]>, url: string, tall: number, speed = 1) {
+  /**
+   * `tall`: from the ground to the top of her head when she stands there. `speed`: how much faster than her pictures say she does what is not waiting.
+   * `scaleMode`: 'nearest' for coarse pixels that are shown larger than they are.
+   */
+  constructor(pictures: Record<Pose, readonly Picture[]>, url: string, tall: number, speed = 1, scaleMode: 'linear' | 'nearest' = 'linear') {
     this.pictures = pictures;
     this.#url = url;
     this.#tall = tall;
     this.#speed = speed;
+    this.#scaleMode = scaleMode;
   }
 
   /** Art pixels per pixel of her pictures. All girls end up equally tall, on every screen: only Án Tử's size is rounded, the others follow it. */
@@ -82,7 +90,7 @@ export class Cast<Pose extends string> {
       const file = await fetch(this.#url);
       if (!file.ok) throw new Error(`${this.#url}: ${file.status}`);
       // Unpacked away from the page, unlike an <img>, which would hold everything up for as long as that takes.
-      const source = new ImageSource({ resource: await createImageBitmap(await file.blob()), scaleMode: 'linear' });
+      const source = new ImageSource({ resource: await createImageBitmap(await file.blob()), scaleMode: this.#scaleMode });
       const cut = ({ x, y, w, h }: Picture): Texture => new Texture({ source, frame: new Rectangle(x, y, w, h) });
       const poses = Object.entries(this.pictures) as [Pose, readonly Picture[]][];
       return Object.fromEntries(poses.map(([pose, list]) => [pose, list.map(cut)])) as Record<Pose, Texture[]>;
@@ -138,6 +146,15 @@ export const STRIKE = new Cast({ strike, curl, spiral }, strikeUrl, 411);
  * others are the poses in between, and the burst.
  */
 export const SEER = new Cast(tientri, tientriUrl, 456);
+
+/**
+ * Vùng Ký Ức's girl. `idle` is her with her eyes open and closed, the others are what she does while she turns back time, one picture each. `hair` is what hangs
+ * behind her in all of them. The game bends both itself, see `gale.ts`. The sky and the parts of her clock have coarser pixels and a file of their own,
+ * and `gear` is a whole turn of each of five wheels.
+ */
+const { sky, face, hand, hub, gear0, gear1, gear2, gear3, gear4, ...keeper } = vungkyuc;
+export const KEEPER = new Cast(keeper, vungkyucUrl, 455);
+export const CLOCK = new Cast({ sky, face, hand, hub, gear0, gear1, gear2, gear3, gear4 }, clockUrl, 455, 1, 'nearest');
 
 /** Something small that is painted once, when it is first needed. */
 export const drawn = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): (() => Texture) => {

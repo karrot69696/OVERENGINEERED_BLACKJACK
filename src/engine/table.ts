@@ -106,6 +106,8 @@ export interface Table {
    * deck lie on the table next to her, while they make up their mind.
    */
   seer: { seat: Seat; held: number } | null;
+  /** Vùng Ký Ức's girl, from the first time this player goes back in a turn, theirs or not, until it is over. She stands where Tiên Tri's does, so there is only one of them. */
+  keeper: Seat | null;
   /** Tố Giác: whose portrait its girl has in her hands, because `by` may still cancel the skill they have just paid for. */
   cuffed: { seat: Seat; by: Seat } | null;
   /** What it has cut off, face-up in the middle. */
@@ -233,6 +235,14 @@ export type TableEvent =
   /** Beaten by the host, and back for another battle in which only half of the hand counts. */
   | { t: 'rematch'; seat: Seat }
   | { t: 'usesGained'; seat: Seat; amount: number; uses: number }
+  // Vùng Ký Ức
+  | { t: 'snapshotTaken'; seat: Seat; ranks: Rank[] | null }
+  /** Its girl turns back time for `seat`. All cards of the hand go into the deck after this. */
+  | { t: 'timeTurned'; seat: Seat }
+  /** Her clock stops, and the cards of the saved hand come out of the deck. */
+  | { t: 'timeStopped'; seat: Seat }
+  /** They are all there. */
+  | { t: 'timeResumed'; seat: Seat }
   // Chiếm Hữu
   /** Only the player learns whom. */
   | { t: 'crushPicked'; seat: Seat; target: Seat | null }
@@ -266,7 +276,6 @@ export type TableEvent =
   | ({ t: 'minigameStarted' } & Minigame)
   /** Seat by seat: how far they got, and the points they are about to be given for it. */
   | { t: 'minigameEnded'; game: MinigameId; scores: number[]; rewards: number[] }
-  | { t: 'snapshotTaken'; seat: Seat; ranks: Rank[] | null }
   | { t: 'cardPeeked'; viewer: Seat; seat: Seat; cardId: number; face: Face | null }
   /**
    * A null among the faces is a card that somebody in disguise only pretends to see. `laid`: Tiên Tri's girl has put so many cards on the table, and they
@@ -295,6 +304,7 @@ export function emptyTable(seatCount: number): Table {
     gun: null,
     chemist: null,
     seer: null,
+    keeper: null,
     cuffed: null,
     severed: null,
     fought: false,
@@ -349,6 +359,8 @@ export function applyEvent(table: Table, e: TableEvent): void {
     if (found) found.card.bonus = bonus;
   };
   const mend = (): void => table.seats.forEach((s) => (s.wrecked = false));
+  /** Whoever stands to the right of the middle leaves. */
+  const dismiss = (): void => void (table.seer = table.keeper = null);
   /** Whoever was choosing from the cards that Tiên Tri's girl has laid out is done. */
   const sweep = (): void => {
     if (table.seer) table.seer.held = 0;
@@ -367,7 +379,7 @@ export function applyEvent(table: Table, e: TableEvent): void {
       table.scythe = null;
       table.gun = null;
       table.chemist = null;
-      table.seer = null;
+      dismiss();
       table.cuffed = null;
       table.severed = null;
       table.fought = false;
@@ -406,14 +418,14 @@ export function applyEvent(table: Table, e: TableEvent): void {
       table.phase = e.seat === table.host ? 'host' : 'players';
       table.turn = e.seat;
       table.chemist = null;
-      table.seer = null;
+      dismiss();
       mend();
       table.seats[e.seat]!.status = 'acting';
       break;
     case 'stood':
       table.seats[e.seat]!.status = 'stood';
       if (table.chemist === e.seat) table.chemist = null;
-      if (table.seer?.seat === e.seat) table.seer = null;
+      dismiss();
       mend();
       break;
     case 'battleResolved':
@@ -435,7 +447,7 @@ export function applyEvent(table: Table, e: TableEvent): void {
       table.phase = 'ended';
       table.turn = null;
       table.chemist = null;
-      table.seer = null;
+      dismiss();
       mend();
       break;
     case 'matchEnded':
@@ -527,7 +539,8 @@ export function applyEvent(table: Table, e: TableEvent): void {
     case 'skillUsed':
       Object.assign(table.seats[e.seat]!, { uses: e.uses, wrecked: false });
       if (e.skill === 'traHang') table.chemist = e.seat;
-      if (e.skill === 'tienTri') table.seer = { seat: e.seat, held: 0 };
+      if (e.skill === 'tienTri') [table.seer, table.keeper] = [{ seat: e.seat, held: 0 }, null];
+      if (e.skill === 'quayXe' && e.mode === 'rewind') [table.seer, table.keeper] = [null, e.seat];
       break;
     case 'seatCuffed':
       table.cuffed = { seat: e.seat, by: e.by };
@@ -566,18 +579,18 @@ export function applyEvent(table: Table, e: TableEvent): void {
       break;
     case 'battleStarted':
       table.fought = true;
-      table.seer = null;
+      dismiss();
       mend(); // for a host, their turn as everyone else knows it is over
       break;
     case 'battleFolded':
       table.fought = true;
-      table.seer = null;
+      dismiss();
       mend();
       table.seats[e.foe]!.battled = true;
       break;
     case 'duelStarted':
       table.seats[e.by]!.duel = null;
-      table.seer = null;
+      dismiss();
       break;
     case 'scytheRaised':
       table.scythe = e.seat;
@@ -633,6 +646,9 @@ export function applyEvent(table: Table, e: TableEvent): void {
     case 'bonusRefused':
     case 'cardShot':
     case 'handShot':
+    case 'timeTurned':
+    case 'timeStopped':
+    case 'timeResumed':
     case 'thinking':
       break;
     default:

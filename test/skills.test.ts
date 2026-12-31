@@ -424,6 +424,55 @@ describe('Vùng Ký Ức', () => {
     const ask = askFor(m, 1);
     expect(ask).toMatchObject({ skill: { choices: { modes: ['snapshot'] } } });
   });
+
+  it('has its girl turn back time: the cards leave, her clock stops, the saved ones come, and it is over', () => {
+    const m = rig({ hands: ['TS 6S', 'TH 8H', '5D 4D', 'TC 9C'], next: '7S', skills: ['quayXe', 'tienTri', 'hackNao', 'traHang'] });
+    say(m, 0, skill('snapshot'));
+    expect(m.table.keeper).toBeNull(); // she only comes for going back
+    say(m, 0, hit);
+    m.takeOutput();
+    say(m, 0, skill('rewind'));
+    const all = m.takeOutput();
+    expect(all.map((o) => o.event.t)).toEqual([
+      'skillUsed', 'timeTurned', 'cardReturned', 'cardReturned', 'cardReturned', 'timeStopped', 'cardDrawn', 'cardDrawn', 'timeResumed',
+    ]);
+    for (const { event, views } of all) if (event.t.startsWith('time')) expect(views).toEqual([0, 1, 2, 3, 4].map(() => ({ t: event.t, seat: 0 })));
+    for (const viewer of [0, 1, 2, 3, 4]) expect(viewOf(m.state, viewer).keeper).toBe(0);
+    expect(Match.restore(structuredClone(m.save())).table.keeper).toBe(0);
+    say(m, 0, hit);
+    expect(m.table.keeper).toBe(0);
+    say(m, 0, stand);
+    expect(m.table.keeper).toBeNull();
+  });
+
+  it('has its girl stay until the end of a turn that is not its own, unless Tiên Tri\'s needs her place', () => {
+    const m = rig({ hands: ['TS 2S', 'TH 8H', '5D 4D', 'TC 9C'], next: '7S 3H', skills: ['tienTri', 'quayXe', 'hackNao', 'beLai'] });
+    say(m, 1, pickMode('snapshot'));
+    say(m, 0, hit);
+    say(m, 3, pickSeat(1));
+    say(m, 1, pickMode('rewind'));
+    expect([m.table.turn, m.table.keeper, m.table.seer]).toEqual([0, 1, null]);
+    say(m, 0, skill('light'));
+    expect([m.table.keeper, m.table.seer]).toEqual([null, { seat: 0, held: 3 }]);
+    say(m, 0, pass);
+    say(m, 0, stand);
+    expect([m.table.keeper, m.table.seer]).toEqual([null, null]);
+  });
+
+  it('has its girl leave when the battles begin', () => {
+    const m = rig({ hands: ['TS 8S', 'TH 8H', 'TD 8D', 'TC 6C'], next: '2S', skills: ['traHang', 'hackNao', 'hackNao', 'quayXe'] });
+    for (const s of [0, 1, 2]) {
+      if (m.asks[0]?.seat === 3) say(m, 3, pass);
+      say(m, s, stand);
+    }
+    say(m, 3, skill('snapshot'));
+    say(m, 3, hit);
+    say(m, 3, skill('rewind'));
+    expect(m.table.keeper).toBe(3);
+    say(m, 3, battle(0));
+    expect(kinds(m)).toContain('battleStarted');
+    expect(m.table.keeper).toBeNull();
+  });
 });
 
 describe('Giấu Bài', () => {

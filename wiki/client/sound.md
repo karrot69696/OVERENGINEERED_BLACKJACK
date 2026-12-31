@@ -17,6 +17,9 @@
 - **Tiên Tri's girl** has twelve of the same kind. The owner made three of them: `seerEye`, `seerZodiac` and `seerTheme`, which runs from the eye to the
   zodiac and leads to the moment in which the circle bursts open. `seerSwing`, `seerWhirl`, `seerGather`, `seerBurst`, `seerBeams`, `seerImpact`, `seerLight`,
   `seerShimmer` and `seerFold` still borrow another sound, played softer so that the theme stays on top. Whoever skips her film does not hear the rest of it.
+- **Vùng Ký Ức's girl** has seven. The owner made `memoryFilm`, which is the sound of her film, `clockTick` and `clockRewind`. `memorySpark`, `memoryFlash`, `clockStop`
+  and `clockOpen` borrow another sound, as the owner chose them. `clockRewind` always ends in the moment the clock stops. When the cards need less time than it
+  lasts, its beginning is left out. The same tick is heard three times when the clock appears, higher and softer while its hands race, and once more, lower, when it stops.
 - Everyone sets the volume of effects and music for themselves.
 
 ## The sound lab

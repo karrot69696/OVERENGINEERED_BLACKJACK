@@ -57,10 +57,14 @@ const STANDS_IN = {
   tiger: 'hit', slam: 'thud', firePillar: 'crash', wreckFlies: 'whoosh', wreckLands: 'thud',
   seerEye: 'whoosh', seerTheme: 'sparkle', seerSwing: 'whoosh', seerWhirl: 'whoosh', seerGather: 'sparkle', seerBurst: 'thud', seerBeams: 'whoosh', seerImpact: 'thud',
   seerZodiac: 'whoosh', seerLight: 'whoosh', seerShimmer: 'sparkle', seerFold: 'whoosh',
+  memorySpark: 'sparkle', memoryFlash: 'whoosh', memoryFilm: 'whoosh', clockTick: 'tick', clockRewind: 'whoosh', clockStop: 'thud', clockOpen: 'whoosh',
 } as const;
 /** Many sounds of one scene at once: the owner has the ones that carry it louder than the others. */
-const SOFTER: Partial<Record<SoundId, number>> = { seerSwing: 0.4, seerWhirl: 0.45, seerGather: 0.5, seerBurst: 0.5, seerBeams: 0.6, seerImpact: 0.9, seerLight: 0.5, seerShimmer: 0.45, seerFold: 0.45 };
-const instead = (id: keyof typeof STANDS_IN): void => void SOUNDS[STANDS_IN[id]]();
+const SOFTER: Partial<Record<SoundId, number>> = {
+  seerSwing: 0.4, seerWhirl: 0.45, seerGather: 0.5, seerBurst: 0.5, seerBeams: 0.6, seerImpact: 0.9, seerLight: 0.5, seerShimmer: 0.45, seerFold: 0.45,
+  memorySpark: 0.6, memoryFlash: 0.45, clockStop: 0.6, clockOpen: 0.45,
+};
+const instead = (id: keyof typeof STANDS_IN): void => void SOUNDS[STANDS_IN[id]](0);
 /** When the blade arrives, in beats. The table plays `slash` this much earlier. */
 const STEEL = 120 / BEAT;
 
@@ -322,6 +326,15 @@ const SOUNDS = {
   seerShimmer: () => instead('seerShimmer'),
   /** The circle folds up into her orb. */
   seerFold: () => instead('seerFold'),
+  /** Vùng Ký Ức's girl: her eye lights up, the light fills the screen, and the sound of her film. */
+  memorySpark: () => instead('memorySpark'),
+  memoryFlash: () => instead('memoryFlash'),
+  memoryFilm: () => instead('memoryFilm'),
+  /** Her clock ticks, its hands race back, it stops, and the table comes back. */
+  clockTick: () => instead('clockTick'),
+  clockRewind: () => instead('clockRewind'),
+  clockStop: () => instead('clockStop'),
+  clockOpen: () => instead('clockOpen'),
 } satisfies Record<SkillId, () => unknown> & Record<string, (n: number) => unknown>;
 
 export type SoundId = keyof typeof SOUNDS;
@@ -336,6 +349,7 @@ const EVEN: Partial<Record<SoundId, number>> = {
   rob: 1, usurp: -2, dethroned: -2, snatch: 6, go: 0, unmask: -5,
   cuffThrow: 4, cuffSnap: -4, cuffPull: 4, giveBack: 4, tiger: -2, slam: 1, firePillar: 3, wreckFlies: 4, wreckLands: 1,
   seerEye: 0, seerTheme: -6, seerSwing: -4, seerWhirl: -3, seerGather: -10, seerBurst: -5, seerBeams: 0, seerImpact: 0, seerZodiac: 4, seerLight: -2, seerShimmer: -11, seerFold: -3,
+  memorySpark: -6, memoryFlash: -2, memoryFilm: 0, clockTick: 2, clockRewind: 0, clockStop: -3, clockOpen: -3,
 };
 
 function make(on: Desk, id: SoundId, n: number, at = 0): void {
@@ -390,8 +404,8 @@ const LONGEST_WALK = 8;
 
 /** Those that can end before their file does. */
 const playing = new Map<SoundId, { source: AudioBufferSourceNode; gain: GainNode }>();
-/** The film of Tiên Tri's girl can be skipped, and then it is over with all that belongs to it. */
-const cutShort = (id: SoundId): boolean => id === 'count' || id === 'step' || id.startsWith('seer');
+/** The films of the girls can be skipped, and then it is over with all that belongs to them. */
+const cutShort = (id: SoundId): boolean => id === 'count' || id === 'step' || id.startsWith('seer') || id.startsWith('memory');
 
 function hush(id: SoundId, fade: number): void {
   const now = playing.get(id);
@@ -407,6 +421,7 @@ const AT_ONCE = new Set<SoundId>([
   'jump', 'flap', 'crash', 'flag', 'plot', 'rob', 'usurp', 'dethroned', 'go',
   'cuffThrow', 'cuffSnap', 'cuffPull', 'giveBack', 'tiger', 'slam', 'firePillar', 'wreckFlies', 'wreckLands',
   'seerEye', 'seerTheme', 'seerSwing', 'seerWhirl', 'seerGather', 'seerBurst', 'seerBeams', 'seerImpact', 'seerZodiac', 'seerLight', 'seerShimmer', 'seerFold',
+  'memorySpark', 'memoryFlash', 'memoryFilm', 'clockTick', 'clockRewind', 'clockStop', 'clockOpen',
 ]);
 /** A picture can be this late, in milliseconds, and its sound still counts as on time. */
 const LATE_PICTURE = 20;
@@ -418,13 +433,18 @@ function patience(id: SoundId, hit = 0): number {
   return Math.max(0, rhythm.next(at - LATE_PICTURE, 0.25) - at) / 1000;
 }
 
-export function playRecording(id: SoundId, { buffer, volume, climbs, hit }: Recording, n: number, to: AudioNode): AudioBufferSourceNode {
+/** For a sound that is needed more than one way. `loud`: 1 is as usual. `rate`: faster, and so higher. `within`: it has to end in exactly so many seconds, whatever of it is heard before. */
+export interface Manner { loud?: number; rate?: number; within?: number }
+/** How long it takes a sound to come in that begins in the middle, in seconds. */
+const FADE_IN = 0.04;
+
+export function playRecording(id: SoundId, { buffer, volume, climbs, hit }: Recording, n: number, to: AudioNode, { loud = 1, rate = 1, within }: Manner = {}): AudioBufferSourceNode {
   const t = context!.currentTime + patience(id, hit);
   const source = context!.createBufferSource();
   const gain = context!.createGain();
   source.buffer = buffer;
-  source.playbackRate.value = climbs ? climb(n) : 1;
-  gain.gain.setValueAtTime(volume, t);
+  source.playbackRate.value = (climbs ? climb(n) : 1) * rate;
+  gain.gain.setValueAtTime(volume * loud, t);
   source.connect(gain).connect(to);
   if (id === 'count') {
     hush(id, 0.01);
@@ -435,17 +455,24 @@ export function playRecording(id: SoundId, { buffer, volume, climbs, hit }: Reco
     source.loop = true;
     source.start(t);
     source.stop(t + LONGEST_WALK);
+  } else if (within !== undefined) {
+    const skipped = Math.max(0, buffer.duration - within);
+    if (skipped > 0) {
+      gain.gain.setValueAtTime(0, t);
+      gain.gain.linearRampToValueAtTime(volume * loud, t + FADE_IN);
+    }
+    source.start(t + Math.max(0, within - buffer.duration), skipped);
   } else source.start(t);
   if (cutShort(id)) playing.set(id, { source, gain });
   return source;
 }
 
 export const sfx = {
-  play(id: SoundId, n = 0): void {
+  play(id: SoundId, n = 0, manner?: Manner): void {
     if (!context || !out || settings.value.sfx === 0 || context.state !== 'running') return;
     out.gain.value = settings.value.sfx;
     const recording = recordings.get(id) ?? recordings.get(standIn(id));
-    if (recording) playRecording(id, { ...recording, volume: recording.volume * (SOFTER[id] ?? 1) }, n, out);
+    if (recording) playRecording(id, { ...recording, volume: recording.volume * (SOFTER[id] ?? 1) }, n, out, manner);
     else if (desk) make(desk, id, n);
   },
   /** The one made in code, even if there is a recording. The sound lab compares the two. */

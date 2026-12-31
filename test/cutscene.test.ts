@@ -2,10 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import { faceKey, type Match, type SkillId, type TableEvent } from '../src/engine/index.ts';
 import { BAR_WAIT, BEAT, beats, durationOf, EFFECTS, GUN_SPEED, MAID_SPEED, NETWORK_GRACE, LATE, leadOf, playTime } from '../src/protocol/pacing.ts';
-import { ANTU, CHEMIST, CIRCLES, EXPLOSION, GRAPPLER, GUN, MAID, OFFICER, SEER, STRIKE } from '../src/client/game/art/figure.ts';
+import { ANTU, CHEMIST, CIRCLES, EXPLOSION, GRAPPLER, GUN, KEEPER, MAID, OFFICER, SEER, STRIKE } from '../src/client/game/art/figure.ts';
 import { CARD } from '../src/client/game/art/cards.ts';
 import { BLAST, curve, flown } from '../src/client/game/chemist.ts';
 import { GRAB, progress } from '../src/client/game/grappler.ts';
+import { turned } from '../src/client/game/art/clock.ts';
+import { racing, TURN } from '../src/client/game/keeper.ts';
 import { cuffSpot, deckSpot, maidSpot, mySpots, seatSpot, seerSpot, theirSpots, tieSpot, visionSpots, type Bounds, type Place } from '../src/client/game/layout.ts';
 import { ARREST, CUFFS } from '../src/client/game/police.ts';
 import { VISION } from '../src/client/game/seer.ts';
@@ -112,6 +114,7 @@ it('draws all girls equally tall on every screen', () => {
     expect(tall(CHEMIST) / tall(ANTU)).toBeCloseTo(1, 1);
     expect((-OFFICER.pictures.body[0]!.top * OFFICER.size(pixel)) / tall(ANTU)).toBeCloseTo(1, 1);
     expect((-SEER.pictures.idle[0]!.top * SEER.size(pixel)) / tall(ANTU)).toBeCloseTo(1, 1);
+    expect((-KEEPER.pictures.idle[0]!.top * KEEPER.size(pixel)) / tall(ANTU)).toBeCloseTo(1, 1);
   }
 });
 
@@ -201,6 +204,41 @@ describe('Tiên Tri', () => {
       expect(y).toBeLessThanOrEqual(h - 100);
       expect(y).toBeGreaterThan(190); // her circle is as far above her feet
     }
+  });
+});
+
+describe('Vùng Ký Ức', () => {
+  const turnedBack: TableEvent = { t: 'timeTurned', seat: 0 };
+  const returned: TableEvent = { t: 'cardReturned', seat: 0, cardId: 1, to: 'bottom', reason: 'rewind' };
+
+  it('turns back time exactly when the owner timed it, and the cards leave, the clock stops and the table returns on the beat', () => {
+    expect(TURN).toEqual({ glows: 100, flashes: 420, film: 520, scene: 3593, away: 3793 });
+    onBeat(leadOf(turnedBack) + TURN.away);
+    fits(turnedBack, TURN.away);
+    onBeat(playTime(returned));
+    onBeat(EFFECTS.standStill.gone);
+    onBeat(durationOf({ t: 'timeStopped', seat: 0 }));
+    onBeat(EFFECTS.goOn.landed);
+  });
+
+  it('runs its clock back, never forwards and never with a jump, and stops it on the hour however many cards there are', () => {
+    const ticks = TURN.away - TURN.scene;
+    for (let n = 1; n <= 5; n++) {
+      const stops = ticks + n * playTime(returned) + EFFECTS.standStill.gone;
+      const hand = Array.from({ length: Math.ceil(stops) + 50 }, (_, ms) => turned(ms, ticks, stops));
+      expect([hand[0], hand.at(-1)]).toEqual([0, -5]);
+      const steps = hand.slice(1).map((at, i) => hand[i]! - at);
+      expect(Math.min(...steps)).toBeGreaterThanOrEqual(-1e-9);
+      expect(Math.max(...steps)).toBeLessThan(0.03); // turns in a millisecond
+      const heard = racing(TURN.scene + stops);
+      expect(heard.length).toBeGreaterThan(3);
+      expect(Math.min(...heard.slice(1).map((at, i) => at - heard[i]!))).toBeGreaterThan(80);
+      expect(heard.at(-1)!).toBeLessThan(TURN.scene + stops - 60);
+    }
+  });
+
+  it('fills the screen with white no more than twice a second', () => {
+    expect(TURN.scene - TURN.film).toBeGreaterThan(500);
   });
 });
 

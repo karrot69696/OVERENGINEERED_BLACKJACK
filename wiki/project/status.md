@@ -23,7 +23,7 @@ It is online since 25 December 2026. Whole matches with four people and [minigam
 | What | Until then |
 |---|---|
 | Publishing the app in the Google console | Google may turn away people who are not listed there as test users. They can still play as guests, without statistics |
-| Recordings for 19 of the 61 [sounds](../client/sound.md#the-owners-recordings) | The ones made in code |
+| Recordings for 48 of the 89 [sounds](../client/sound.md#the-owners-recordings) | The ones made in code |
 
 ## Where the game came from
 

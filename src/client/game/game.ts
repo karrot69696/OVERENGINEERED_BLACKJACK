@@ -10,10 +10,11 @@ import { applyEvent, DEFAULT_RULES, findCard, isRace, type Face, type Minigame, 
 import type { Turn } from '../../engine/minigames/grid.ts';
 import type { Runner } from '../../engine/minigames/runner.ts';
 import type { ChatLine, ClientMessage, RoomView, ServerMessage, Waiting } from '../../protocol/messages.ts';
-import { BAR, cueOf, durationOf, EFFECTS, leadOf, NETWORK_GRACE, playTime } from '../../protocol/pacing.ts';
+import { BAR, beats, cueOf, durationOf, EFFECTS, leadOf, NETWORK_GRACE, playTime } from '../../protocol/pacing.ts';
 import { rhythm } from '../audio/rhythm.ts';
 import { sfx } from '../audio/sfx.ts';
 import { hush, speak } from '../audio/voice.ts';
+import { MEMORY } from './art/film.ts';
 import { isCalm, settings } from '../settings.ts';
 import { Store } from '../store.ts';
 import { Controls, type Panel, type Swaps } from './controls.ts';
@@ -63,8 +64,14 @@ const LOG_LENGTH = 80;
 const ANSWER_TIMEOUT = 3000;
 /** A device that is this far behind, in milliseconds, goes on from now instead of hurrying after the beat. */
 const BEHIND = 200;
-/** Without her film there is nothing to wait for but the cards, the way it is when anybody else looks at the deck. */
-const briefly = (e: TableEvent): TableEvent => (e.t === 'deckPeeked' && isCalm() ? { t: e.t, viewer: e.viewer, faces: null } : e);
+/** For how long this screen shows an event. Without a girl's film there is nothing to wait for but the cards that come after it. */
+const shownFor = (e: TableEvent): number => {
+  if (e.t === 'deckPeeked' && isCalm()) return playTime({ t: e.t, viewer: e.viewer, faces: null });
+  if (e.t === 'timeTurned' && (isCalm() || MEMORY.texture === null)) return beats(1);
+  return playTime(e);
+};
+/** What there still is to see of it for somebody who has seen enough of her film. */
+const restOf = (e: TableEvent): number => (e.t === 'timeTurned' ? EFFECTS.turnBack.ticks : EFFECTS.vision.clear);
 
 /** What the table will look like once a trade with the deck has gone through. */
 interface Preview {
@@ -181,7 +188,7 @@ export class Game {
     return true;
   }
 
-  /** Tiên Tri's film. Only this screen skips it. The question may come sooner for it, and its time only starts when it does for everybody. */
+  /** Tiên Tri's film, or Vùng Ký Ức's. Only this screen skips it. The question may come sooner for it, and its time only starts when it does for everybody. */
   get film(): Store<boolean> {
     return this.#stage.film;
   }
@@ -308,7 +315,7 @@ export class Game {
       }
       first = false;
       this.#perform(step.event);
-      due = await over(begins + lasts / speed, EFFECTS.vision.clear / speed);
+      due = await over(begins + lasts / speed, restOf(step.event) / speed);
       if (step.event.t === 'deckTraded') this.#sent = null;
       if (mine !== this.#generation) return; // a fresh table arrived meanwhile
       // Written down afterwards, so the log never gives away how a battle ends.
@@ -325,7 +332,7 @@ export class Game {
   #lasts(event: TableEvent): number {
     const { t } = event;
     if (this.#sent && (t === 'cardReturned' || t === 'fakeBroken' || t === 'cardDrawn') && event.seat === this.#sent.swaps.seat) return 0;
-    return playTime(briefly(event));
+    return shownFor(event);
   }
 
   /**

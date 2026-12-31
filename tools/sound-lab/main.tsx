@@ -26,6 +26,7 @@ const GROUPS: [string, RowId[]][] = [
   ['Big scenes', ['unmask', 'sparkle', 'chains', 'step', 'slash', 'parry', 'shot', 'gunSpin']],
   ['Tố Giác’s girl', ['cuffThrow', 'cuffSnap', 'cuffPull', 'giveBack', 'tiger', 'slam', 'firePillar', 'wreckFlies', 'wreckLands']],
   ['Tiên Tri’s girl', ['seerEye', 'seerTheme', 'seerSwing', 'seerWhirl', 'seerGather', 'seerBurst', 'seerBeams', 'seerImpact', 'seerZodiac', 'seerLight', 'seerShimmer', 'seerFold']],
+  ['Vùng Ký Ức’s girl', ['memorySpark', 'memoryFlash', 'memoryFilm', 'clockTick', 'clockRewind', 'clockStop', 'clockOpen']],
   ['Minigames', ['go', 'jump', 'flap', 'crash', 'flag', 'plot', 'rob', 'usurp', 'dethroned', 'snatch']],
 ];
 const ALL = GROUPS.flatMap(([, ids]) => ids);

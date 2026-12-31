@@ -18,6 +18,7 @@ vi.stubGlobal('window', globalThis);
 vi.stubGlobal('matchMedia', () => ({ matches: false }));
 const { Game } = await import('../src/client/game/game.ts');
 const { Lesson } = await import('../src/client/game/lesson.ts');
+const { MEMORY } = await import('../src/client/game/art/film.ts');
 
 beforeEach(() => void vi.useFakeTimers());
 afterEach(() => void vi.useRealTimers());
@@ -41,6 +42,7 @@ function browser() {
     },
     play: (e: { t: string }) => played.push(e.t),
     reset: () => {},
+    skip: () => true,
     show: (view: StageView) => view.table && shown.push({ view, table: structuredClone(view.table) }),
   } as never);
   return { game, shown, played, caught, stops };
@@ -314,6 +316,25 @@ describe('what the page remembers for you', () => {
       long.push(performance.now() - from);
     }
     expect(long[1]! - long[0]!).toBeGreaterThan(beats(4) - 200);
+  });
+
+  it('waits for the film of Vùng Ký Ức only where there is one, and no longer than you do', async () => {
+    const long = async (film: boolean, skips: boolean): Promise<number> => {
+      const there = vi.spyOn(MEMORY, 'texture', 'get').mockReturnValue(film ? ({} as never) : null);
+      const m = rig({ hands: ['TS 8S', '5H 6H', 'TD 4D', 'TC 9C'], next: '2S', skills: ['quayXe', 'traHang', 'hackNao', 'traHang'] });
+      say(m, 0, skill('snapshot'));
+      say(m, 0, hit);
+      const { game, play } = screen(m, 0);
+      if (skips) setTimeout(() => game.skip(), 2500);
+      const from = performance.now();
+      await play(0, skill('rewind'));
+      there.mockRestore();
+      return performance.now() - from;
+    };
+    const [whole, skipped, without] = [await long(true, false), await long(true, true), await long(false, false)];
+    expect(whole - without).toBeGreaterThan(beats(10.5));
+    expect(whole - skipped).toBeGreaterThan(beats(6));
+    expect(skipped).toBeGreaterThan(without);
   });
 
   it('answers with what you have swapped just before the time is up', async () => {

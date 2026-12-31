@@ -48,6 +48,7 @@ flowchart LR
 | A small girl with white pigtails and a violet flame in her hand | Whoever's turn it is has used [Giả Kim Thuật](../game/skills.md#giả-kim-thuật) in it |
 | A small girl in a police cap, and somebody's portrait beside her instead of in its seat | They have paid for a skill, and whoever has [Tố Giác](../game/skills.md#tố-giác) is deciding whether to cancel it |
 | A small girl with a glowing orb on a cord, in front of the player on the right | Whoever's turn it is has used [Tiên Tri](../game/skills.md#tiên-tri) in it. With a circle of stars over her head and cards beside her, they are choosing right now |
+| A small girl with long blue hair in the same place | Somebody has gone back with [Vùng Ký Ức](../game/skills.md#vùng-ký-ức) in this turn. A storm and a huge clock behind the whole table: they are doing it right now |
 | A grey, cracked portrait that smokes | [Tố Giác](../game/skills.md#tố-giác) has cancelled a skill of theirs. It costs them nothing more, and it is gone when they use a skill again or when the turn is over |
 | 27 → 13, or GIẢM NỬA SỐ NÚT over hidden cards | Only half of this hand counts, see [Quyết Đấu](../game/skills.md#quyết-đấu) |
 
@@ -234,12 +235,30 @@ flowchart LR
   Its back has a star as well and glows less, because everyone may know that it is there.
 - When it would have to go into the deck, it breaks into stars.
 
+## Vùng Ký Ức
+
+- **The first time somebody goes back in a turn** a small girl appears where [Tiên Tri's](#tiên-tri) stands, and stays until that turn is over, whoever's it is. Saving a hand does
+  not bring her.
+- **Every time** she turns back time. Her eye lights up until its light fills the screen, and her film begins. When it ends the table is there again, but behind all players
+  and cards there is a storm and a huge clock.
+- **The clock** ticks back three times. Then its hands race back while the cards of the hand fly into the deck one by one, and it stops when the last one
+  is in. A ring of light goes out from it, the table shakes a little, and the cards of the saved hand come out.
+- **When they are all there** the table comes back in a circle that grows from the middle, and she lowers her hands.
+- It looks the same on every screen, from the same spot, whoever goes back. Only the cards fly from and to different places. Players, names, totals and buttons
+  are never darker than usual in front of the clock.
+- **A tap skips the film**, for that player only. They see the clock at once.
+- It takes 3.9 seconds until the first card leaves. That is on a beat, and so are the moment the clock stops and the one in which the last card has landed.
+- It is only fetched once somebody at the table has Vùng Ký Ức. If it is not there in time she begins with the clock.
+- She makes room for the same ones as Tiên Tri's girl, and waits like her when Tố Giác could cancel her. When it is cancelled, no time is turned back.
+- She and Tiên Tri's girl are never there together. The one whose skill was used last stays.
+
 ## Less motion
 
-For somebody whose device asks for less motion, the girl on the stripe fades in where she stands. Án Tử, Chí Mạng's maid, Đoạt Mệnh's girl, Giả Kim Thuật's, Tố Giác's, Tiên Tri's, Quyết Đấu's gunslinger and Biến Hình fade as well
+For somebody whose device asks for less motion, the girl on the stripe fades in where she stands. Án Tử, Chí Mạng's maid, Đoạt Mệnh's girl, Giả Kim Thuật's, Tố Giác's, Tiên Tri's, Vùng Ký Ức's, Quyết Đấu's gunslinger and Biến Hình fade as well
 instead of flying about: a picture that comes and goes, a red line around the cards that are cut, a card that moves from the maid to its
 new owner without a fight, one that changes hands without a string, or floats next to Đoạt Mệnh's girl, cards that go back to the deck without being shot, a portrait that is with Tố Giác's girl and then in its seat again, whole or broken but without smoke, and an ace that simply appears. Nothing flashes and nothing stands still. It
-takes the same time, so nobody waits longer or shorter. Only Tiên Tri's film is left out altogether: her circle and the cards are there at once, and so is the choice.
+takes the same time, so nobody waits longer or shorter. Only the films of Tiên Tri and Vùng Ký Ức are left out altogether. The circle and the cards are there at once, and so is the choice. The storm fades in with
+the clock, without rain, and there is no white.
 The screen does not shake for them unless they switch that on.
 
 ## During a minigame
@@ -305,7 +324,10 @@ landed, however slow the device. A log line appears when its event is over, and 
 | Tiên Tri's girl, the way of her orb, the beams, when she covers what, and who sees her film when | [Seer](../../src/client/game/seer.ts), [#foresee](../../src/client/game/stage.ts), [#keepSeer](../../src/client/game/stage.ts) |
 | How she stands and swings, her circle of stars, her two films | [sway.ts](../../src/client/game/art/sway.ts), [Circle](../../src/client/game/art/zodiac.ts), [Film](../../src/client/game/art/film.ts) |
 | Where she and her cards are | [seerSpot](../../src/client/game/layout.ts), [visionSpots](../../src/client/game/layout.ts) |
-| The pictures of all seven, their size, Án Tử's steps | [Figure](../../src/client/game/art/figure.ts), [figures](../../src/client/assets/figures/README.md) |
+| How long each part of going back takes | [EFFECTS](../../src/protocol/pacing.ts) |
+| Vùng Ký Ức's girl, the light in her eye, the storm, and how the table comes back | [Keeper](../../src/client/game/keeper.ts), [#turnBack](../../src/client/game/stage.ts), [#keepKeeper](../../src/client/game/stage.ts) |
+| How the wind takes her hair and clothes, the clock and its hands | [Gale](../../src/client/game/art/gale.ts), [Clock](../../src/client/game/art/clock.ts) |
+| The pictures of all eight, their size, Án Tử's steps | [Figure](../../src/client/game/art/figure.ts), [figures](../../src/client/assets/figures/README.md) |
 | Biến Hình's cast, the look of the ace | [#conjure](../../src/client/game/stage.ts), [starFace](../../src/client/game/art/cards.ts), [#glitter](../../src/client/game/cardView.ts) |
 | Pictures of a chain, a butterfly, a wand, a talisman and a knot | [props.ts](../../src/client/game/art/props.ts) |
 | A minigame: curtain, title, countdown | [Show](../../src/client/game/minigame/show.ts) |
@@ -370,6 +392,10 @@ landed, however slow the device. A log line appears when its event is over, and 
   She stands in the same spot for everybody and is never mirrored. The owner supplied her pictures, films, times and three sounds.
 - She stays until the turn is over, like Giả Kim Thuật's girl.
 - She is as tall as the other girls, and so a little smaller than the owner drew her.
+- **Owner:** Vùng Ký Ức's girl turns back time with a film, and then a clock runs back behind the table while the cards fly. The owner supplied her pictures, the film, the
+  clock, the times and three sounds. She and the clock are never mirrored, and nothing in front of the clock gets darker.
+- She only comes for going back, stands in the same spot for everybody and stays until the turn is over, like Tiên Tri's girl.
+- The cards keep the pace they always had, on the beat. So the clock runs for longer than in the owner's film when there are many of them.
 - **Owner:** cards are swapped one by one, and the player sees them change places and their total change. A button takes everything back.
 - What has been swapped is only on that player's screen until they are done. So reloading the page takes it back.
 - On a phone the cards lie a little higher than on a desk, because the question is below them.

@@ -126,6 +126,15 @@ vision('seerZodiac', 'The zodiac over the whole screen');
 vision('seerLight', 'Light pours out of it');
 vision('seerShimmer', 'The cards appear in the light');
 on('seerFold', 'The circle folds up into the orb', 'cardReturned', (e, t) => e.reason === 'trade' && (t.seer?.held ?? 0) > 0);
+/** Vùng Ký Ức goes back. Her clock runs from the end of the film until so many events later. */
+const memory = (sound: string, label: string, tail = 0): void => on(sound, label, 'timeTurned', (e, t) => t.seats[e.seat]!.hand.length === 3, { tail });
+memory('memorySpark', 'Her eye lights up');
+memory('memoryFlash', 'The light fills the screen');
+memory('memoryFilm', 'Her film');
+memory('clockTick', 'The clock ticks back, and then races', 4);
+memory('clockRewind', 'Its hands race back, until it stops', 4);
+memory('clockStop', 'It stops', 4);
+memory('clockOpen', 'The table comes back', 7);
 on('unmask', 'Quyết Đấu shows itself', 'unmasked');
 on('unmask', 'Everyone turns into their skill', 'skillsDealt');
 on('jackpot', 'The winner of a minigame', 'minigameEnded');

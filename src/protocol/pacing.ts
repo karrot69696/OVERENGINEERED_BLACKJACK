@@ -86,6 +86,15 @@ export const EFFECTS = {
   vision: {
     eye: 784, lid: 110, crouch: 90, swing: 60, over: 60, whirl: 320, grow: 250, hold: 500, beams: 140, impact: 140, zodiac: 833, light: 200, white: 150, clear: 150,
   },
+  /**
+   * Vùng Ký Ức's girl, as the owner timed her: she gasps, her eye lights up until its light fills the screen, and her film begins. When the white after it
+   * clears there is a clock behind the whole table. It ticks back three times, and then its hands race back while the cards go into the deck.
+   */
+  turnBack: { gasp: 100, glow: 320, flash: 100, film: 3073, ticks: 200 },
+  /** The last card is in the deck, the clock stops, and the first one comes out. */
+  standStill: { gone: beats(1), rest: beats(0.5) },
+  /** The last card lands. The table comes back in a circle that grows, and that is almost done when the match goes on. */
+  goOn: { landed: beats(1.5), open: beats(0.5) },
   /** Biến Hình: the wand, the trail to whoever gets the ace, the spin in the air, and the landing. */
   star: { wand: beats(1.5), trail: beats(1), spin: beats(1.5), land: beats(1) },
 } as const;
@@ -130,6 +139,8 @@ export function leadOf(e: TableEvent): number {
       return before(charge + raise + swing);
     case 'deckPeeked':
       return e.laid === undefined ? 0 : before(VISION_HITS);
+    case 'timeTurned':
+      return before(lengthOf(EFFECTS.turnBack));
     case 'cardShot':
       return before(shot.arrive + shot.swing);
     case 'handShot':
@@ -288,6 +299,12 @@ export function playTime(e: TableEvent): number {
       return beats(1.5);
     case 'snapshotTaken':
       return beats(1.5);
+    case 'timeTurned':
+      return effect(EFFECTS.turnBack);
+    case 'timeStopped':
+      return effect(EFFECTS.standStill);
+    case 'timeResumed':
+      return effect(EFFECTS.goOn);
     case 'minigameStarted':
       return beats(8.5); // which game it is, and what to do. The countdown comes after this, on everyone's own clock
     case 'minigameEnded':

@@ -18,8 +18,8 @@
  * somewhere in those of the sheet. Whatever comes before the step called `flame_grows` is `grab`, and the rest is `strike`. That and the effects around it
  * are so large that they get a picture of their own.
  * A figure who comes as a list of `images`, each with a file of its own, is bent by the game and has no frames at all. Where she stands in them is only said
- * in her code, so it is written down here. The images of her `idle` are half as large as the others. They are doubled, every pixel becomes four, and
- * whatever is bent gets more empty space around it.
+ * in her code, so it is written down here. The images of one girl's `idle` are half as large as her others. They are doubled, every pixel becomes four, and
+ * whatever is bent gets more empty space around it. A clock that turns behind her gets a picture of its own, `-clock`.
  *
  * How far an effect lies from its own middle is not said there, so `left` and `top` are what was cut off. An effect that comes as a .webp is
  * compressed already. It is copied as it is, to a file of its own, and its places are those in that file.
@@ -36,9 +36,9 @@ const about = JSON.parse(readFileSync(join(folder, readdirSync(folder).find((f) 
 
 /**
  * For a figure made of `images`: which of them belong together, and which point of them she stands on or they are held by. `cut` takes a circle out of one:
- * its middle, and how far it goes.
+ * its middle, and how far it goes. `turns`: so many pictures of a wheel, side by side, each held by its middle.
  */
-const IMAGES = {
+const FORTUNE = {
   idle: { of: ['i_body', 'i_closed'], pivot: [192, 488], twice: true, room: 40 },
   tassels: { of: ['i_tl', 'i_tr'], pivot: [192, 488], twice: true, room: 40 },
   ball: { of: ['i_ball'], pivot: [20, 20], twice: true },
@@ -53,15 +53,27 @@ const IMAGES = {
   wind: { of: ['w_body', 'w_closed'], pivot: [177, 480], room: 40 },
   ribbons: { of: ['w_rl', 'w_rr', 'w_rd', 'w_tl', 'w_tr'], pivot: [177, 480], room: 40 },
 };
+const MEMORY = {
+  ...Object.fromEntries([['idle', ['idle', 'closed']], ...['gasp', 'glow', 'pray', 'lower'].map((n) => [n, [n]])].map(([n, of]) => [n, { of, pivot: [233, 502], room: 20 }])),
+  hair: { of: ['back'], pivot: [132, 451], room: 20 },
+  sky: { of: ['sky'], pivot: [0, 0], apart: 'clock' },
+  face: { of: ['face'], pivot: [0, 0], apart: 'clock' },
+  hand: { of: ['hand'], pivot: [15, 98], apart: 'clock' },
+  hub: { of: ['hub'], pivot: [0, 0], apart: 'clock' },
+  ...Object.fromEntries([0, 1, 2, 3, 4].map((n) => [`gear${n}`, { of: [`gear${n}`], turns: 48, apart: 'clock' }])),
+};
 
 /** All ways of writing it down as one: every animation with its sheet, and the sequences made out of them. */
 function read() {
   if (about.images) {
     const size = (file) => run('ffprobe', ['-v', 'error', '-show_entries', 'stream=width,height', '-of', 'csv=p=0', join(folder, file)]).toString().trim().split(',').map(Number);
-    const sheets = Object.fromEntries(Object.entries(IMAGES).map(([name, { of, pivot, pivots, twice, room, cut }]) => [name, {
-      pivot, frames: of.map((key, index) => {
-        const [w, h] = size(about.images[key]).map((n) => n * (twice ? 2 : 1));
-        return { index, x: 0, y: 0, w, h, ms: 0, file: about.images[key], width: w, twice, room, cut, pivot: pivots?.[index] };
+    const sheets = Object.fromEntries(Object.entries('sky' in about.images ? MEMORY : FORTUNE).map(([name, { of, pivot, pivots, twice, room, cut, turns = 1, apart }]) => [name, {
+      pivot, apart, frames: of.flatMap((key, index) => {
+        const [width, h] = size(about.images[key]).map((n) => n * (twice ? 2 : 1));
+        const w = width / turns;
+        return Array.from({ length: turns }, (_, i) => ({
+          index: index + i, x: i * w, y: 0, w, h, ms: 0, file: about.images[key], width, twice, room, cut, pivot: pivots?.[index] ?? (turns > 1 ? [w / 2, h / 2] : undefined),
+        }));
       }),
     }]));
     return { sheets, shown: Object.keys(sheets) };
@@ -150,8 +162,10 @@ const pixelsOf = (file, { twice, cut, width } = {}) => {
 };
 const frames = Object.entries(sheets).flatMap(([animation, { file, width, frames: list }]) => {
   const sheet = file && pixelsOf(file);
+  const single = new Map();
   return list.map((f) => {
-    const [pixels, sheetWidth] = f.file ? [pixelsOf(f.file, f), f.width] : [sheet, width];
+    if (f.file && !single.has(f.file)) single.set(f.file, pixelsOf(f.file, f));
+    const [pixels, sheetWidth] = f.file ? [single.get(f.file), f.width] : [sheet, width];
     return { animation, pixels, sheetWidth, from: f, box: crop(pixels, sheetWidth, f), x: 0, y: 0 };
   });
 });

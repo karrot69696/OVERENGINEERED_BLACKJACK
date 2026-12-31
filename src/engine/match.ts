@@ -1134,14 +1134,17 @@ export class Match {
         this.#emit({ t: 'snapshotTaken', seat: me, ranks: this.#hand(me).filter((c) => !c.fake).map((c) => c.face.rank) }),
       rewind: () => {
         const wanted = [...seatState.snapshot!.ranks!];
+        this.#emit({ t: 'timeTurned', seat: me });
         for (const id of this.#hand(me).map((c) => c.id)) returnToDeck(id, 'bottom', 'rewind');
         // This digs through the deck, and from then on nobody can tell what is where.
         for (const key of Object.keys(foreseenBy)) delete foreseenBy[key];
+        this.#emit({ t: 'timeStopped', seat: me });
         for (const rank of wanted) {
           // From the bottom up, so the cards just returned come back first.
           const i = state.deck.findIndex((f) => f.rank === rank);
           this.#take(me, state.deck.splice(i, 1)[0]!, 'rewind', null);
         }
+        this.#emit({ t: 'timeResumed', seat: me });
       },
       rematch: () => {
         this.#emit({ t: 'handShot', seat: me });

@@ -17,7 +17,7 @@ export const smooth = (a: number, b: number, x: number): number => {
 const { sin, cos, min, max, pow } = Math;
 
 /** A picture on a grid that stays where it is, while what is seen through it moves. All of it in pixels of her pictures, from the point she stands on. */
-class Cloth {
+export class Cloth {
   readonly mesh: Mesh<MeshGeometry>;
   /** The corners of the grid, and how far away what belongs there is. */
   readonly xs: Float32Array;
@@ -33,12 +33,12 @@ class Cloth {
     const indices = new Uint32Array(cols * rows * 6);
     [this.xs, this.ys, this.dx, this.dy] = [new Float32Array(count), new Float32Array(count), new Float32Array(count), new Float32Array(count)];
     for (let i = 0, at = 0; i < count; i++) {
-      const [col, row] = [i % (cols + 1), Math.floor(i / (cols + 1))];
-      [this.xs[i], this.ys[i]] = [left + col * step, top + row * step];
-      positions.set([this.xs[i]!, this.ys[i]!], i * 2);
+      const col = i % (cols + 1);
+      const row = Math.floor(i / (cols + 1));
+      positions[i * 2] = this.xs[i] = left + col * step;
+      positions[i * 2 + 1] = this.ys[i] = top + row * step;
       if (col === cols || row === rows) continue;
-      indices.set([i, i + 1, i + cols + 2, i, i + cols + 2, i + cols + 1], at);
-      at += 6;
+      for (const corner of [0, 1, cols + 2, 0, cols + 2, cols + 1]) indices[at++] = i + corner;
     }
     this.mesh = new Mesh({ geometry: new MeshGeometry({ positions, uvs: new Float32Array(count * 2), indices }), texture: Texture.EMPTY });
     this.mesh.visible = false;
@@ -50,20 +50,20 @@ class Cloth {
     this.mesh.visible = true;
   }
 
-  /** Shows `picture` through the grid, as far away from its place as `dx` and `dy` say. */
-  show({ x, y, left, top }: Picture): void {
+  /** Shows `picture` through the grid, as far away from its place as `dx` and `dy` say. `room`: how much empty space there is around it. Nobody looks past that. */
+  show({ x, y, w, h, left, top }: Picture, room = Infinity): void {
     if (!this.#sheet) return;
     const { width, height } = this.#sheet;
     const { uvs } = this.mesh.geometry;
     for (let i = 0; i < this.xs.length; i++) {
-      uvs[i * 2] = (this.xs[i]! - this.dx[i]! - left + x) / width;
-      uvs[i * 2 + 1] = (this.ys[i]! - this.dy[i]! - top + y) / height;
+      uvs[i * 2] = (x + min(w + room, max(-room, this.xs[i]! - this.dx[i]! - left))) / width;
+      uvs[i * 2 + 1] = (y + min(h + room, max(-room, this.ys[i]! - this.dy[i]! - top))) / height;
     }
     this.mesh.geometry.getBuffer('aUV').update();
   }
 }
 
-const around = ({ left, top, w, h }: Picture, room: number): readonly [number, number, number, number] => [left - room, top - room, left + w + room, top + h + room];
+export const around = ({ left, top, w, h }: Picture, room: number): readonly [number, number, number, number] => [left - room, top - room, left + w + room, top + h + room];
 
 /** Her pictures while she waits are doubled, and her code counts in pixels of the drawing. `FOOT` is where she stands in that. */
 const TWICE = 2;

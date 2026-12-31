@@ -12,11 +12,12 @@ far it lies from the point she stands on, and how many milliseconds it stays.
 | `quyetdau` | [Quyết Đấu](../../../../wiki/client/table-and-animation.md#quyết-đấu) | 399 pixels |
 | `tientri` | [Tiên Tri](../../../../wiki/client/table-and-animation.md#tiên-tri) | 456 pixels |
 | `togiac` | [Tố Giác](../../../../wiki/client/table-and-animation.md#tố-giác) | 411 pixels |
+| `vungkyuc` | [Vùng Ký Ức](../../../../wiki/client/table-and-animation.md#vùng-ký-ức) | 455 pixels |
 
 - **Replacing one:** put the new sheets and their `.json` in a folder, and run
-  `node tools/pack-figure.mjs <that folder> <antu, chimang, doatmenh, giakimthuat, quyetdau, tientri or togiac>`. The tool says at the top what it needs. It changes no pixel.
+  `node tools/pack-figure.mjs <that folder> <antu, chimang, doatmenh, giakimthuat, quyetdau, tientri, togiac or vungkyuc>`. The tool says at the top what it needs. It changes no pixel.
 - **Shape:** she faces right and is equally tall in every animation, with the same point on the ground in each. Facing left is the
-  same picture, mirrored. Tiên Tri's girl is never mirrored.
+  same picture, mirrored. The girls of Tiên Tri and Vùng Ký Ức are never mirrored.
 - **Size:** the table draws all girls equally tall, about like a portrait, however tall they are in their pictures. When new pictures
   have another height, the one in [figure.ts](../../game/art/figure.ts) has to follow, and a test says so.
 - **A series of blows:** the maid's big attack is a list of frames from her other animations. It is called `combo`. The gunslinger's is one
@@ -43,6 +44,11 @@ far it lies from the point she stands on, and how many milliseconds it stays.
 - **An orb on a cord:** `tientri` comes as single pictures and not as a sheet. Her tassels, the ribbons that the wind takes, and the orb are pictures of their own. The way
   of the orb is in [sway.ts](../../game/art/sway.ts). The cord, the circle of stars and the beams are drawn by the game, see [zodiac.ts](../../game/art/zodiac.ts) and
   [seer.ts](../../game/seer.ts). Her times are `vision` in [pacing.ts](../../../protocol/pacing.ts), and a test compares them with the owner's.
+- **Wind and a clock:** `vungkyuc` comes as single pictures too. In each of them her clothes and shorter hair are bent anew in every moment, and her long hair (`hair`)
+  is a layer behind her, see [gale.ts](../../game/art/gale.ts). `vungkyuc-clock.webp` has the storm, the face of the clock, its hands, and every wheel in 48
+  positions, because turned pixels would not be sharp. Where they sit and how they turn is in [clock.ts](../../game/art/clock.ts). `vungkyuc-film.mp4` is
+  the owner's film as it came. It is played without its sound, which is `memoryFilm`. Her times are `turnBack`, `standStill` and `goOn` in
+  [pacing.ts](../../../protocol/pacing.ts), and a test compares them with the owner's.
 - **Different reach:** how far Án Tử steps and lunges is in [figure.ts](../../game/art/figure.ts). Where the maid's blade meets the card, and
   in which frames her blows land, is in [maid.ts](../../game/maid.ts). The frames in which the gunslinger
   fires and hits are in [gunslinger.ts](../../game/gunslinger.ts).

@@ -8,11 +8,11 @@
  * ago she began. What belongs to her is measured in pixels of her pictures, from the point she stands on. She is as tall as the other girls and so
  * a little smaller than in it. She is never mirrored.
  */
-import { ColorMatrixFilter, Container, Graphics, Mesh, MeshGeometry, MeshPlane, Sprite, Texture } from 'pixi.js';
+import { ColorMatrixFilter, Container, Graphics, MeshPlane, Sprite, Texture } from 'pixi.js';
 import type { Seat } from '../../engine/index.ts';
 import { EFFECTS, VISION_HITS, VISION_SHOWN } from '../../protocol/pacing.ts';
 import { drawn, SEER } from './art/figure.ts';
-import { EYE, ZODIAC, type Film } from './art/film.ts';
+import { EYE, MARGIN, Screen, ZODIAC, type Film } from './art/film.ts';
 import { Breath, orbAt, REST, SWING, Wind } from './art/sway.ts';
 import { Circle, Light, RADIUS, TILT, TONES, Trail } from './art/zodiac.ts';
 import type { Point } from './fx.ts';
@@ -94,42 +94,6 @@ const STAR = [1, 2, 3].map((s) => drawn(7, 7, (g) => {
   g.fillRect(3, 3 - s, 1, 2 * s + 1);
   if (s > 2) g.fillRect(2, 2, 3, 3);
 }));
-
-/** A film that covers the whole table, or as much of it as an eye that opens. */
-class Screen {
-  readonly root = new Container({ visible: false });
-  readonly #dark = this.root.addChild(new Sprite({ texture: Texture.WHITE, tint: 0x04060f }));
-  readonly #mesh = this.root.addChild(new Mesh({
-    geometry: new MeshGeometry({ positions: new Float32Array(8), uvs: new Float32Array(8), indices: new Uint32Array([0, 1, 2, 0, 2, 3]) }), texture: Texture.EMPTY,
-  }));
-  readonly #lids = [0, 1].map(() => this.root.addChild(new Sprite({ texture: Texture.WHITE, tint: 0x8ff7ee, anchor: { x: 0, y: 0.5 } })));
-
-  /** `open`: from 0 to 1. */
-  show(film: Film, { w, h }: Bounds, open: number): void {
-    const { texture } = film;
-    this.root.visible = texture !== null && open > 0;
-    if (!texture || open <= 0) return;
-    const half = (h / 2 + MARGIN) * open;
-    const middle = h / 2;
-    const size = Math.max((w + 2 * MARGIN) / texture.width, (h + 2 * MARGIN) / texture.height);
-    const [across, down] = [(w / 2 + MARGIN) / (texture.width * size), half / (texture.height * size)];
-    const { geometry } = this.#mesh;
-    this.#mesh.texture = texture;
-    geometry.positions.set([-MARGIN, middle - half, w + MARGIN, middle - half, w + MARGIN, middle + half, -MARGIN, middle + half]);
-    geometry.uvs.set([0.5 - across, 0.5 - down, 0.5 + across, 0.5 - down, 0.5 + across, 0.5 + down, 0.5 - across, 0.5 + down]);
-    geometry.getBuffer('aPosition').update();
-    geometry.getBuffer('aUV').update();
-    this.#dark.position.set(-MARGIN, middle - half);
-    this.#dark.setSize(w + 2 * MARGIN, 2 * half);
-    this.#lids.forEach((lid, i) => {
-      lid.visible = open < 1;
-      lid.position.set(-MARGIN, middle + (i ? half : -half));
-      lid.setSize(w + 2 * MARGIN, (h * 8) / 1138);
-    });
-  }
-}
-/** The table shakes, and nothing that covers it may show its edge. */
-const MARGIN = 16;
 
 /** Something that happens when her clock gets there. */
 export interface Cue { at: number; run: () => void }

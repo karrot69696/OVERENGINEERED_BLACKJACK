@@ -49,6 +49,16 @@
     "climbs": false,
     "hit": 70
   },
+  "clockRewind": {
+    "volume": 0.55,
+    "climbs": false,
+    "hit": 175
+  },
+  "clockTick": {
+    "volume": 0.8,
+    "climbs": false,
+    "hit": 0
+  },
   "coin": {
     "volume": 1,
     "climbs": false,
@@ -118,6 +128,11 @@
     "volume": 1,
     "climbs": false,
     "hit": 90
+  },
+  "memoryFilm": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 730
   },
   "parry": {
     "volume": 1,

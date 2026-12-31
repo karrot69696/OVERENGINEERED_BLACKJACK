@@ -10,7 +10,7 @@ import {
 import type { SeatView as SeatInfo } from '../../protocol/messages.ts';
 import { countPace } from '../audio/melody.ts';
 import { rhythm } from '../audio/rhythm.ts';
-import { sfx, type SoundId } from '../audio/sfx.ts';
+import { sfx, type Manner, type SoundId } from '../audio/sfx.ts';
 import { vi } from '../i18n/vi.ts';
 import { BAR, BEAT, CROWNED, EFFECTS, JACKPOT, LATE, playTime, UNMASKED } from '../../protocol/pacing.ts';
 import { isCalm } from '../settings.ts';
@@ -22,8 +22,8 @@ import { sunburst } from './art/light.ts';
 import { PORTRAIT, portraitTexture } from './art/portraits.ts';
 import { link, talisman, wand } from './art/props.ts';
 import { CARD, RANK_TEXT } from './art/cards.ts';
-import { ANTU, CHEMIST, CIRCLES, EXPLOSION, GRAPPLER, GUN, MAID, OFFICER, reach, SEER, STRIKE, Walker, type Cast, type Way } from './art/figure.ts';
-import { EYE, ZODIAC } from './art/film.ts';
+import { ANTU, CHEMIST, CIRCLES, CLOCK, EXPLOSION, GRAPPLER, GUN, KEEPER, MAID, OFFICER, reach, SEER, STRIKE, Walker, type Cast, type Way } from './art/figure.ts';
+import { EYE, MEMORY, ZODIAC } from './art/film.ts';
 import { Background } from './background.ts';
 import { BLAST, Chemist } from './chemist.ts';
 import { CardView, type Spot } from './cardView.ts';
@@ -41,6 +41,7 @@ import { CALM, comboBeats, Maid } from './maid.ts';
 import { ARREST, CUFFS, Police } from './police.ts';
 import { Reaper, reaperBeats, type Stand } from './reaper.ts';
 import { RAISED, SeatView } from './seatView.ts';
+import { Keeper, racing, TURN } from './keeper.ts';
 import { FOLD, Seer, VISION, type Cue } from './seer.ts';
 import { clamp } from './spring.ts';
 import { PixelText, popIn, type TextLook } from './text.ts';
@@ -139,7 +140,7 @@ const STARS_HIT = 827;
 /** Catching up at more than this speed, her film would be a flicker. And this many seconds nobody can skip, or the tap that called her would. */
 const HASTE = 2.5;
 const SKIPS = 0.4;
-const SEEN_ENOUGH = ['seerEye', 'seerTheme', 'seerGather', 'seerBeams', 'seerZodiac', 'seerLight', 'seerShimmer'] as const;
+const SEEN_ENOUGH = ['seerEye', 'seerTheme', 'seerGather', 'seerBeams', 'seerZodiac', 'seerLight', 'seerShimmer', 'memorySpark', 'memoryFlash', 'memoryFilm'] as const;
 /** How high above the table a card flies from hand to hand. */
 const ABOVE = 6;
 
@@ -236,7 +237,11 @@ export class Stage {
   /** Tiên Tri's girl, from the moment she is used until the turn is over, and whether she has made room for others. */
   #seer: Seer | null = null;
   #offstage = false;
-  /** Her film hides the table. Nothing that belongs to it may lie on top. */
+  /** The skill that is being used may still be cancelled. Its girl waits until it is clear who needs the room. */
+  #doubted = false;
+  /** Vùng Ký Ức's girl, from the first time she is used until the turn is over. She stands in the same place, so there is never more than one of them. */
+  #keeper: Keeper | null = null;
+  /** The film of one of them hides the table. Nothing that belongs to it may lie on top. */
   readonly film = new Store(false);
   /** The card she is shooting at. It lies in the light alone, and does not count as a card of the deck before it has landed there. */
   #target: { cardId: number; returns: boolean } | null = null;
@@ -309,6 +314,9 @@ export class Stage {
     this.#prepare(GUN, seats.some((s) => s.skill === 'liDon'));
     for (const cast of [OFFICER, STRIKE]) this.#prepare(cast, seats.some((s) => s.skill === 'batBai'));
     this.#prepare(SEER, seats.some((s) => s.skill === 'tienTri'));
+    const keeps = seats.some((s) => s.skill === 'quayXe');
+    for (const cast of [KEEPER, CLOCK]) this.#prepare(cast, keeps);
+    if (!isCalm() && keeps) void MEMORY.load();
     if (!isCalm() && seats.some((s) => s.skill === 'tienTri')) for (const film of [EYE, ZODIAC]) void film.load();
     for (const { skill } of view.table?.seats ?? []) if (skill) void cutIn(skill); // the same for the girls of the stripe
     this.#arrange();
@@ -330,6 +338,7 @@ export class Stage {
    */
   brace(e: TableEvent, stop: Stop | null = null, doubted = false): void {
     this.#endScene();
+    this.#doubted = doubted;
     const { table, you } = this.#view;
     if (!table) return;
     if (e.t === 'cardDrawn' && stop?.t === 'cardParried') this.#callMaid(e.cardId, stop.seat);
@@ -363,7 +372,12 @@ export class Stage {
       if (doubted) this.#offstage = true;
       else this.#callSeer(e.seat, 3 * B);
     }
+    if (e.t === 'skillUsed' && e.skill === 'quayXe' && e.mode === 'rewind' && this.#keeper?.seat !== e.seat) {
+      if (doubted) this.#offstage = true;
+      else this.#callKeeper(e.seat, 3 * B);
+    }
     if (e.t === 'deckPeeked' && e.laid !== undefined) this.#foresee(e.viewer);
+    if (e.t === 'timeTurned') this.#turnBack(e.seat, table.seats[e.seat]!.hand);
     if (e.t === 'seatCuffed') this.#callPolice(e.seat, false);
     if (e.t === 'seatFreed') this.#police?.free();
     if (e.t === 'skillCancelled') this.#police?.arrest();
@@ -424,6 +438,7 @@ export class Stage {
     this.#dropGrappler();
     this.#dropChemist();
     this.#dropSeer();
+    this.#dropKeeper();
     this.#dropPolice();
     this.#hired = false;
     this.#adrift = null;
@@ -513,6 +528,8 @@ export class Stage {
     this.#chemist?.place(b, this.scale, this.#blastFrom(this.#chemist.seat));
     this.#keepSeer();
     this.#seer?.place(b, this.scale, seerSpot(b));
+    this.#keepKeeper();
+    this.#keeper?.place(b, this.scale, seerSpot(b));
     for (const [id, from] of this.#held) if (!from) alive.add(id); // in no hand at all, for all we show
     const pile = poolSpots(this.#shuffling.size, true, b);
     const cut = table.severed?.cards ?? [];
@@ -915,6 +932,7 @@ export class Stage {
         break;
       case 'cardReturned':
         this.#onTop = e.to === 'top' ? e.cardId : null;
+        if (e.reason === 'rewind') this.#keeper?.go();
         this.#arrange();
         this.#blown.delete(e.cardId);
         if (e.reason === 'blast') {
@@ -1051,6 +1069,25 @@ export class Stage {
         sfx.play('camera');
         break;
       }
+      case 'timeTurned':
+        this.#arrange();
+        break;
+      case 'timeStopped':
+        this.#arrange();
+        this.#after(EFFECTS.standStill.gone / 1000, () => {
+          this.#keeper?.stop();
+          if (!isCalm()) this.fx.rumble(0.35);
+          sfx.play('clockStop');
+          sfx.play('clockTick', 0, { rate: 0.7 });
+        });
+        break;
+      case 'timeResumed':
+        this.#arrange();
+        this.#after(EFFECTS.goOn.landed / 1000, () => {
+          this.#keeper?.finish();
+          sfx.play('clockOpen');
+        });
+        break;
       case 'cardPeeked': {
         const card = this.#cards.get(e.cardId);
         this.#arrange();
@@ -1086,6 +1123,7 @@ export class Stage {
         break;
       case 'fakeBroken':
         this.#blown.delete(e.cardId);
+        this.#keeper?.go(); // a false card of a hand that goes back
         this.#arrange();
         if (e.blast) {
           this.#blast(e.seat, e.cardId);
@@ -1695,7 +1733,7 @@ export class Stage {
     const seat = this.#view.table?.chemist ?? null;
     const stopped = (this.#maid ?? this.#grappler) !== null;
     const guarded = this.#police?.away === true || this.#police?.waits === true;
-    const crowded = seat !== null && (this.#battle !== null || this.#seer !== null || this.#scene?.across === true || (stopped && guarded) || ((stopped || guarded) && (this.#lesson || this.#place(seat) !== 'me')));
+    const crowded = seat !== null && (this.#doubted || this.#battle !== null || this.#seer !== null || this.#keeper !== null || this.#scene?.across === true || (stopped && guarded) || ((stopped || guarded) && (this.#lesson || this.#place(seat) !== 'me')));
     if (this.#chemist) {
       if (this.#chemist.seat === seat && !crowded) return;
       this.#chemist.leave();
@@ -1719,7 +1757,7 @@ export class Stage {
   /** She stands in the middle of the table, so she makes room for everybody who has something to do there, and for a battle. Not while she is asked about her cards. */
   #keepSeer(): void {
     const { seat, held } = this.#view.table?.seer ?? { seat: null, held: 0 };
-    const crowded = seat !== null && held === 0 && (this.#battle !== null || this.#scene !== null || this.#maid !== null || this.#grappler !== null || this.#police !== null);
+    const crowded = seat !== null && held === 0 && (this.#doubted || this.#battle !== null || this.#scene !== null || this.#maid !== null || this.#grappler !== null || this.#police !== null);
     if (this.#seer) {
       if (this.#seer.level !== 'back' || (this.#seer.seat === seat && !crowded)) return; // she finishes what she has begun
       this.#seer.leave();
@@ -1764,6 +1802,54 @@ export class Stage {
     if (this.speed > HASTE) seer.skip(); // nobody who is that far behind has the time for a film
   }
 
+  /** Like Tiên Tri's girl, she makes room for whoever has something to do in the middle. */
+  #keepKeeper(): void {
+    const seat = this.#view.table?.keeper ?? null;
+    const crowded = seat !== null && (this.#doubted || this.#battle !== null || this.#scene !== null || this.#maid !== null || this.#grappler !== null || this.#police !== null);
+    if (this.#keeper) {
+      if (this.#keeper.level !== 'back' || (this.#keeper.seat === seat && !crowded)) return; // she finishes what she has begun
+      this.#keeper.leave();
+      this.#offstage = crowded;
+    } else if (seat !== null && !crowded) this.#callKeeper(seat, this.#offstage ? 0 : null);
+  }
+
+  /** `delay`: in so many seconds she is there. null: she has been for a while. */
+  #callKeeper(seat: Seat, delay: number | null): Keeper {
+    this.#dropKeeper();
+    this.#offstage = false;
+    const keeper = (this.#keeper = new Keeper(seat, isCalm(), delay));
+    this.#tableTop.addChildAt(keeper.behind, 1); // right in front of the background
+    this.#seatLayer.addChildAt(keeper.root, 0);
+    this.#curtain.addChild(keeper.over);
+    keeper.place(this.bounds, this.scale, seerSpot(this.bounds));
+    return keeper;
+  }
+
+  #dropKeeper(): void {
+    this.#keeper?.destroy();
+    this.#keeper = null;
+    this.film.set(false);
+  }
+
+  /** Vùng Ký Ức: she turns back time. Her clock runs for as long as it takes until the last card of this hand is in the deck. */
+  #turnBack(seat: Seat, hand: readonly TableCard[]): void {
+    const keeper = this.#keeper?.seat === seat && !this.#keeper.leaves ? this.#keeper : this.#callKeeper(seat, null);
+    const { flashes, film, scene, away } = TURN;
+    const { ticks } = EFFECTS.turnBack;
+    const flight = hand.reduce((sum, { id, fake }) => sum + playTime(fake ? { t: 'fakeBroken', seat, cardId: id } : { t: 'cardReturned', seat, cardId: id, to: 'bottom', reason: 'rewind' }), EFFECTS.standStill.gone);
+    const sound = (at: number, id: SoundId, manner?: Manner): Cue => ({ at, run: () => sfx.play(id, 0, manner) });
+    // Without the film there is only the storm. Nobody who is far behind has the time for one.
+    const filmed = !isCalm() && MEMORY.texture !== null && this.speed <= HASTE;
+    this.#veilTo(filmed ? 0.55 : 0);
+    keeper.turn(flight, filmed, (stops) => [
+      sound(0, 'memorySpark'), sound(flashes - 60, 'memoryFlash'), sound(film, 'memoryFilm'), ...[0, 1, 2].map((i) => sound(scene + (i * ticks) / 3, 'clockTick')),
+      // It ends when the clock stops, so it begins when it is known how long that takes.
+      ...[scene, away].map((at) => ({ at, run: () => void (keeper.cut === (at === away) && sfx.play('clockRewind', 0, { within: (stops - at) / 1000 / this.speed })) })),
+      ...racing(stops).map((at) => sound(at, 'clockTick', { loud: 0.5, rate: 1.25 })),
+      { at: flashes, run: () => this.#veilTo(0) },
+    ]);
+  }
+
   #jolt(rumble: number, pulse: number): void {
     this.fx.rumble(rumble);
     this.#background.pulse = Math.max(this.#background.pulse, pulse);
@@ -1782,10 +1868,11 @@ export class Stage {
     this.#seer!.close([{ at: FOLD.folds + 90, run: () => sfx.play('seerFold') }]);
   }
 
-  /** You have seen enough of her film. The cards are there at once, but only for you. Returns false if there is nothing to skip. */
+  /** You have seen enough of a film. The cards are there at once, but only for you. Returns false if there is nothing to skip. */
   skip(): boolean {
-    if (!this.#seer?.covers || this.#seer.age < SKIPS) return false;
-    this.#seer.skip();
+    if (this.#keeper?.covers) this.#keeper.skip();
+    else if (this.#seer?.covers && this.#seer.age >= SKIPS) this.#seer.skip();
+    else return false;
     for (const id of SEEN_ENOUGH) sfx.stop(id);
     return true;
   }
@@ -2796,8 +2883,16 @@ export class Stage {
       const home = { back: this.#seatLayer, front: this.#focusLayer, top: this.#curtain }[seer.level];
       if (seer.gone) this.#dropSeer();
       else if (seer.root.parent !== home) home.addChildAt(seer.root, 0);
-      this.film.set(this.#seer?.covers ?? false);
     }
+    this.#keepKeeper();
+    const keeper = this.#keeper;
+    if (keeper) {
+      keeper.update(dt, this.speed);
+      const home = { back: this.#seatLayer, front: this.#focusLayer }[keeper.level];
+      if (keeper.gone) this.#dropKeeper();
+      else if (keeper.root.parent !== home) home.addChildAt(keeper.root, keeper.level === 'back' ? 0 : home.children.length);
+    }
+    this.film.set((this.#seer?.covers || this.#keeper?.covers) ?? false);
     for (const [id, which] of this.#flying) {
       const view = this.#cards.get(id);
       const lie = which === 'blasted' ? chemist?.card : grappler?.[which];
