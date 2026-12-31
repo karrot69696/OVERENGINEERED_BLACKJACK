@@ -75,6 +75,8 @@ export function redact(e: TableEvent, viewer: number, { knownBy, table }: MatchS
     case 'cardsHidden':
     case 'cardBoosted':
     case 'pointsLent':
+    case 'seatCuffed': // that somebody is being asked shows on their clock as well
+    case 'seatFreed':
     case 'skillCancelled':
     case 'unmasked':
     case 'gunDrawn':

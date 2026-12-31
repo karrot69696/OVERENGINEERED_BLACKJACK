@@ -2,9 +2,13 @@
 import { describe, expect, it } from 'vitest';
 import { faceKey, type Match, type SkillId, type TableEvent } from '../src/engine/index.ts';
 import { BAR_WAIT, BEAT, beats, durationOf, EFFECTS, GUN_SPEED, MAID_SPEED, NETWORK_GRACE, LATE, leadOf, playTime } from '../src/protocol/pacing.ts';
-import { ANTU, CHEMIST, CIRCLES, EXPLOSION, GRAPPLER, GUN, MAID } from '../src/client/game/art/figure.ts';
-import { BLAST, flown } from '../src/client/game/chemist.ts';
+import { ANTU, CHEMIST, CIRCLES, EXPLOSION, GRAPPLER, GUN, MAID, OFFICER, SEER, STRIKE } from '../src/client/game/art/figure.ts';
+import { CARD } from '../src/client/game/art/cards.ts';
+import { BLAST, curve, flown } from '../src/client/game/chemist.ts';
 import { GRAB, progress } from '../src/client/game/grappler.ts';
+import { cuffSpot, deckSpot, maidSpot, mySpots, seatSpot, seerSpot, theirSpots, tieSpot, visionSpots, type Bounds, type Place } from '../src/client/game/layout.ts';
+import { ARREST, CUFFS } from '../src/client/game/police.ts';
+import { VISION } from '../src/client/game/seer.ts';
 import figure from '../src/client/assets/figures/antu.json';
 import maid from '../src/client/assets/figures/chimang.json';
 import gunslinger from '../src/client/assets/figures/quyetdau.json';
@@ -106,7 +110,98 @@ it('draws all girls equally tall on every screen', () => {
     expect(tall(GUN) / tall(ANTU)).toBeCloseTo(1, 1);
     expect(tall(GRAPPLER) / tall(ANTU)).toBeCloseTo(1, 1);
     expect(tall(CHEMIST) / tall(ANTU)).toBeCloseTo(1, 1);
+    expect((-OFFICER.pictures.body[0]!.top * OFFICER.size(pixel)) / tall(ANTU)).toBeCloseTo(1, 1);
+    expect((-SEER.pictures.idle[0]!.top * SEER.size(pixel)) / tall(ANTU)).toBeCloseTo(1, 1);
   }
+});
+
+describe('Tố Giác', () => {
+  const cuffed: TableEvent = { t: 'seatCuffed', seat: 0, by: 1 };
+  const freed: TableEvent = { t: 'seatFreed', seat: 0, by: 1 };
+  const cancelled: TableEvent = { t: 'skillCancelled', seat: 0, skill: 'hackNao', by: 1 };
+
+  it('throws, pulls, hits and burns exactly when the owner timed it', () => {
+    const { arrive } = EFFECTS.cuff;
+    const wanted = { throws: 210, clamps: 360, yanks: 470, holds: 770 };
+    for (const [beat, ms] of Object.entries(wanted)) expect(CUFFS[beat as keyof typeof wanted] * 1000 - arrive, beat).toBeCloseTo(ms);
+    const later = { hits: 1380, erupts: 1940, returns: 2290, lands: 2650, over: 3070 };
+    for (const [beat, ms] of Object.entries(later)) expect(ARREST[beat as keyof typeof later] * 1000 - leadOf(cancelled) + 770, beat).toBeCloseTo(ms);
+    onBeat(CUFFS.clamps * 1000);
+    onBeat(ARREST.hits * 1000);
+    fits(cuffed, CUFFS.holds * 1000);
+    fits(cancelled, ARREST.over * 1000 - leadOf(cancelled));
+    // Every skill waits for these two while somebody has Tố Giác.
+    expect(durationOf(cuffed) + durationOf(freed)).toBeCloseTo(beats(4));
+  });
+
+  it('has a picture ready for every one of those moments', () => {
+    const time = (pictures: readonly { ms: number }[], from: number, to: number): number => pictures.slice(from, to).reduce((sum, { ms }) => sum + ms, 0);
+    const { cuff, arrest } = EFFECTS;
+    const { grab } = OFFICER.pictures;
+    expect([time(grab, 0, 2), time(grab, 2, 4), time(grab, 4, 5), time(grab, 5, 6), time(grab, 6, 7)]).toEqual([cuff.windup, cuff.cast, cuff.clamp, cuff.yank, cuff.got]);
+    const { strike } = STRIKE.pictures;
+    expect([time(strike, 0, 2), time(strike, 2, 3), time(strike, 3, 8), time(strike, 8, 9), time(strike, 9, 11), time(strike, 11, 16)])
+      .toEqual([arrest.raise, arrest.swing, arrest.tiger, arrest.leap, arrest.slam, arrest.pillar]);
+    expect(time(strike, 16, 21)).toBeLessThanOrEqual(arrest.back + arrest.settle);
+  });
+
+  it('stands on every screen with the portrait before her, above the question and out of the way of a card in the middle', () => {
+    for (const [w, h] of [[640, 360], [667, 375], [723, 334], [853, 480], [640, 480]] as const) {
+      const b: Bounds = { w, h, left: 0, right: 0 };
+      // From her back to the far edge of the portrait. Both as wide as they are at the usual size.
+      const room = (place: Place, held: 'left' | 'right' | null): [number, number] => {
+        const { x, y, way } = cuffSpot(place, held, b);
+        expect(y).toBeLessThanOrEqual(h - 164);
+        const [from, to] = way > 0 ? [x - 24, x + 76] : [x - 76, x + 24];
+        expect(from).toBeGreaterThan(80); // the portraits on either side
+        expect(to).toBeLessThan(w - 80);
+        return [from, to];
+      };
+      for (const place of ['me', 'right', 'top', 'left'] as const) {
+        // She throws at where it is.
+        const { x, way } = cuffSpot(place, null, b);
+        expect(Math.sign(seatSpot(place, b).x - x)).toBe(way);
+        room(place, null);
+        expect(room(place, 'left')[1]).toBeLessThan(maidSpot(b).x - 20);
+      }
+      for (const place of ['me', 'right', 'top'] as const) expect(room(place, 'right')[0]).toBeGreaterThan(tieSpot(1, b).card.x + 14);
+      for (const place of ['me', 'top', 'left'] as const) expect(room(place, 'left')[1]).toBeLessThan(tieSpot(-1, b).card.x - 14);
+    }
+  });
+});
+
+describe('Tiên Tri', () => {
+  const peeked: TableEvent = { t: 'deckPeeked', viewer: 0, faces: null, laid: 3 };
+
+  it('looks into the future exactly when the owner timed it, and is hit on the beat', () => {
+    expect(VISION).toMatchObject({ eye: 0, bursts: 1424, beams: 2174, hits: 2314, stars: 2454, shown: 3637 });
+    onBeat(leadOf(peeked) + VISION.hits);
+    // The question comes when the last of the white is about to go.
+    expect(durationOf(peeked) - leadOf(peeked)).toBeGreaterThanOrEqual(3787);
+    expect(durationOf(peeked)).toBeCloseTo(beats(12.5));
+  });
+
+  it('takes no longer than before to look at a single card', () => {
+    expect(durationOf({ t: 'deckPeeked', viewer: 0, faces: null })).toBeCloseTo(beats(3));
+  });
+
+  it('fills the screen with white no more than twice a second', () => {
+    expect(VISION.shown - VISION.hits).toBeGreaterThan(500);
+  });
+
+  it('stands beside the cards on every screen, clear of the players on both sides and of the own hand', () => {
+    for (const [w, h] of [[640, 360], [667, 375], [723, 334], [853, 480], [640, 480], [844, 390]] as const) {
+      const b: Bounds = { w, h, left: 0, right: 0 };
+      const { x, y } = seerSpot(b);
+      const spots = visionSpots(3, b);
+      const half = (CARD.big.w / 2) * spots[0]!.scale!;
+      expect(spots[2]!.x + half, `${w}x${h}`).toBeLessThan(x - 24);
+      expect(spots[0]!.x - half).toBeGreaterThan(seatSpot('left', b).x + 24);
+      expect(x + 24).toBeLessThan(seatSpot('right', b).x - 24);
+      expect(y).toBeLessThanOrEqual(h - 100);
+      expect(y).toBeGreaterThan(190); // her circle is as far above her feet
+    }
+  });
 });
 
 describe('Đoạt Mệnh', () => {
@@ -179,11 +274,13 @@ describe('Giả Kim Thuật', () => {
   const returned: TableEvent = { t: 'cardReturned', seat: 0, cardId: 1, to: 'bottom', reason: 'blast' };
   const broken: TableEvent = { t: 'fakeBroken', seat: 0, cardId: 1, blast: true };
 
-  it('charges, shoots and lands exactly when the owner timed it, and hits on a beat', () => {
-    expect(Object.fromEntries(Object.entries(BLAST).map(([beat, s]) => [beat, Math.round(s * 1000)]))).toEqual({ rises: 210, shoots: 1420, hits: 1550, flies: 1970, idles: 2170, lands: 2490 });
-    for (const e of [returned, broken]) onBeat(leadOf(e) + BLAST.hits * 1000);
+  it('hits, turns and lands on a beat, and does not keep anybody waiting for the first one', () => {
+    expect(Object.fromEntries(Object.entries(BLAST).map(([beat, s]) => [beat, Math.round(s * 1000)]))).toEqual({ rises: 210, shoots: 1120, hits: 1230, idles: 1750, turns: 1539, lands: 1849 });
+    for (const e of [returned, broken]) {
+      expect(leadOf(e)).toBeLessThan(20);
+      for (const moment of [BLAST.hits, BLAST.turns, BLAST.lands]) onBeat(leadOf(e) + moment * 1000);
+    }
     fits(returned, BLAST.lands * 1000 + EFFECTS.blast.land);
-    expect(playTime(broken) - leadOf(broken)).toBeGreaterThan(BLAST.flies * 1000); // that one bursts then, and has nowhere to fly to
     expect(durationOf(returned)).toBeGreaterThan(durationOf({ ...returned, reason: 'skill' })); // Giấu Bài and the others need nobody
   });
 
@@ -191,16 +288,41 @@ describe('Giả Kim Thuật', () => {
     expect([CIRCLES.pictures.circles.length, EXPLOSION.pictures.explosion.length]).toEqual([48, 18]);
     const [circles, explosion] = [CIRCLES.until('circles'), EXPLOSION.until('explosion')];
     expect(circles).toBeGreaterThan(BLAST.hits + 0.2); // they have faded by then
-    expect(BLAST.hits + explosion).toBeLessThan(BLAST.lands);
+    for (const e of [returned, broken]) expect((BLAST.hits + explosion) * 1000).toBeLessThan(playTime(e) - leadOf(e) + 2 * 48); // the last two are only traces
   });
 
-  it('carries the card to the deck without ever stopping, going back or jumping', () => {
+  it('sends the card off fast, lets it hang in the middle, and drops it into the deck fast again', () => {
     const path = Array.from({ length: 101 }, (_, i) => flown(i / 100));
-    expect([path[0], path[100]]).toEqual([0, 1]);
-    path.slice(1).forEach((at, i) => {
-      expect(at).toBeGreaterThan(path[i]!);
-      expect(at - path[i]!).toBeLessThan(0.021);
-    });
+    expect([path[0], path[50], path[100]]).toEqual([0, 0.5, 1]);
+    const speed = path.slice(1).map((at, i) => at - path[i]!);
+    expect(Math.min(...speed)).toBeGreaterThan(0); // it never stops or goes back
+    speed.slice(1).forEach((v, i) => (i < 49 ? expect(v).toBeLessThan(speed[i]!) : i > 49 && expect(v).toBeGreaterThan(speed[i]!)));
+    expect(speed[0]).toBeGreaterThan(5 * speed[49]!);
+  });
+
+  it('bends that way for every seat, and keeps the card on the screen', () => {
+    for (const [w, h] of [[960, 540], [667, 375], [640, 360], [844, 390], [1024, 768], [1200, 500]] as const) {
+      for (const inset of [0, 40]) {
+        const b = { w, h, left: inset, right: inset };
+        const deck = deckSpot(b);
+        for (const place of ['me', 'right', 'top', 'left'] as const) for (const count of [2, 3, 4, 5]) {
+          for (const spot of place === 'me' ? mySpots(count, b) : theirSpots(place, count, false, b)) {
+            const way = curve(spot, deck);
+            const straight = Math.hypot(deck.x - spot.x, deck.y - spot.y);
+            const [start, apex, end] = [way(0), way(0.5), way(1)];
+            expect([start.x, start.y, end.x, end.y]).toEqual([spot.x, spot.y, deck.x, deck.y].map((n) => expect.closeTo(n)));
+            const off = Math.abs((deck.x - spot.x) * (apex.y - spot.y) - (deck.y - spot.y) * (apex.x - spot.x)) / straight;
+            expect.soft(off / straight, `${place} ${w}x${h}, ${count} cards`).toBeGreaterThan(0.07);
+            for (let s = 0; s <= 1; s += 0.05) {
+              const { x, y } = way(s);
+              expect(y).toBeGreaterThanOrEqual(Math.min(spot.y, CARD.small.h / 2));
+              expect(y).toBeLessThan(h - CARD.small.h / 2);
+              expect(x).toBeLessThanOrEqual(w - CARD.small.w / 2);
+            }
+          }
+        }
+      }
+    }
   });
 
   it('asks the next question when the card has landed, and shows her to whoever comes back meanwhile', () => {

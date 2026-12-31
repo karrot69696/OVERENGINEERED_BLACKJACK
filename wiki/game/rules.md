@@ -111,7 +111,7 @@ until someone leads alone.
 | Picking a crush, cards for a crush, a card to drop or show for Suy Luận | 16 s | One by chance |
 | A duel with [Khô Máu](skills.md#khô-máu) | 16 s | Back out. A battle for double goes ahead |
 | Taking a card that [Án Tử](skills.md#án-tử) cut off | 40 s | Take none |
-| Swapping cards with [Tiên Tri](skills.md#tiên-tri) | 16 s | None are swapped |
+| Swapping cards with [Tiên Tri](skills.md#tiên-tri) | 16 s | What you have swapped by then counts. If you are gone, nothing is swapped |
 | Where the tags of [Áp Chế](skills.md#khô-máu) go | 16 s | Nowhere |
 | Dropping a card with [Cuồng Nộ](skills.md#quyết-đấu) | 16 s | None is dropped |
 | Choosing a card for a Giao Kèo or a loan | 40 s | A random card, out of those allowed |

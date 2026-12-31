@@ -62,10 +62,30 @@ export const EFFECTS = {
    */
   tie: { wrap: 115, freeze: 110, settle: 175 },
   /**
-   * Giả Kim Thuật's chemist, as the owner timed her: she takes the orb from her hand, floats up while it charges over her head, waits, swings, and
-   * shoots. It explodes, and the card flies back to the deck and lands. She stands there again before it does.
+   * Giả Kim Thuật's chemist: she takes the orb from her hand, floats up while it charges over her head, waits, swings, and shoots. That takes a
+   * hair less than four beats. It explodes, and the card flies off at once, hangs in the air after one beat, and is in the deck after two.
    */
-  blast: { gather: 120, absorb: 90, rise: 900, pause: 260, swing: 50, orb: 130, boom: 420, fly: 520, land: 140 },
+  blast: { gather: 120, absorb: 90, rise: 700, pause: 160, swing: 50, orb: 110, fly: beats(2), land: 140 },
+  /**
+   * Tố Giác's girl, as the owner timed her: she appears, takes out her handcuffs, and throws them at a portrait. They fly there, snap shut, and she
+   * pulls it over and has it. Then her player is asked.
+   */
+  cuff: { arrive: beats(1.5) - 360, windup: 210, cast: 150, clamp: 110, yank: 200, got: 100 },
+  /**
+   * Or, if they cancel the skill: her flame grows, she raises her arm, swings, and a tiger of fire takes the portrait up into the air. She leaps after it,
+   * slams it into the ground, and stands in a pillar of fire. What is left of it flies back to its seat and lands there.
+   */
+  arrest: { charge: 360, raise: 180, swing: 70, tiger: 350, leap: 70, slam: 140, pillar: 350, back: 360, settle: 420 },
+  /** If they do not, it flies back in one piece. */
+  acquit: { back: 260, leave: 49 },
+  /**
+   * Tiên Tri's girl, as the owner timed her: her eye opens over the whole screen and shuts again. She crouches, swings her orb up and over, whirls it above
+   * her head, and it bursts into a circle of stars. Beams break out of that, everything turns white, and the stars fill the screen until their light does.
+   * When it fades the cards lie there. The question comes while there is still a little of it left.
+   */
+  vision: {
+    eye: 784, lid: 110, crouch: 90, swing: 60, over: 60, whirl: 320, grow: 250, hold: 500, beams: 140, impact: 140, zodiac: 833, light: 200, white: 150, clear: 150,
+  },
   /** Biến Hình: the wand, the trail to whoever gets the ace, the spin in the air, and the landing. */
   star: { wand: beats(1.5), trail: beats(1), spin: beats(1.5), land: beats(1) },
 } as const;
@@ -77,8 +97,12 @@ const lengthOf = (parts: Readonly<Record<string, number>>): number => Object.val
 /** What Đoạt Mệnh's girl still has to do when the card is on her string already. */
 const REEL = lengthOf(EFFECTS.grapple) - LATE - EFFECTS.grapple.wrap;
 
+/** Tiên Tri: everything turns white. And from when on the cards can be seen. */
+export const VISION_HITS = lengthOf(EFFECTS.vision) - EFFECTS.vision.impact - EFFECTS.vision.zodiac - EFFECTS.vision.light - EFFECTS.vision.white - EFFECTS.vision.clear;
+export const VISION_SHOWN = lengthOf(EFFECTS.vision) - EFFECTS.vision.clear;
+
 /** The chemist's orb reaches the card. */
-export const BLAST_HITS = lengthOf(EFFECTS.blast) - EFFECTS.blast.boom - EFFECTS.blast.fly - EFFECTS.blast.land;
+export const BLAST_HITS = lengthOf(EFFECTS.blast) - EFFECTS.blast.fly - EFFECTS.blast.land;
 
 /**
  * The girls move the way they were drawn and timed, and that is not in beats. So each of them waits this long before she begins,
@@ -88,6 +112,7 @@ export function leadOf(e: TableEvent): number {
   const before = (moment: number): number => Math.max(0, roundUp(moment) - moment);
   const { grapple, combo, volley, shot } = EFFECTS;
   const pull = grapple.hold + grapple.yank;
+  const { charge, raise, swing } = EFFECTS.arrest;
   const blasted = (hit: boolean | undefined): number => (hit ? before(BLAST_HITS) : 0);
   switch (e.t) {
     case 'cardMoved':
@@ -101,6 +126,10 @@ export function leadOf(e: TableEvent): number {
       return blasted(e.reason === 'blast');
     case 'fakeBroken':
       return blasted(e.blast);
+    case 'skillCancelled':
+      return before(charge + raise + swing);
+    case 'deckPeeked':
+      return e.laid === undefined ? 0 : before(VISION_HITS);
     case 'cardShot':
       return before(shot.arrive + shot.swing);
     case 'handShot':
@@ -198,8 +227,12 @@ export function playTime(e: TableEvent): number {
       return beats(4);
     case 'skillUsed':
       return beats(e.mode === 'snapshot' ? 1.5 : 4); // long enough to read the shout
+    case 'seatCuffed':
+      return effect(EFFECTS.cuff);
+    case 'seatFreed':
+      return effect(EFFECTS.acquit);
     case 'skillCancelled':
-      return beats(4);
+      return effect(EFFECTS.arrest);
     case 'pointsMoved':
       return beats(4);
     case 'cardVoided':
@@ -207,7 +240,7 @@ export function playTime(e: TableEvent): number {
     case 'fakeAdded':
       return lengthOf(EFFECTS.star);
     case 'fakeBroken':
-      return e.blast ? roundUp(leadOf(e) + BLAST_HITS + EFFECTS.blast.boom) + beats(1) : beats(2); // it has no deck to fly to
+      return e.blast ? roundUp(leadOf(e) + BLAST_HITS) + beats(3) : beats(2); // it has no deck to fly to, but the explosion has to end
     case 'crushPicked':
       return beats(2);
     case 'crushShown':
@@ -262,7 +295,7 @@ export function playTime(e: TableEvent): number {
     case 'cardPeeked':
       return beats(1.5); // unseen by the others, who only notice the pause. So a false one takes as long
     case 'deckPeeked':
-      return beats(3); // only until the cards lie open: looking at them is a question with its own clock
+      return e.laid !== undefined ? effect(EFFECTS.vision) : beats(3); // only until the cards lie open: looking at them is a question with its own clock
     case 'thinking':
       return beats(Math.max(1, Math.round(e.ms / BEAT)));
   }

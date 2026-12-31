@@ -26,10 +26,11 @@ export function Hud({ game, view, room, inspected, onLeave }: {
   const bounds = useStore(viewport);
   const table = view.table!;
   const { you } = room;
+  const film = useStore(game.film);
   const toggle = (what: typeof open): void => setOpen(open === what ? null : what);
 
   return (
-    <div className="hud">
+    <div className={film ? 'hud away' : 'hud'}>
       <div className={view.showing === 'skillUsed' ? 'corner hushed' : 'corner'} style={{ left: bounds.left + 6 }}>
         <b>{table.round > 0 ? vi.table.round(table.round) : ''}</b> <span>{vi.lobby.room} {room.code}</span>{you === null && <em> {vi.misc.watching}</em>}
         <ul className="ticker" aria-live="polite">
@@ -56,6 +57,7 @@ export function Hud({ game, view, room, inspected, onLeave }: {
 
       <Emotes game={game} room={room} />
 
+      {film && <button type="button" className="curtain" aria-label={vi.buttons.skip} onPointerDown={game.skip} />}
       {open === 'log' && (
         <Dialog title={vi.misc.log} onClose={() => setOpen(null)}>
           <Log lines={view.log} />
@@ -87,12 +89,13 @@ export function Console({ game, view, coach }: { game: Game; view: Snapshot; coa
   const zone = handZone(bounds);
   const { panel } = view;
   const you = view.room!.you;
-  const { hand, halved } = you === null ? { hand: [], halved: false } : view.table!.seats[you]!;
+  const { hand: mine, halved } = you === null ? { hand: [], halved: false } : view.table!.seats[you]!;
+  const hand = view.swapped ?? mine;
   const sum = hand.length > 0 && hand.every((c) => c.face) ? battleValue(hand.map((c) => ({ ...c, face: c.face! })), halved) : null;
   // One Quyết Đấu a round at most, so if you have it, the hand being shot at is yours.
   const shot = view.showing === 'handShot' && you !== null && view.table!.seats[you]!.skill === 'liDon';
   const hint = panel ? (
-    <p className="hint">{panel.hint}</p>
+    <p className={view.table!.seer?.held ? 'hint beside' : 'hint'}>{panel.hint}</p>
   ) : (
     <p className="hint waiting">
       {!view.busy && view.waitingFor.length > 0 && vi.hints.waiting(view.waitingFor.map(game.name).join(', '))}

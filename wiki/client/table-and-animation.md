@@ -46,6 +46,9 @@ flowchart LR
 | A small girl with a pistol next to somebody | They have [Quyết Đấu](../game/skills.md#quyết-đấu), and a battle ahead: they are deciding about Cuồng Nộ, or she has brought them back for a second one |
 | A small girl with white hair, and a card on her string in the middle | Somebody has just hit it, and whoever has [Đoạt Mệnh](../game/skills.md#đoạt-mệnh) is deciding whether to swap for it |
 | A small girl with white pigtails and a violet flame in her hand | Whoever's turn it is has used [Giả Kim Thuật](../game/skills.md#giả-kim-thuật) in it |
+| A small girl in a police cap, and somebody's portrait beside her instead of in its seat | They have paid for a skill, and whoever has [Tố Giác](../game/skills.md#tố-giác) is deciding whether to cancel it |
+| A small girl with a glowing orb on a cord, in front of the player on the right | Whoever's turn it is has used [Tiên Tri](../game/skills.md#tiên-tri) in it. With a circle of stars over her head and cards beside her, they are choosing right now |
+| A grey, cracked portrait that smokes | [Tố Giác](../game/skills.md#tố-giác) has cancelled a skill of theirs. It costs them nothing more, and it is gone when they use a skill again or when the turn is over |
 | 27 → 13, or GIẢM NỬA SỐ NÚT over hidden cards | Only half of this hand counts, see [Quyết Đấu](../game/skills.md#quyết-đấu) |
 
 - **A new round** begins with its host. Their portrait comes to the middle, grows, is crowned, gets a joke, and goes back to
@@ -55,8 +58,9 @@ flowchart LR
   that the ranks stay as small numbers next to the deck, with a question mark for a card that went on top since.
 - **Lừa Đảo's cards** lie face-down in the middle of the table. Whoever chooses sees them large, open and with names. The one
   they take is held up for everyone, and the rest is mixed as a pile before it is dealt back.
-- **Tiên Tri's three cards** are held up the same way, and the own hand is lit as well. Chosen cards rise, and the one that will have
-  Duyên wears the thread already.
+- **Tiên Tri's three cards** lie beside [her girl](#tiên-tri), and the own hand is lit as well. A card that is swapped flies to the place of the other one,
+  the total changes when both have landed, and the one that will have Duyên wears the thread already. Everybody else sees as many backs there until the choice
+  is made, and nothing of the swapping.
 - **Duyên at work:** a red beam runs from the deck to whoever lost the card, and a new one flies after it. Whoever knows the card
   reads its rank, the others only that one came.
 - **In a battle with tags** both hands are counted first, and the tags are added at the end, with the verdict.
@@ -143,17 +147,64 @@ flowchart LR
 - **The first time it is used in a turn** a small girl with white pigtails appears on the table, across from the cards of her player, out of
   a circle of violet signs. She stands there until the turn is over, breathes and blinks, and a violet flame burns in her hand.
 - **Every time it is used** the table goes dark, and only the card that has to go is in the light. She takes the flame, floats up with the
-  circles behind her, and it grows over her head. Then she shoots it at the card. The card explodes, pieces fly off, the other cards jump
-  aside, and it flies to the deck in a straight line, turning over once. She is on the ground again before it gets there.
-- It stays in the hand until it sets out. The total and the number of the deck change when it has landed.
-- A [fake ace](../game/skills.md#biến-hình) breaks into stars after the explosion, because it has no deck to go to.
+  circles behind her, and it grows over her head. Then she shoots it at the card. It explodes, pieces fly off, and the other cards jump
+  aside. The card is thrown off at that very moment and flies to the deck in a curve, shaking and turning over once: fast at first, slower
+  and slower up to the middle of the curve, where it all but hangs in the air, and then faster and faster into the deck. She is on the
+  ground again before it gets there.
+- The curve goes up first and then across. From the top of the screen it dips into the table instead, because there is no room above.
+- The hit, the middle of the curve and the landing each fall on a beat.
+- The total and the number of the deck change when the card has landed.
+- A [fake ace](../game/skills.md#biến-hình) breaks into stars where it is, a beat after the hit, because it has no deck to go to.
 - In your own turn she stands above the question, on the left. When somebody stops a card you draw, there is room for all of them.
 - In the turn of the others she would be in the way of that, so she leaves through her circle and comes back when the card has gone on. For a
   battle, and when Án Tử strikes, she does so in every turn.
+- While [Tố Giác's girl](#tố-giác) is at work in the turn of somebody else, she waits until there is room.
 - When Tố Giác cancels the skill she has come for nothing, and stays all the same.
 - In the [tutorial](tutorial.md) nobody sits on either side and the coach talks where she would stand, so she stands on the right.
-- One shot takes 2.6 seconds. Whoever comes to the table during the turn finds her there.
+- One shot takes 2 seconds. Whoever comes to the table during the turn finds her there.
 - [Giấu Bài](../game/skills.md#giấu-bài) and other skills that send a card back have nothing to do with her.
+
+## Tố Giác
+
+- **Whenever somebody pays for a skill that Tố Giác could cancel**, a small girl in a police cap appears across the table from them, throws her
+  handcuffs at their portrait, and pulls it over. The table goes dark meanwhile. The seat is empty then, but for their name and a shadow of their
+  picture.
+- **The player with Tố Giác decides while she stands there** with the portrait and a blue flame in her hand, and the table is light again.
+- **If the skill is cancelled**, her flame grows, and a tiger of blue fire carries the portrait up. She leaps after it, slams it down and stands in
+  a pillar of fire. What is left of it flies back to its seat, turning and smoking, and lands there. Only then does the table say HUỶ! and which
+  skill it was.
+- **If not**, she throws the portrait back, as good as new.
+- **The wreck stays in its seat** until that player uses a skill again, or until the turn is over, whoever has it. For a host the turn is over when
+  the first battle begins. The same portrait always breaks in the same way, and whoever comes to the table finds it broken.
+- The points, the uses, the signs of others on a portrait and the name can be read all the time: in her hands they are on the portrait, and
+  above the cracks, and on a wreck they are where they always are.
+- A portrait is smaller while she has it, so that the two fit together. It is never the wrong way round, also when she looks to the left.
+- When Chí Mạng's or Đoạt Mệnh's girl holds a card in the middle, she stands on the side where there is room.
+- Fetching a portrait takes 0.9 seconds, giving it back 0.3 and wrecking it 2.3. The cuffs snap shut and the tiger strikes on a beat. Whoever comes to
+  the table while she waits finds her there.
+- She does not come when nobody could cancel the skill: without a use or a card left, or when the talisman of whoever uses it is on Tố Giác.
+
+## Tiên Tri
+
+- **The first time she is used in a turn** a small girl appears between the middle and the player on the right, and swings an orb on a cord. She stands there
+  until the turn is over, breathes and blinks.
+- **Every time she is used** she looks into the future. Her eye opens over the whole screen. She whirls the orb over her head until it bursts into a circle of
+  stars, beams break out of that, and for a moment everything is black and white. The zodiac turns over the whole screen, its light turns everything white, and when
+  that fades the next cards of the deck lie beside her. Nobody deals or turns them.
+- **She holds the circle up for as long as her player is choosing.** Then it folds up into the orb, and she swings it as before.
+- **Afterwards** the cards that belong to the deck fly there all at once, and the ones in the hand stay where they are. The others see them change places one after
+  the other, because for them it only happens then.
+- It looks the same on every screen, from the same spot, whoever uses her. Only the cards differ: their owner sees the faces, everybody else the backs. So does
+  whoever [chooses for somebody else](../game/skills.md#quỷ-nhập).
+- **A tap skips the film**, for that player only. The choice is there at once, and its time does not start any sooner. The very first moment cannot be skipped, or the tap
+  that used the skill could do it. The choice itself cannot be skipped like that.
+- While the film covers the table, so do the buttons, the log and the totals stay away.
+- The film takes 3.9 seconds, and the moment in black and white falls on a beat.
+- The two films are only fetched once somebody at the table has Tiên Tri. She does the same without them if they are not there in time.
+- She makes room for a battle, for Án Tử's strike, for the girls who stop a card, and for [Tố Giác's](#tố-giác), and comes back afterwards. When Tố Giác could cancel her, she only
+  begins once that is decided. When it is cancelled, she does not look, and stays all the same.
+- Whoever comes to the table while somebody is choosing finds her with the circle and the cards, without the film.
+- Used right before a battle, she leaves when it starts.
 
 ## Quyết Đấu
 
@@ -185,10 +236,10 @@ flowchart LR
 
 ## Less motion
 
-For somebody whose device asks for less motion, the girl on the stripe fades in where she stands. Án Tử, Chí Mạng's maid, Đoạt Mệnh's girl, Giả Kim Thuật's, Quyết Đấu's gunslinger and Biến Hình fade as well
+For somebody whose device asks for less motion, the girl on the stripe fades in where she stands. Án Tử, Chí Mạng's maid, Đoạt Mệnh's girl, Giả Kim Thuật's, Tố Giác's, Tiên Tri's, Quyết Đấu's gunslinger and Biến Hình fade as well
 instead of flying about: a picture that comes and goes, a red line around the cards that are cut, a card that moves from the maid to its
-new owner without a fight, one that changes hands without a string, or floats next to Đoạt Mệnh's girl, cards that go back to the deck without being shot, and an ace that simply appears. Nothing flashes and nothing stands still. It
-takes the same time, so nobody waits longer or shorter.
+new owner without a fight, one that changes hands without a string, or floats next to Đoạt Mệnh's girl, cards that go back to the deck without being shot, a portrait that is with Tố Giác's girl and then in its seat again, whole or broken but without smoke, and an ace that simply appears. Nothing flashes and nothing stands still. It
+takes the same time, so nobody waits longer or shorter. Only Tiên Tri's film is left out altogether: her circle and the cards are there at once, and so is the choice.
 The screen does not shake for them unless they switch that on.
 
 ## During a minigame
@@ -233,7 +284,7 @@ landed, however slow the device. A log line appears when its event is over, and 
 | Chí Mạng's three cards | [#holdUp](../../src/client/game/stage.ts) |
 | Lừa Đảo's pool | [#chooseFromPool](../../src/client/game/stage.ts), [#shuffle](../../src/client/game/stage.ts), [poolSpots](../../src/client/game/layout.ts) |
 | Points moving from card to card | [#lend](../../src/client/game/stage.ts) |
-| Tiên Tri's choice, the thread of Duyên | [#markTaken](../../src/client/game/stage.ts), [tie](../../src/client/game/cardView.ts) |
+| Tiên Tri's swaps, the thread of Duyên | [#layPeeked](../../src/client/game/stage.ts), [tie](../../src/client/game/cardView.ts) |
 | The tags of Áp Chế | [#stampTags](../../src/client/game/stage.ts) |
 | Quyết Đấu showing itself | [#unmask](../../src/client/game/stage.ts) |
 | How long each part of the big effects takes | [EFFECTS](../../src/protocol/pacing.ts) |
@@ -247,7 +298,14 @@ landed, however slow the device. A log line appears when its event is over, and 
 | How long each part of the shot at a card takes | [EFFECTS](../../src/protocol/pacing.ts) |
 | Where Giả Kim Thuật's girl stands, the orb, the explosion, the way to the deck, her hair | [blastSpot](../../src/client/game/layout.ts), [Chemist](../../src/client/game/chemist.ts), [#blast](../../src/client/game/stage.ts) |
 | When she makes room for others | [#keepChemist](../../src/client/game/stage.ts) |
-| The pictures of all five, their size, Án Tử's steps | [Figure](../../src/client/game/art/figure.ts), [figures](../../src/client/assets/figures/README.md) |
+| How long each part of an arrest takes | [EFFECTS](../../src/protocol/pacing.ts) |
+| Tố Giác's girl, her chain, her fire and the way of a portrait, where she stands | [Police](../../src/client/game/police.ts), [#cuff](../../src/client/game/stage.ts), [#wreck](../../src/client/game/stage.ts), [cuffSpot](../../src/client/game/layout.ts) |
+| How a portrait breaks, its cracks and burns, and how it hangs and smokes in its seat | [wreck](../../src/client/game/art/wreck.ts), [SeatView](../../src/client/game/seatView.ts) |
+| How long each part of Tiên Tri's film takes | [EFFECTS](../../src/protocol/pacing.ts) |
+| Tiên Tri's girl, the way of her orb, the beams, when she covers what, and who sees her film when | [Seer](../../src/client/game/seer.ts), [#foresee](../../src/client/game/stage.ts), [#keepSeer](../../src/client/game/stage.ts) |
+| How she stands and swings, her circle of stars, her two films | [sway.ts](../../src/client/game/art/sway.ts), [Circle](../../src/client/game/art/zodiac.ts), [Film](../../src/client/game/art/film.ts) |
+| Where she and her cards are | [seerSpot](../../src/client/game/layout.ts), [visionSpots](../../src/client/game/layout.ts) |
+| The pictures of all seven, their size, Án Tử's steps | [Figure](../../src/client/game/art/figure.ts), [figures](../../src/client/assets/figures/README.md) |
 | Biến Hình's cast, the look of the ace | [#conjure](../../src/client/game/stage.ts), [starFace](../../src/client/game/art/cards.ts), [#glitter](../../src/client/game/cardView.ts) |
 | Pictures of a chain, a butterfly, a wand, a talisman and a knot | [props.ts](../../src/client/game/art/props.ts) |
 | A minigame: curtain, title, countdown | [Show](../../src/client/game/minigame/show.ts) |
@@ -294,11 +352,27 @@ landed, however slow the device. A log line appears when its event is over, and 
 - While her player chooses what to steal she waits next to them like Án Tử and the gunslinger, and she is as tall as they are.
 - She stops every hit too, whether her player wants to be asked or not, for the same reason as the maid.
 - **Owner:** Giả Kim Thuật's girl appears when the skill is used for the first time in a turn, stands there until the turn is over, and blasts
-  the card away whenever it is used. The owner supplied her pictures, the times and the path of the card. The speed is final here as well.
+  the card away whenever it is used. The owner supplied her pictures.
+- **Owner:** she charges and shoots a little faster than she was timed at first. The card flies off right away instead of shaking in the
+  hand, and shakes on its way: a curve that is fast, slow at its highest point, and fast again.
 - **Owner:** she stands opposite the card and faces it, with open space above her. For the player at the top
   that is on the right of the middle, facing left, clear of the sign of the turn and of the line that says who is being waited for.
 - She is as tall as the other girls, and so smaller than the owner drew her next to the table. The explosion has the size it had next to a card.
 - In your own turn she stands higher than the owner had her, because the question and its buttons are there.
+- **Owner:** Tố Giác's girl appears and takes the portrait whenever a skill can be cancelled, while her player is asked. Then she beats it to
+  pieces or gives it back. The owner supplied her pictures, the times and how a portrait breaks.
+- **Owner:** the portrait stays broken until that player uses a skill again or the turn is over. For the host that is when the battles begin.
+- She comes whether her player wants to be asked or not, for the same reason as the maid.
+- She is as tall as the other girls. Portraits are larger next to her than in the owner's film, so they shrink on the way to her to the size they
+  had there.
+- She lets go of the portrait with the same throw as her handcuffs, because the owner's film only shows what happens when a skill is cancelled.
+- **Owner:** Tiên Tri's girl looks into the future with two films, and the cards lie there when the light fades. She holds the circle up until her player is done.
+  She stands in the same spot for everybody and is never mirrored. The owner supplied her pictures, films, times and three sounds.
+- She stays until the turn is over, like Giả Kim Thuật's girl.
+- She is as tall as the other girls, and so a little smaller than the owner drew her.
+- **Owner:** cards are swapped one by one, and the player sees them change places and their total change. A button takes everything back.
+- What has been swapped is only on that player's screen until they are done. So reloading the page takes it back.
+- On a phone the cards lie a little higher than on a desk, because the question is below them.
 - Only one of the maid's frozen pictures is bright, and it is gone after a twentieth of a second. The other blows light up nothing but the card.
 - The maid stops every hit as long as there is a use left, also when her player does not want to be asked until the next turn. Staying away
   would tell the others about that switch.

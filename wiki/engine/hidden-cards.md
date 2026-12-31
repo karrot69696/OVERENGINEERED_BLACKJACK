@@ -14,7 +14,8 @@ network traffic gives nothing away.
 - Card numbers are handed out when a card leaves the deck, so a number says nothing about the card. Cards that were shuffled
   in the middle of the table get new ones, or a browser could follow them.
 - What Tiên Tri leaves on the deck is known to that player, and to whoever had seen the card before. The table hears how many cards
-  changed places, not which places.
+  lie there while somebody is choosing, and how many changed places, not which cards or places. It hears nothing of
+  the swapping before it is done.
 - That a card has Duyên is public. The card it brings is seen by the player who gets it, and everybody else only knows its rank if
   they had seen the one that left.
 - When Án Tử cuts a card, everyone sees that one. The message says nothing about the card drawn in its place, except to the

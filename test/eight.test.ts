@@ -1,6 +1,6 @@
 /** The eight skills that came last. Their rules are in wiki/game/skills.md. */
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_RULES, faceKey, isLegal, timeoutAnswer, viewOf, type Emission, type Match, type SkillId, type TableEvent } from '../src/engine/index.ts';
+import { applyEvent, DEFAULT_RULES, faceKey, isLegal, timeoutAnswer, viewOf, Match, type Emission, type SkillId, type TableEvent } from '../src/engine/index.ts';
 import {
   askFor, battle, cardId, cards, events, hand, hit, kinds, pass, pickCard, pickMode, pickSeat, points, rig, say, show, skill, stand, tag, trade,
 } from './helpers.ts';
@@ -379,7 +379,9 @@ describe('Quỷ Nhập', () => {
       own.takeOutput();
       say(own, 0, skill([1]));
       expect(own.table.seats.map((s) => s.talisman)).toEqual([null, 0, null, null]);
-      expect(only(events(own), 'possessed')).toEqual([{ t: 'possessed', seat: 2, by: 0, deed: null }]);
+      const seen = events(own);
+      expect(only(seen, 'possessed')).toEqual([{ t: 'possessed', seat: 2, by: 0, deed: null }]);
+      expect(only(seen, 'seatCuffed')).toEqual([]);
     });
 
     it('lets Tiên Tri swap blindly right before their battle', () => {
@@ -1129,6 +1131,68 @@ describe('Tiên Tri', () => {
     say(m, 0, pickMode('light'));
     say(m, 0, trade([cardId(m, 0, '2H'), cardId(m, 0, '3H')], [1, 2]));
     expect(only(events(m), 'battleResolved')).toMatchObject([{ foe: 1 }, { foe: 0, foeValue: 17, hostValue: 19 }]);
+  });
+
+  /** Whom her girl stands there for, and how many cards lie next to her. */
+  const seer = (m: Match) => m.table.seer;
+
+  it('has its girl on the table until the turn is over, with the cards beside her for as long as somebody is choosing', () => {
+    const m = start({ skills: ['tienTri', 'tienTri', 'hackNao', 'traHang'] });
+    expect(seer(m)).toBeNull();
+    say(m, 0, skill('light'));
+    expect(kinds(m)).toEqual(['skillUsed', 'deckPeeked']);
+    expect(seer(m)).toEqual({ seat: 0, held: 3 });
+    for (const viewer of [0, 1, 2, 3, 4]) expect(viewOf(m.state, viewer).seer).toEqual({ seat: 0, held: 3 });
+    expect(seer(Match.restore(structuredClone(m.save())))).toEqual({ seat: 0, held: 3 });
+    say(m, 0, trade([cardId(m, 0, '2H')], [1]));
+    expect(seer(m)).toEqual({ seat: 0, held: 0 });
+    say(m, 0, skill('light'));
+    say(m, 0, pass);
+    expect(seer(m)).toEqual({ seat: 0, held: 0 });
+    say(m, 0, stand);
+    expect(seer(m)).toBeNull(); // the next one has the same skill, but has not used it
+  });
+
+  it('tells everybody how many cards lie there, and nobody else which ones', () => {
+    const m = look();
+    const { views } = m.takeOutput().find((o) => o.event.t === 'deckPeeked')!;
+    expect(views).toEqual([cards('7S 8S 9S'), null, null, null, null].map((faces) => ({ t: 'deckPeeked', viewer: 0, faces, laid: 3 })));
+    const short = start();
+    short.state.deck.splice(0, short.state.deck.length - 2);
+    say(short, 0, skill('light'));
+    expect(seer(short)).toEqual({ seat: 0, held: 2 });
+  });
+
+  it('has the cards gone from the table with the first one that is traded, also with a fake one', () => {
+    for (const fake of [false, true]) {
+      const m = start({ skills: ['tienTri', 'traHang', fake ? 'bienHinh' : 'hackNao', 'traHang'], host: 1 });
+      if (fake) say(m, 2, skill([0]));
+      for (const s of [2, 3]) say(m, s, stand);
+      const given = m.table.seats[0]!.hand.find((c) => !!c.fake === fake)!.id;
+      say(m, 0, skill('light'));
+      m.takeOutput();
+      const table = viewOf(m.state, 2);
+      say(m, 0, trade([given], [1]));
+      const [first] = m.takeOutput();
+      expect(first!.event.t).toBe(fake ? 'fakeBroken' : 'cardReturned');
+      expect(table.seer).toEqual({ seat: 0, held: 3 });
+      applyEvent(table, first!.views[2]!);
+      expect(table.seer).toEqual({ seat: 0, held: 0 });
+    }
+  });
+
+  it('sends its girl away when a battle begins', () => {
+    const m = start({ skills: ['tienTri', 'traHang', 'hackNao', 'tienTri'] });
+    for (const s of [0, 1, 2]) say(m, s, stand);
+    say(m, 3, skill('light'));
+    say(m, 3, pass);
+    expect(seer(m)).toEqual({ seat: 3, held: 0 });
+    say(m, 3, battle(0));
+    say(m, 0, pickMode('light'));
+    expect(seer(m)).toEqual({ seat: 0, held: 3 });
+    say(m, 0, pass);
+    expect(kinds(m)).toContain('battleStarted');
+    expect(seer(m)).toBeNull();
   });
 
   it('is not asked as the host, who has the button until the last moment', () => {

@@ -71,17 +71,20 @@ vec4 pixel(vec2 uv) {
   return texture(uTexture, (seam + soft) / uSheet);
 }
 
+vec4 painting(vec2 uv) {
+  if (uWindow.z <= 0.0) return vec4(0.0);
+  vec2 at = (uv - uWindow.xy) / uWindow.zw;
+  vec2 inside = step(abs(at - 0.5), vec2(0.51)); // a little below its frame, or the seam would show
+  return texture(uPainting, at) * inside.x * inside.y;
+}
+
 float grain(vec2 p) {
   return fract(sin(dot(floor(p), vec2(41.3, 289.1))) * 43758.5453);
 }
 
 void main() {
   vec4 c = pixel(vUV);
-  if (uWindow.z > 0.0) {
-    vec2 at = (vUV - uWindow.xy) / uWindow.zw;
-    vec2 inside = step(abs(at - 0.5), vec2(0.51)); // a little below its frame, or the seam would show
-    c += texture(uPainting, at) * inside.x * inside.y * (1.0 - c.a);
-  }
+  c += painting(vUV) * (1.0 - c.a);
   vec2 cell = floor(vCell * uSize);
 
   if (uLook.z > 0.0) {
@@ -111,7 +114,8 @@ void main() {
     float near = 0.0;
     for (int i = 0; i < 8; i++) {
       float a = float(i) * 0.7854;
-      near = max(near, pixel(vUV + vec2(cos(a), sin(a)) * step1).a);
+      vec2 beside = vUV + vec2(cos(a), sin(a)) * step1;
+      near = max(near, max(pixel(beside).a, painting(beside).a));
     }
     c = mix(vec4(uOutline.rgb, 1.0) * near * uOutline.a, vec4(c.rgb, 1.0), c.a);
   }

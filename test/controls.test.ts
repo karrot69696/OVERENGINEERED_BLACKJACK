@@ -5,7 +5,7 @@ import {
 import { Controls, type Panel } from '../src/client/game/controls.ts';
 import { describe as logLine } from '../src/client/game/log.ts';
 import { vi } from '../src/client/i18n/vi.ts';
-import { askFor, cardId, hit, pass, rig, say, skill, stand } from './helpers.ts';
+import { askFor, cardId, hit, pass, rig, say, skill, stand, trade } from './helpers.ts';
 import { dice, playMatch } from './simulate.ts';
 
 const nameOf = (seat: Seat): string => ['An', 'Bình', 'Chi', 'Dung'][seat]!;
@@ -30,8 +30,10 @@ function make({ controls, press, panel }: ReturnType<typeof buttons>, choice: Ch
     press(`play-${choice.mode}`);
   }
   if (choice.kind === 'exchange') {
-    for (const card of choice.give) controls.tapCard(card);
-    for (const index of choice.take) controls.tapPeeked(index);
+    choice.give.forEach((card, i) => {
+      controls.tapCard(card);
+      controls.tapPeeked(choice.take[i]!);
+    });
   }
   if (choice.kind === 'tags') for (const which of ['plus', 'minus'] as const) if (choice[which] !== null) press(`${which}-${choice[which]}`);
   if (choice.kind === 'card' && !controls.cards.includes(choice.card)) controls.tapCard(choice.card);
@@ -110,6 +112,89 @@ describe('Lừa Đảo', () => {
     mine.controls.tapSeat(0); // not themselves
     mine.press('confirm');
     expect(mine.sent).toEqual([skill([1])]);
+  });
+});
+
+describe('swapping with the deck', () => {
+  /** Tiên Tri is choosing. `a` and `b` are the cards in the hand, and the deck has 0, 1 and 2. */
+  const start = () => {
+    const m = rig({ hands: ['TS 8S', '5H 6H', 'TD 8D', 'TC 9C'], next: '2S 3S 4S', skills: ['tienTri', ...rest] });
+    say(m, 0, skill('light'));
+    const mine = at(m, 0);
+    const pairs = () => mine.controls.swaps!.pairs.map(({ card, index }) => `${card === cardId(m, 0, 'TS') ? 'a' : 'b'}${index}`).join(' ');
+    return { ...mine, m, a: cardId(m, 0, 'TS'), b: cardId(m, 0, '8S'), pairs };
+  };
+
+  it('takes one tap on each side, in any order, and swaps at once', () => {
+    const { controls, a, b, pairs } = start();
+    controls.tapCard(a);
+    expect([pairs(), controls.cards, controls.swaps!.picked]).toEqual(['', [a], null]);
+    controls.tapPeeked(2);
+    expect([pairs(), controls.cards, controls.swaps!.picked]).toEqual(['a2', [], null]);
+    controls.tapPeeked(0);
+    expect(controls.swaps!.picked).toBe(0);
+    controls.tapCard(b);
+    expect(pairs()).toBe('a2 b0');
+  });
+
+  it('lets go of a card that is tapped twice, and takes another one of the same side instead', () => {
+    const { controls, a, b, pairs } = start();
+    controls.tapCard(a);
+    controls.tapCard(a);
+    expect(controls.cards).toEqual([]);
+    controls.tapCard(a);
+    controls.tapCard(b);
+    controls.tapPeeked(1);
+    expect(pairs()).toBe('b1');
+  });
+
+  it('counts a swapped card as lying where it is now', () => {
+    const { controls, a, b, pairs } = start();
+    controls.tapCard(a);
+    controls.tapPeeked(2);
+    // The 4 is in the hand, and the ten in the row.
+    controls.tapPeeked(2);
+    expect(controls.swaps!.picked).toBe(2);
+    controls.tapPeeked(0);
+    expect(pairs()).toBe('a0'); // the 2 for the 4, which goes home
+    controls.tapCard(a);
+    controls.tapCard(b);
+    expect(pairs()).toBe('b0'); // the ten comes back for the 8
+    controls.tapCard(b);
+    controls.tapPeeked(0);
+    expect(pairs()).toBe(''); // and the same two again is how it was
+  });
+
+  it('leaves everything as it is with one button, and says it is done with the same one once something has been swapped', () => {
+    const { controls, panel, open, press, sent, a, b, pairs } = start();
+    expect(panel().buttons.map((x) => x.label)).toEqual(['GIỮ NGUYÊN BÀI', 'VỀ BAN ĐẦU']);
+    expect(open()).toEqual(['pass']);
+    controls.tapCard(a);
+    controls.tapPeeked(1);
+    expect(panel().buttons.map((x) => x.label)).toEqual(['XONG', 'VỀ BAN ĐẦU']);
+    controls.tapCard(b);
+    controls.tapPeeked(2);
+    press('undo');
+    expect([pairs(), open(), sent]).toEqual(['', ['pass'], []]);
+    controls.tapCard(b);
+    press('undo'); // lets go of a card as well
+    expect(controls.cards).toEqual([]);
+    controls.tapCard(b);
+    controls.tapPeeked(0);
+    press('confirm');
+    expect(sent).toEqual([trade([b], [0])]);
+  });
+
+  it('sends what has been swapped when the time is up, and nothing if nothing has', () => {
+    for (const swapped of [true, false]) {
+      const { controls, m, sent, a } = start();
+      const { id } = askFor(m, 0);
+      if (swapped) controls.tapCard(a), controls.tapPeeked(1);
+      controls.timeUp(id + 1); // that was about something else
+      expect(sent).toEqual([]);
+      controls.timeUp(id);
+      expect(sent).toEqual(swapped ? [trade([a], [1])] : []);
+    }
   });
 });
 

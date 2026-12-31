@@ -2,7 +2,7 @@
  * The small girls who stand and fight on the table. Their pictures are in `src/client/assets/figures`.
  * All pictures of one girl are drawn at one size and placed by the point she stands on, so nothing jumps when one follows another.
  */
-import { ColorMatrixFilter, Container, ImageSource, Rectangle, Sprite, Texture } from 'pixi.js';
+import { CanvasSource, ColorMatrixFilter, Container, ImageSource, Rectangle, Sprite, Texture } from 'pixi.js';
 import antu from '../../assets/figures/antu.json';
 import antuUrl from '../../assets/figures/antu.webp?url';
 import chimang from '../../assets/figures/chimang.json';
@@ -15,6 +15,11 @@ import circlesUrl from '../../assets/figures/giakimthuat-circles.webp?url';
 import explosionUrl from '../../assets/figures/giakimthuat-explosion.webp?url';
 import quyetdau from '../../assets/figures/quyetdau.json';
 import quyetdauUrl from '../../assets/figures/quyetdau.webp?url';
+import tientri from '../../assets/figures/tientri.json';
+import tientriUrl from '../../assets/figures/tientri.webp?url';
+import togiac from '../../assets/figures/togiac.json';
+import togiacUrl from '../../assets/figures/togiac.webp?url';
+import strikeUrl from '../../assets/figures/togiac-strike.webp?url';
 import { GUN_SPEED, MAID_SPEED } from '../../../protocol/pacing.ts';
 import type { Point } from '../fx.ts';
 
@@ -30,6 +35,7 @@ export interface Picture {
   go?: number;
   fire?: number[];
 }
+export type Pair = readonly [x: number, y: number];
 /** Looking to the right, as they were drawn, or to the left. */
 export type Way = 1 | -1;
 
@@ -116,6 +122,80 @@ const { circles, explosion, ...chemist } = giakimthuat;
 export const CHEMIST = new Cast(chemist, giakimthuatUrl, 398);
 export const CIRCLES = new Cast({ circles }, circlesUrl, 398);
 export const EXPLOSION = new Cast({ explosion }, explosionUrl, 398);
+
+/**
+ * Tố Giác's girl. Her hair is a layer of its own, behind the flame in her hand, and `body` is the rest of her: 28 pictures of her breath, 18 in which the
+ * flame grows, and 4 for closed eyes. `grab` is everything up to the moment in which she has a portrait. The rest of the fight, and the fire of it, has a
+ * large file of its own, which nobody needs before her player has decided.
+ */
+const { strike, curl, spiral, ...officer } = togiac;
+export const OFFICER = new Cast(officer, togiacUrl, 411);
+export const STRIKE = new Cast({ strike, curl, spiral }, strikeUrl, 411);
+
+/**
+ * Tiên Tri's girl. `idle` and `wind` are two pictures each, with her eyes open and closed, and the game bends them itself, see `sway.ts`: `tassels` hang from
+ * her ears, and `ribbons` is what flies loose in the wind. `ball`, `cap` and `tail` are her orb while she waits, `orb` is the same one over her head. The
+ * others are the poses in between, and the burst.
+ */
+export const SEER = new Cast(tientri, tientriUrl, 456);
+
+/** Something small that is painted once, when it is first needed. */
+export const drawn = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): (() => Texture) => {
+  let made: Texture | undefined;
+  return () => {
+    if (made) return made;
+    const canvas = document.createElement('canvas');
+    [canvas.width, canvas.height] = [w, h];
+    draw(canvas.getContext('2d')!);
+    return (made = new Texture({ source: new CanvasSource({ resource: canvas, scaleMode: 'linear' }) }));
+  };
+};
+
+/** A bit of smoke, twenty pixels wide, to be tinted. */
+export const puff = drawn(20, 20, (g) => {
+  g.fillStyle = '#fff';
+  g.fillRect(0, 4, 20, 12);
+  g.fillRect(4, 0, 12, 20);
+});
+/** A blue spark, ten pixels wide. */
+export const ember = drawn(10, 10, (g) => {
+  g.fillStyle = '#0f7dff';
+  g.fillRect(0, 0, 10, 10);
+  g.fillStyle = '#8fdcff';
+  g.fillRect(2.5, 2.5, 5, 5);
+});
+
+/** An effect with several pictures, held by the same point in all of them. */
+export class Reel {
+  readonly sprite = new Sprite({ visible: false });
+  readonly #pictures: readonly Picture[];
+  readonly #pin: Pair;
+  #art: readonly Texture[] | null = null;
+
+  constructor(pictures: readonly Picture[], pin: Pair) {
+    [this.#pictures, this.#pin] = [pictures, pin];
+  }
+
+  dress(art: readonly Texture[]): void {
+    this.#art = art;
+  }
+
+  /** The picture that is up after so many milliseconds of theirs. They go round and round. */
+  put([x, y]: Pair, picture: number, size: number, { alpha = 1, angle = 0 }: { alpha?: number; angle?: number } = {}): void {
+    const { sprite } = this;
+    const list = this.#pictures;
+    const i = ((Math.floor(picture) % list.length) + list.length) % list.length;
+    if (!this.#art || alpha <= 0) return;
+    const { left, top, w, h } = list[i]!;
+    sprite.visible = true;
+    sprite.texture = this.#art[i]!;
+    sprite.anchor.set((this.#pin[0] - left) / w, (this.#pin[1] - top) / h);
+    sprite.position.set(x, y);
+    sprite.scale.set(size);
+    sprite.rotation = angle;
+    sprite.alpha = alpha;
+  }
+}
 
 export class Figure<Pose extends string> {
   readonly root = new Container({ eventMode: 'none' });

@@ -6,16 +6,16 @@
  * on screen. They wait in a queue and play one at a time, and a question only
  * appears once everything before it has been shown.
  */
-import { applyEvent, DEFAULT_RULES, findCard, isRace, type Face, type Minigame, type Seat, type SkillId, type Table, type TableAnswer, type TableAsk, type TableEvent } from '../../engine/index.ts';
+import { applyEvent, DEFAULT_RULES, findCard, isRace, type Face, type Minigame, type Seat, type SkillId, type Table, type TableAnswer, type TableCard, type TableAsk, type TableEvent } from '../../engine/index.ts';
 import type { Turn } from '../../engine/minigames/grid.ts';
 import type { Runner } from '../../engine/minigames/runner.ts';
 import type { ClientMessage, EmoteId, RoomView, ServerMessage, Waiting } from '../../protocol/messages.ts';
-import { BAR, cueOf, durationOf, leadOf, NETWORK_GRACE, playTime } from '../../protocol/pacing.ts';
+import { BAR, cueOf, durationOf, EFFECTS, leadOf, NETWORK_GRACE, playTime } from '../../protocol/pacing.ts';
 import { rhythm } from '../audio/rhythm.ts';
 import { sfx } from '../audio/sfx.ts';
-import { settings } from '../settings.ts';
+import { isCalm, settings } from '../settings.ts';
 import { Store } from '../store.ts';
-import { Controls, type Panel } from './controls.ts';
+import { Controls, type Panel, type Swaps } from './controls.ts';
 import { describe } from './log.ts';
 import type { Contest } from './minigame/contest.ts';
 import { CrownHunt } from './minigame/crownHunt.ts';
@@ -49,17 +49,28 @@ export interface Snapshot {
   plain: boolean;
   /** Chí Mạng's glimpse of the deck: the cards still to come, next one first. null is one you know nothing about. */
   foresight: readonly (Face | null)[];
+  /** Your hand, the way it would be with what you have swapped with the deck so far. */
+  swapped: readonly TableCard[] | null;
   /** A minigame has taken over the screen. */
   contest: Contest | null;
   log: readonly { id: number; text: string; strong: boolean }[];
 }
 
-const EMPTY: Snapshot = { room: null, table: null, panel: null, clock: null, waitingFor: [], autoPass: false, busy: false, showing: null, plain: false, foresight: [], contest: null, log: [] };
+const EMPTY: Snapshot = { room: null, table: null, panel: null, clock: null, waitingFor: [], autoPass: false, busy: false, showing: null, plain: false, foresight: [], swapped: null, contest: null, log: [] };
 const LOG_LENGTH = 80;
 /** If the server stays silent this long after an answer, ask it where things stand. */
 const ANSWER_TIMEOUT = 3000;
 /** A device that is this far behind, in milliseconds, goes on from now instead of hurrying after the beat. */
 const BEHIND = 200;
+/** Without her film there is nothing to wait for but the cards, the way it is when anybody else looks at the deck. */
+const briefly = (e: TableEvent): TableEvent => (e.t === 'deckPeeked' && isCalm() ? { t: e.t, viewer: e.viewer, faces: null } : e);
+
+/** What the table will look like once a trade with the deck has gone through. */
+interface Preview {
+  swaps: Swaps;
+  hand: readonly TableCard[];
+  foresight: readonly (Face | null)[];
+}
 
 export class Game {
   readonly view = new Store<Snapshot>(EMPTY);
@@ -91,6 +102,12 @@ export class Game {
   #log: Snapshot['log'] = [];
   #nextId = 1;
   #watchdog = 0;
+  /** Ends the wait for the event on screen, for somebody who has seen enough of it. */
+  #enough: (() => void) | null = null;
+  /** What you have swapped with the deck and sent off. It stays that way until the table says the same. */
+  #sent: Preview | null = null;
+  /** Rings when the time for swapping is up. */
+  #bell = 0;
 
   constructor(stage: Stage) {
     this.#stage = stage;
@@ -150,6 +167,15 @@ export class Game {
     return true;
   }
 
+  /** Tiên Tri's film. Only this screen skips it. The question may come sooner for it, and its time only starts when it does for everybody. */
+  get film(): Store<boolean> {
+    return this.#stage.film;
+  }
+
+  skip = (): void => {
+    if (this.#stage.skip()) this.#enough?.();
+  };
+
   setAutoPass(on: boolean): void {
     this.#autoPass = on;
     this.send({ t: 'autoPass', on });
@@ -167,6 +193,8 @@ export class Game {
     this.#running = false;
     this.#showing = null;
     this.#queue = [];
+    this.#enough = this.#sent = null;
+    clearTimeout(this.#bell);
   }
 
   clear(): void {
@@ -204,6 +232,20 @@ export class Game {
       const wait = at - performance.now();
       if (wait >= 4) await new Promise((r) => setTimeout(r, wait));
     };
+    /** Like that, but the event can be cut short. Returns when it was over. */
+    const over = async (at: number, rest: number): Promise<number> => {
+      const wait = at - performance.now();
+      if (wait < 4) return at;
+      const cut = await new Promise<boolean>((done) => {
+        const timer = setTimeout(() => done(false), wait);
+        this.#enough = () => (clearTimeout(timer), done(true));
+      });
+      this.#enough = null;
+      if (!cut) return at;
+      const now = Math.min(at, performance.now() + rest);
+      await until(now);
+      return now;
+    };
     while (this.#queue.length > 0) {
       const speed = this.#speed();
       const step = this.#queue.shift()!;
@@ -217,7 +259,8 @@ export class Game {
       this.#clocks = [];
       this.#stage.speed = Math.min(speed, 12);
       if (performance.now() - due > BEHIND) due = performance.now();
-      const begins = this.#onBeat(step.event, due, speed, first);
+      const lasts = this.#lasts(step.event);
+      const begins = lasts === 0 ? due : this.#onBeat(step.event, due, speed, first);
       const at = begins + leadOf(step.event) / speed;
       if (at - performance.now() >= 4) {
         this.#publish(); // or a question that has been answered could still be clicked
@@ -226,8 +269,8 @@ export class Game {
       }
       first = false;
       this.#perform(step.event);
-      due = begins + playTime(step.event) / speed;
-      await until(due);
+      due = await over(begins + lasts / speed, EFFECTS.vision.clear / speed);
+      if (step.event.t === 'deckTraded') this.#sent = null;
       if (mine !== this.#generation) return; // a fresh table arrived meanwhile
       // Written down afterwards, so the log never gives away how a battle ends.
       const line = describe(step.event, this.name);
@@ -237,6 +280,13 @@ export class Game {
     this.#running = false;
     this.#showing = null;
     this.#publish();
+  }
+
+  /** For how long this screen shows an event. What you have swapped is where it belongs already, and only the others still have to see it go there. */
+  #lasts(event: TableEvent): number {
+    const { t } = event;
+    if (this.#sent && (t === 'cardReturned' || t === 'fakeBroken' || t === 'cardDrawn') && event.seat === this.#sent.swaps.seat) return 0;
+    return playTime(briefly(event));
   }
 
   /**
@@ -275,13 +325,14 @@ export class Game {
     const table = this.#table;
     if (!table) return;
     const foresight = this.#recall(event, table);
-    this.#stage.brace(event, this.#stopper(event));
+    const next = this.#queue.find((step) => 'event' in step);
+    this.#stage.brace(event, this.#stopper(event), next !== undefined && 'event' in next && next.event.t === 'seatCuffed');
     applyEvent(table, event);
     if (event.t === 'minigameStarted') this.#contest = this.#newContest(event);
     else if (event.t !== 'minigameEnded') this.#contest = null; // its results have been seen
     this.#showing = event.t === 'skillUsed' && event.mode === 'snapshot' ? null : event.t; // saving a hand is no show
     this.#foresight = foresight.slice(0, table.deckCount);
-    this.#peek = event.t === 'deckPeeked' ? event.faces : null;
+    this.#peek = event.t === 'deckPeeked' ? (event.faces ?? this.#backs()) : table.seer?.held ? this.#peek : null;
     this.#publish();
     this.#stage.play(event, this.name);
   }
@@ -292,13 +343,14 @@ export class Game {
    */
   #stopper(e: TableEvent): Stop | null {
     if (e.t !== 'cardDrawn' && e.t !== 'cardReleased') return null;
-    let due = durationOf(e);
+    const long = (event: TableEvent): number => (this.#lasts(event) === 0 ? 0 : durationOf(event));
+    let due = long(e);
     for (const step of this.#queue) {
       if ('waiting' in step && step.waiting.clocks.length > 0) return null;
       if (!('event' in step)) continue;
       const { event } = step;
       if (event.t === 'cardParried' || event.t === 'cardTied') return event.cardId === e.cardId && (e.t === 'cardReleased' || !event.late) ? { ...event, due } : null;
-      due += durationOf(event);
+      due += long(event);
     }
     return null;
   }
@@ -334,8 +386,20 @@ export class Game {
     this.#settleContest(waiting, at);
     if (this.#ask?.kind === 'look') this.#foresight = this.#peek = this.#ask.faces; // after a reload the question is all there is
     else if (this.#ask?.kind === 'pick' && this.#ask.faces) this.#peek = this.#ask.faces;
-    else this.#peek = null;
+    else this.#peek = this.#backs() && (this.#peek ?? this.#backs()); // somebody else is choosing from them
     this.#clocks = waiting.clocks.map((c) => ({ seat: c.seat, ends: at + c.endsIn - NETWORK_GRACE, ms: c.ms, skill: c.skill }));
+    clearTimeout(this.#bell);
+    const mine = this.#clocks.find((c) => c.seat === ask?.seat);
+    if (mine && this.#ask?.kind === 'pick' && this.#ask.step === 'exchange') {
+      const { id } = this.#ask;
+      this.#bell = window.setTimeout(() => this.#controls.timeUp(id), mine.ends - performance.now());
+    }
+  }
+
+  /** What Tiên Tri's girl has laid on the table, for somebody who may not see it. */
+  #backs(): readonly null[] | null {
+    const held = this.#table?.seer?.held ?? 0;
+    return held > 0 ? Array.from({ length: held }, () => null) : null;
   }
 
   #newContest(game: Minigame): Contest {
@@ -382,13 +446,31 @@ export class Game {
   // ---------------------------------------------------------------- output
 
   #submit(ask: TableAsk, answer: TableAnswer): void {
-    this.#ask = this.#peek = null;
+    clearTimeout(this.#bell);
+    if (ask.kind === 'pick' && answer.do === 'pick' && answer.choice.kind === 'exchange') {
+      const { give, take } = answer.choice;
+      this.#sent = this.#preview({ seat: ask.by, pairs: give.map((card, i) => ({ card, index: take[i]! })), picked: null, open: false });
+    } else this.#peek = null;
+    this.#ask = null;
     this.#clocks = this.#clocks.filter((c) => c.seat !== ask.seat);
     this.send({ t: 'answer', ask: ask.id, answer });
     clearTimeout(this.#watchdog);
     this.#watchdog = window.setTimeout(() => this.send({ t: 'sync' }), ANSWER_TIMEOUT);
     sfx.play('click');
     this.#publish();
+  }
+
+  /** The hand and the top of the deck, the way they would be after these swaps. */
+  #preview(swaps: Swaps): Preview {
+    const { hand } = this.#table!.seats[swaps.seat]!;
+    const given = new Map(swaps.pairs.map(({ card, index }) => [index, hand.find((c) => c.id === card)!]));
+    const taken = new Map(swaps.pairs.map(({ card, index }) => [card, index]));
+    return {
+      swaps,
+      hand: hand.map((c) => (taken.has(c.id) ? { id: c.id, face: this.#peek?.[taken.get(c.id)!] ?? null, bonus: 0, faceUp: false } : c)),
+      // A false one leaves a gap.
+      foresight: this.#foresight.flatMap((face, i) => (given.get(i)?.fake ? [] : [given.has(i) ? given.get(i)!.face : face])),
+    };
   }
 
   #publish(): void {
@@ -398,6 +480,8 @@ export class Game {
     this.#controls.ask(this.#ask, table, this.name);
     const { spec, cards, seats } = this.#controls;
     const visible = room?.playing ? table : null;
+    const { swaps } = this.#controls;
+    const preview = visible && (swaps ? this.#preview(swaps) : this.#sent);
     this.#stage.show({
       table: visible,
       you,
@@ -410,7 +494,7 @@ export class Game {
       chosenSeats: seats,
       about: this.#controls.about,
       peek: this.#peek,
-      taking: this.#controls.taking,
+      swaps: preview?.swaps ?? null,
       clocks: this.#clocks,
       tempted: this.#controls.trying === 'latKeo' ? you : null, // nobody else sees that you are choosing
       contest: this.#contest,
@@ -425,7 +509,8 @@ export class Game {
       busy: this.#running,
       showing: this.#showing,
       plain: this.plain,
-      foresight: this.#foresight,
+      foresight: preview?.foresight ?? this.#foresight,
+      swapped: preview?.swaps.seat === you ? preview.hand : null,
       contest: this.#contest,
       log: this.#log,
     });

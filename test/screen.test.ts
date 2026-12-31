@@ -8,7 +8,7 @@ import { Scramble } from '../src/client/game/minigame/scramble.ts';
 import type { StageView, Stop } from '../src/client/game/stage.ts';
 import { LESSON } from '../src/client/i18n/lesson.ts';
 import type { RoomView, ServerMessage, Waiting } from '../src/protocol/messages.ts';
-import { beats } from '../src/protocol/pacing.ts';
+import { beats, NETWORK_GRACE } from '../src/protocol/pacing.ts';
 import { newRoomState, RoomCore } from '../src/server/room-core.ts';
 import { cardId, hit, pass, pickCard, pickSeat, rig, say, show, skill, stand, trade } from './helpers.ts';
 import { dice } from './simulate.ts';
@@ -245,6 +245,71 @@ describe('what the page remembers for you', () => {
       await play(0, trade([cardId(m, 0, 'TS')], [0]));
       expect(next()).toBe(after);
     }
+  });
+
+  it('shows the hand and the deck the way they would be while you swap, and goes on showing them once you are done', async () => {
+    const m = rig({ hands: ['TS 8S', '5H 6H', 'TD 4D', 'TC 9C'], next: '2S 3S 4S 5S', skills: ['tienTri', 'traHang', 'hackNao', 'traHang'] });
+    const { game, shown, play, next } = screen(m, 0);
+    const mine = () => game.view.value.swapped && show(game.view.value.swapped.map((c) => c.face!));
+    await play(0, skill('light'));
+    const [ten, eight] = [cardId(m, 0, 'TS'), cardId(m, 0, '8S')];
+    expect([mine(), next()]).toEqual(['TS 8S', '2S 3S 4S']);
+    game.tapCard(ten);
+    game.tapPeeked(2);
+    expect([mine(), next()]).toEqual(['4S 8S', '2S 3S TS']);
+    game.tapPeeked(0);
+    game.tapCard(eight);
+    expect([mine(), next()]).toEqual(['4S 2S', '8S 3S TS']);
+    const sent = vi.fn(() => true);
+    game.send = sent;
+    expect(game.press('Enter')).toBe(true);
+    expect(sent).toHaveBeenCalledWith({ t: 'answer', ask: expect.any(Number), answer: trade([ten, eight], [2, 0]) });
+    // Until the server has heard of it, and until the others have seen it.
+    expect([mine(), next(), game.view.value.panel]).toEqual(['4S 2S', '8S 3S TS', null]);
+    expect(shown.at(-1)!.view).toMatchObject({ peek: { length: 3 }, swaps: { open: false } });
+    const from = shown.length;
+    await play(0, trade([ten, eight], [2, 0]));
+    const after = shown.slice(from).map(({ view }) => view.swaps);
+    expect(after.at(-1)).toBeNull();
+    expect([mine(), next(), show(game.view.value.table!.seats[0]!.hand.map((c) => c.face!))]).toEqual([null, '8S 3S TS', '4S 2S']);
+  });
+
+  it('keeps your swaps to yourself, and takes no time to repeat them for you', async () => {
+    const long: number[] = [];
+    for (const you of [0, 1] as const) {
+      const m = rig({ hands: ['TS 8S', '5H 6H', 'TD 4D', 'TC 9C'], next: '2S 3S 4S 5S', skills: ['tienTri', 'traHang', 'hackNao', 'traHang'] });
+      const { game, play } = screen(m, you);
+      await play(0, skill('light'));
+      const swap = trade([cardId(m, 0, 'TS'), cardId(m, 0, '8S')], [2, 0]);
+      expect(game.view.value.swapped === null).toBe(you === 1);
+      if (you === 0) {
+        game.send = () => true;
+        for (const [card, index] of [['TS', 2], ['8S', 0]] as const) game.tapCard(cardId(m, 0, card)), game.tapPeeked(index);
+        game.press('Enter');
+      }
+      const from = performance.now();
+      await play(0, swap);
+      long.push(performance.now() - from);
+    }
+    expect(long[1]! - long[0]!).toBeGreaterThan(beats(4) - 200);
+  });
+
+  it('answers with what you have swapped just before the time is up', async () => {
+    const m = rig({ hands: ['TS 8S', '5H 6H', 'TD 4D', 'TC 9C'], next: '2S 3S 4S 5S', skills: ['tienTri', 'traHang', 'hackNao', 'traHang'] });
+    say(m, 0, skill('light'));
+    const { game } = browser();
+    const seats = ['An', 'Bình', 'Chi', 'Dung'].map((name) => ({ kind: 'human' as const, name, portrait: 'hero-1', online: true }));
+    game.receive({ t: 'room', room: { playing: true, you: 0, seats } as RoomView });
+    const waiting = { asks: m.asks, clocks: [{ seat: 0, ms: 16_000, endsIn: 16_000 + NETWORK_GRACE, kind: 'pick' }], autoPass: false } as Waiting;
+    game.receive({ t: 'sync', table: viewOf(m.state, 0), waiting });
+    const sent = vi.fn(() => true);
+    game.send = sent;
+    game.tapPeeked(1);
+    game.tapCard(cardId(m, 0, '8S'));
+    await vi.advanceTimersByTimeAsync(15_900);
+    expect(sent).not.toHaveBeenCalled();
+    await vi.advanceTimersByTimeAsync(200); // the server waits a little longer than the bar
+    expect(sent).toHaveBeenCalledWith({ t: 'answer', ask: m.asks[0]!.id, answer: trade([cardId(m, 0, '8S')], [1]) });
   });
 
   it('knows which card Duyên pulled out of the ones it has seen', async () => {

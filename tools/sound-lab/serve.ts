@@ -15,7 +15,8 @@ const port = Number(process.env.PORT ?? 8061);
 /** Fourteen minutes of music. */
 const LARGEST = 150e6;
 
-const names = new Set([...readFileSync(join(root, 'src/client/audio/sfx.ts'), 'utf8').split('const SOUNDS = {')[1]!.split('} satisfies')[0]!.matchAll(/^ {2}(\w+)[:,]/gm)].map((m) => m[1]!).concat('soundtrack'));
+/** Read anew each time, so that nobody has to start this again after a new sound. */
+const names = (): string[] => [...readFileSync(join(root, 'src/client/audio/sfx.ts'), 'utf8').split('const SOUNDS = {')[1]!.split('} satisfies')[0]!.matchAll(/^ {2}(\w+)[:,]/gm)].map((m) => m[1]!).concat('soundtrack');
 interface About { from: string; volume: number; climbs: boolean; music?: boolean; at: number }
 mkdirSync(folder, { recursive: true });
 const known: Record<string, About> = existsSync(list) ? (JSON.parse(readFileSync(list, 'utf8')) as Record<string, About>) : {};
@@ -58,7 +59,7 @@ const server = createServer(async (request, reply) => {
     if (request.headers['x-sound-lab'] !== '1') return say(404);
     if (url === '/sounds' && method === 'GET') return void reply.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(known));
     const id = /^\/sounds\/(\w+)$/.exec(url)?.[1];
-    if (!id || !names.has(id)) return say(404, 'No sound has that name.');
+    if (!id || !names().includes(id)) return say(404, 'No sound has that name.');
     if (method === 'DELETE') {
       rmSync(join(folder, `${id}.wav`), { force: true });
       delete known[id];

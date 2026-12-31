@@ -320,7 +320,7 @@ describe('Chí Mạng', () => {
       m.takeOutput();
       say(m, 3, pickSeat(2));
       say(m, by, pickCard(cardId(m, by, given)));
-      expect(kinds(m)).toEqual(['skillUsed', 'skillUsed', 'cardReturned', 'skillCancelled', 'cardReleased']);
+      expect(kinds(m)).toEqual(['skillUsed', 'seatCuffed', 'skillUsed', 'cardReturned', 'skillCancelled', 'cardReleased']);
       expect(m.table.parry).toBeNull();
       expect(hand(m, 0)).toBe(by === 0 ? 'TS 6S' : 'TS 6S 7S');
     });
@@ -699,6 +699,75 @@ describe('Tố Giác', () => {
     // Nobody is asked to show a card, and the turn goes on.
     expect(m.asks).toMatchObject([{ seat: 0, kind: 'action' }]);
     expect([uses(m, 0), uses(m, 2)]).toEqual([1, 2]);
+  });
+
+  describe('has its girl take the portrait of whoever has paid', () => {
+    const wrecked = (m: ReturnType<typeof rig>) => m.table.seats.map((s) => s.wrecked);
+    /** An uses Giao Kèo, and Tố Giác cancels it. */
+    const cancelled = () => {
+      const m = kept(setup());
+      say(m, 0, skill([1, 3]));
+      say(m, 2, pickCard(cardId(m, 2, '4D')));
+      m.takeOutput();
+      return m;
+    };
+
+    it('before anybody is asked, and give it back if nothing comes of it', () => {
+      const m = kept(setup());
+      m.takeOutput();
+      say(m, 0, skill([1, 3]));
+      expect(events(m)).toMatchObject([{ t: 'skillUsed', seat: 0 }, { t: 'seatCuffed', seat: 0, by: 2 }]);
+      expect(m.table.cuffed).toEqual({ seat: 0, by: 2 });
+      say(m, 2, pass);
+      expect(events(m)[0]).toEqual({ t: 'seatFreed', seat: 0, by: 2 });
+      expect([m.table.cuffed, wrecked(m)]).toEqual([null, [false, false, false, false]]);
+    });
+
+    it('but not when nobody could cancel it', () => {
+      for (const without of [{ uses: 0 }, { hand: [] }]) {
+        const m = kept(setup());
+        Object.assign(m.table.seats[2]!, without);
+        m.takeOutput();
+        say(m, 0, skill([1, 3]));
+        expect(kinds(m)).toEqual(['skillUsed']);
+      }
+    });
+
+    it('and leave a wreck until they use a skill again', () => {
+      const m = cancelled();
+      expect([m.table.cuffed, wrecked(m)]).toEqual([null, [true, false, false, false]]);
+      say(m, 0, hit);
+      say(m, 3, pass);
+      expect(wrecked(m)[0]).toBe(true);
+      say(m, 0, skill([1, 3]));
+      expect([m.table.cuffed, wrecked(m)[0]]).toEqual([{ seat: 0, by: 2 }, false]);
+    });
+
+    it('or until the turn is over, whoever has it', () => {
+      const own = cancelled();
+      say(own, 0, stand);
+      expect(wrecked(own)).toEqual([false, false, false, false]);
+
+      const guest = kept(setup());
+      say(guest, 0, hit);
+      say(guest, 3, pickCard(cardId(guest, 3, '9C'))); // Đoạt Mệnh, in the turn of somebody else
+      say(guest, 2, pickCard(cardId(guest, 2, '4D')));
+      expect(wrecked(guest)).toEqual([false, false, false, true]);
+      say(guest, 0, stand);
+      expect(wrecked(guest)).toEqual([false, false, false, false]);
+    });
+
+    it('or, for a host, until the battles begin', () => {
+      const m = kept(setup('2D', { skills: ['traHang', 'latKeo', 'batBai', 'hackNao'] }));
+      say(m, 0, stand);
+      say(m, 1, stand);
+      say(m, 2, stand);
+      say(m, 3, skill([0, 3]));
+      say(m, 2, pickCard(cardId(m, 2, '4D')));
+      expect(wrecked(m)).toEqual([false, false, false, true]);
+      say(m, 3, battle(0));
+      expect(wrecked(m)).toEqual([false, false, false, false]);
+    });
   });
 
   it('can let it happen, and cannot do anything without uses or without a card', () => {

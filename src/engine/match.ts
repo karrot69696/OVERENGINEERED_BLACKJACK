@@ -772,6 +772,7 @@ export class Match {
       const by = this.table.seats[other]!.talisman;
       const question = { kind: 'react' as const, seat: by ?? other, ms: this.state.rules.reactMs, skill: id, choices: counter.ask(g), about: null, against: { seat, skill } };
       let choice: Choice | null;
+      if (by !== seat) this.#emit({ t: 'seatCuffed', seat, by: other });
       if (by === seat) {
         // Nobody would cancel their own skill, so there is nothing to ask.
         this.#emit({ t: 'possessed', seat: other, by, deed: null });
@@ -782,7 +783,10 @@ export class Match {
         const [answer] = yield [question];
         choice = answer?.do === 'pick' ? answer.choice : null;
       }
-      if (!choice) continue;
+      if (!choice) {
+        if (by !== seat) this.#emit({ t: 'seatFreed', seat, by: other });
+        continue;
+      }
       this.#pay(other, id, 1, choice);
       counter.run(g, choice);
       this.#emit({ t: 'skillCancelled', seat, skill, by: other });
@@ -877,7 +881,7 @@ export class Match {
     const faces = deck.slice(-count).reverse();
     if (faces.length === 0) return;
     for (const face of faces) (foreseenBy[faceKey(face)] ??= []).push(me);
-    this.#emit({ t: 'deckPeeked', viewer: me, faces });
+    this.#emit({ t: 'deckPeeked', viewer: me, faces, laid: faces.length });
     // Whoever decides for somebody else sees the backs only.
     const puppet = driver !== me;
     const [answer] = yield [

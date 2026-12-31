@@ -121,6 +121,8 @@ The old names are in [REGISTRY.md](../../REGISTRY.md#skills), for whoever still 
 - When another player pays a use, you are asked whether to give up a use and a card of your own. Your card goes to the
   bottom of the deck. Their skill has no effect, and their use is gone all the same.
 - You need a card in hand. What costs nothing, like saving a hand or a free look, cannot be cancelled.
+- Everyone sees that you are being asked: a girl [takes the portrait](../client/table-and-animation.md#tố-giác) of whoever used the skill, and it stays
+  broken for a while if you cancel it. That is only for show.
 - For free, you are dealt a third card at the start of a round, before the first turn, and drop one of the three to the bottom
   of the deck. If your first two are already 21, you are paid for them and get no third.
 
@@ -261,7 +263,7 @@ The old names are in [REGISTRY.md](../../REGISTRY.md#skills), for whoever still 
   takes the place in the deck of the one you take for it.
 - The cards you take count as hits, so others can react to them, and as [made with a skill](rules.md#points).
 - The use is paid for looking. Taking nothing is fine, and so is not answering in time. Everyone sees how many cards changed
-  places, and that somebody looked.
+  places, and that somebody looked. While they choose, everyone sees as many backs [on the table](../client/table-and-animation.md#tiên-tri).
 
 ### Duyên
 

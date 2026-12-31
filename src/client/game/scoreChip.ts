@@ -98,6 +98,13 @@ export class ScoreChip {
     this.behind.y = this.root.y;
   }
 
+  /** The chip alone, as it is now, and how wide it is. null before there are any points. */
+  picture(): { canvas: HTMLCanvasElement; x: number; y: number } | null {
+    if (this.#points === null) return null;
+    const { source, width, height } = this.#chip.texture;
+    return { canvas: source.resource as HTMLCanvasElement, x: this.root.x - width / 2, y: this.root.y - height / 2 };
+  }
+
   update(dt: number, time: number): void {
     const heat = this.#heat;
     this.#chip.scale.set(this.#pop.step(dt));

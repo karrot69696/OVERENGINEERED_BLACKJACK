@@ -9,9 +9,13 @@
   for it and shows less of its girl. If that is still not enough, the text scrolls, and its lower edge glows until the end is reached.
 - Hitting, standing, passing, saving and going back take one tap. So does answering a duel, an accusation, and what
   [Quỷ Nhập](../game/skills.md#quỷ-nhập) makes somebody do first.
-- Swapping with the deck (Tiên Tri): tap cards of your hand and as many of the three that are held up, in any order. Tapping one again
-  lets go of it. The one of the deck you tapped last is tied with the red thread of [Duyên](../game/skills.md#duyên). The button says
-  how many cards change places, and works once both sides are equal.
+- Swapping with the deck (Tiên Tri): tap a card of your hand and one of the three beside her, in any order, and the two change places at once. Your total and
+  the small numbers next to the deck follow. Swap as often as you like. A card counts as lying where it is by then, so tapping the same two again takes
+  the swap back. The last card that you took is tied with the red thread of [Duyên](../game/skills.md#duyên).
+  - **VỀ BAN ĐẦU** takes everything back.
+  - The other button says GIỮ NGUYÊN BÀI, and XONG once something has been swapped. Nothing is final before that.
+  - When the time runs out, what has been swapped by then counts.
+  - A card that is swapped a second time goes back to its own place first, because each card you give lies exactly where the one was that you took for it.
 - Putting tags on hands (Áp Chế): one button for each tag and hand. Pressing it again takes the tag off, and XONG is for being sure.
 - Picking the game for Vũ Hội works like picking a skill: tap a picture, then the button or the picture again.
 - On your turn as the host, tapping a player starts choosing them for a battle.

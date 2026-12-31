@@ -11,6 +11,12 @@
 - The two big effects have sounds of their own on top of that: `chains`, `step` and `slash` for Án Tử, `sparkle` for Biến Hình.
 - Browsers allow no sound before the first tap or key press. A finger counts when it lifts, not when it lands. An iPhone
   also stops the sound when you leave the page, and the next tap brings it back.
+- **Tố Giác's girl** has nine that nobody made in code, because the owner makes them: `cuffThrow`, `cuffSnap` and `cuffPull` when she fetches a portrait,
+  `giveBack` when she returns it, and `tiger`, `slam`, `firePillar`, `wreckFlies` and `wreckLands` when she wrecks it. Until there is a recording of one,
+  another sound plays for it ([standIn](../../src/client/audio/sfx.ts)), with the recording of that one if there is any.
+- **Tiên Tri's girl** has twelve of the same kind. The owner made three of them: `seerEye`, `seerZodiac` and `seerTheme`, which runs from the eye to the
+  zodiac and leads to the moment in which the circle bursts open. `seerSwing`, `seerWhirl`, `seerGather`, `seerBurst`, `seerBeams`, `seerImpact`, `seerLight`,
+  `seerShimmer` and `seerFold` still borrow another sound, played softer so that the theme stays on top. Whoever skips her film does not hear the rest of it.
 - Everyone sets the volume of effects and music for themselves.
 
 ## The sound lab
@@ -34,7 +40,8 @@ never part of the published game.
   [SOUNDS](../../src/client/audio/sfx.ts), and `sounds.json` with its volume, whether it climbs in pitch, and whether it has notes.
 - `npm run sounds:serve` offers the page to every computer on the same network. Every sound dropped or edited there then lands in
   `sound-lab-sounds` on the computer that serves it, trimmed, with the same names and the same `sounds.json` as in the zip.
-  Removing one there removes it here. Anybody on the network can do that, so it only runs while it is needed.
+  Removing one there removes it here. Anybody on the network can do that, so it only runs while it is needed. It knows a sound that is new in the game
+  without being started again.
 - A new sound needs a scene in [record.ts](../../tools/sound-lab/record.ts) and a place in the list of
   [main.tsx](../../tools/sound-lab/main.tsx).
 
@@ -144,6 +151,7 @@ no game of rhythm: nobody has to press anything in time, and nobody is better of
 
 - **Owner:** the owner supplies the music, and the audio for the effects as well. An effect they have not supplied yet stays the one
   made in code.
+- **Owner:** the owner makes the sounds of Tố Giác's girl, one for each moment.
 - **Owner:** everything with notes is in the key and in the tempo of the soundtrack, see [the key](#the-key) and [the grid](#the-grid). A sub bass that slides down and
   percussion are free.
 - **Owner:** sounds made in code are plucked electronic synths, and not chirps from an old console.

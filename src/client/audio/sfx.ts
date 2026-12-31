@@ -51,6 +51,16 @@ const thud = (at = 0): void => {
   sub({ at });
   hiss({ at, from: 380, for: 0.23, gain: 0.4 });
 };
+/** The sounds that only the owner makes. Until there is a recording of one, this other sound plays for it. */
+const STANDS_IN = {
+  cuffThrow: 'whoosh', cuffSnap: 'parry', cuffPull: 'chains', giveBack: 'whoosh',
+  tiger: 'hit', slam: 'thud', firePillar: 'crash', wreckFlies: 'whoosh', wreckLands: 'thud',
+  seerEye: 'whoosh', seerTheme: 'sparkle', seerSwing: 'whoosh', seerWhirl: 'whoosh', seerGather: 'sparkle', seerBurst: 'thud', seerBeams: 'whoosh', seerImpact: 'thud',
+  seerZodiac: 'whoosh', seerLight: 'whoosh', seerShimmer: 'sparkle', seerFold: 'whoosh',
+} as const;
+/** Many sounds of one scene at once: the owner has the ones that carry it louder than the others. */
+const SOFTER: Partial<Record<SoundId, number>> = { seerSwing: 0.4, seerWhirl: 0.45, seerGather: 0.5, seerBurst: 0.5, seerBeams: 0.6, seerImpact: 0.9, seerLight: 0.5, seerShimmer: 0.45, seerFold: 0.45 };
+const instead = (id: keyof typeof STANDS_IN): void => void SOUNDS[STANDS_IN[id]]();
 /** When the blade arrives, in beats. The table plays `slash` this much earlier. */
 const STEEL = 120 / BEAT;
 
@@ -283,6 +293,35 @@ const SOUNDS = {
     plucks(['C6', 'C#6', 'C6', 'G#5'], 0.5, { gain: 0.16 });
     pluck('F5', { at: 1.5, for: 1.5, gain: 0.16 });
   },
+  /** Tố Giác's girl fetches a portrait. */
+  cuffThrow: () => instead('cuffThrow'),
+  cuffSnap: () => instead('cuffSnap'),
+  cuffPull: () => instead('cuffPull'),
+  /** She throws it back in one piece. */
+  giveBack: () => instead('giveBack'),
+  /** Or she beats it to pieces, and what is left flies home. */
+  tiger: () => instead('tiger'),
+  slam: () => instead('slam'),
+  firePillar: () => instead('firePillar'),
+  wreckFlies: () => instead('wreckFlies'),
+  wreckLands: () => instead('wreckLands'),
+  /** Tiên Tri's girl: the sound of her first film, and the melody that leads to the burst. */
+  seerEye: () => instead('seerEye'),
+  seerTheme: () => instead('seerTheme'),
+  /** She swings her orb up and over her head, whirls it, and light gathers around it until it bursts into a circle. */
+  seerSwing: () => instead('seerSwing'),
+  seerWhirl: () => instead('seerWhirl'),
+  seerGather: () => instead('seerGather'),
+  seerBurst: () => instead('seerBurst'),
+  /** Beams break out of the circle, and everything is black and white. */
+  seerBeams: () => instead('seerBeams'),
+  seerImpact: () => instead('seerImpact'),
+  /** The sound of her second film, the light that swallows it, and the table that comes back. */
+  seerZodiac: () => instead('seerZodiac'),
+  seerLight: () => instead('seerLight'),
+  seerShimmer: () => instead('seerShimmer'),
+  /** The circle folds up into her orb. */
+  seerFold: () => instead('seerFold'),
 } satisfies Record<SkillId, () => unknown> & Record<string, (n: number) => unknown>;
 
 export type SoundId = keyof typeof SOUNDS;
@@ -295,6 +334,8 @@ const EVEN: Partial<Record<SoundId, number>> = {
   anhEm: 0, chiemHuu: -2, quyNhap: -4, xoaSo: 0, bienHinh: -1, sparkle: -4, khoMau: -3, chemDau: -1, chains: 4, step: 4,
   slash: -3, parry: -4, shot: -3, gunSpin: 11, suyLuan: -2, tienTri: -3, jump: 5, flap: 7, crash: 3, flag: 5, plot: 0,
   rob: 1, usurp: -2, dethroned: -2, snatch: 6, go: 0, unmask: -5,
+  cuffThrow: 4, cuffSnap: -4, cuffPull: 4, giveBack: 4, tiger: -2, slam: 1, firePillar: 3, wreckFlies: 4, wreckLands: 1,
+  seerEye: 0, seerTheme: -6, seerSwing: -4, seerWhirl: -3, seerGather: -10, seerBurst: -5, seerBeams: 0, seerImpact: 0, seerZodiac: 4, seerLight: -2, seerShimmer: -11, seerFold: -3,
 };
 
 function make(on: Desk, id: SoundId, n: number, at = 0): void {
@@ -317,6 +358,8 @@ export async function renderMade(id: SoundId, at: readonly number[], seconds: nu
 export const notesOf = (id: SoundId, at: readonly number[] = [0]): Written[] =>
   at.flatMap((beat, n) => write(() => void SOUNDS[id](n)).map((w) => ({ ...w, at: w.at + beat })));
 export const SOUND_IDS = Object.keys(SOUNDS) as SoundId[];
+/** Whose recording plays while this one has none of its own. */
+export const standIn = (id: SoundId): SoundId => (STANDS_IN as Partial<Record<SoundId, SoundId>>)[id] ?? id;
 
 const FILES = import.meta.glob<string>('../assets/sfx/*.{mp3,flac}', { eager: true, query: '?url', import: 'default' });
 
@@ -345,8 +388,10 @@ async function load(context: AudioContext, path: string, url: string): Promise<v
 /** `step` is a whole walk. It goes on until `sfx.stop`, or for this many seconds if nobody is left to call it. */
 const LONGEST_WALK = 8;
 
-/** Those that end before their file does. */
+/** Those that can end before their file does. */
 const playing = new Map<SoundId, { source: AudioBufferSourceNode; gain: GainNode }>();
+/** The film of Tiên Tri's girl can be skipped, and then it is over with all that belongs to it. */
+const cutShort = (id: SoundId): boolean => id === 'count' || id === 'step' || id.startsWith('seer');
 
 function hush(id: SoundId, fade: number): void {
   const now = playing.get(id);
@@ -360,6 +405,8 @@ function hush(id: SoundId, fade: number): void {
 const AT_ONCE = new Set<SoundId>([
   'hover', 'click', 'error', 'join', 'warn', 'tick', 'count', 'step', 'parry', 'slash', 'shot', 'gunSpin', 'snatch',
   'jump', 'flap', 'crash', 'flag', 'plot', 'rob', 'usurp', 'dethroned', 'go',
+  'cuffThrow', 'cuffSnap', 'cuffPull', 'giveBack', 'tiger', 'slam', 'firePillar', 'wreckFlies', 'wreckLands',
+  'seerEye', 'seerTheme', 'seerSwing', 'seerWhirl', 'seerGather', 'seerBurst', 'seerBeams', 'seerImpact', 'seerZodiac', 'seerLight', 'seerShimmer', 'seerFold',
 ]);
 /** A picture can be this late, in milliseconds, and its sound still counts as on time. */
 const LATE_PICTURE = 20;
@@ -389,7 +436,7 @@ export function playRecording(id: SoundId, { buffer, volume, climbs, hit }: Reco
     source.start(t);
     source.stop(t + LONGEST_WALK);
   } else source.start(t);
-  if (id === 'count' || id === 'step') playing.set(id, { source, gain });
+  if (cutShort(id)) playing.set(id, { source, gain });
   return source;
 }
 
@@ -397,8 +444,8 @@ export const sfx = {
   play(id: SoundId, n = 0): void {
     if (!context || !out || settings.value.sfx === 0 || context.state !== 'running') return;
     out.gain.value = settings.value.sfx;
-    const recording = recordings.get(id);
-    if (recording) playRecording(id, recording, n, out);
+    const recording = recordings.get(id) ?? recordings.get(standIn(id));
+    if (recording) playRecording(id, { ...recording, volume: recording.volume * (SOFTER[id] ?? 1) }, n, out);
     else if (desk) make(desk, id, n);
   },
   /** The one made in code, even if there is a recording. The sound lab compares the two. */

@@ -300,11 +300,11 @@ export const vi = {
     toss: 'BỎ LÁ NÀY',
     expose: 'LẬT LÁ NÀY',
     duel: '', stake: '', guess: '', // these have a button for every answer
-    /** Tiên Tri: how many cards change places. */
-    exchange: (n: number) => (n === 0 ? 'GIỮ NGUYÊN BÀI' : `ĐỔI ${n} LÁ`),
+    /** Tiên Tri: so many cards have changed places, and that is it. */
+    exchanged: (n: number) => (n === 0 ? 'GIỮ NGUYÊN BÀI' : 'XONG'),
+    undo: 'VỀ BAN ĐẦU',
     /** Khô Máu: a tag, and whose hand it goes on. */
     tag: (n: string, mine: boolean) => `${n} CHO ${mine ? 'BẠN' : 'ĐỐI THỦ'}`,
-    swap: 'ĐỔI BÀI',
     rob: 'CƯỚP!',
     tagsDone: (n: number) => (n === 0 ? 'KHÔNG DÁN' : 'XONG'),
     party: 'MỞ TIỆC!',
@@ -339,7 +339,6 @@ export const vi = {
     toss: 'Đoán trúng! Bỏ 1 lá của bạn xuống đáy',
     expose: 'Đoán trật! Chọn 1 lá của bạn để lật ra',
     exchange: (n: number) => `Đổi tối đa ${n} lá với chồng bài. Lá bạn lấy cuối cùng sẽ mang dấu ấn Kỳ Duyên`,
-    exchangeUneven: 'Số lá đưa đi và số lá lấy về phải bằng nhau',
     exchangeBlind: (who: string) => `Chọn giùm ${who}, bạn không được xem bài, đổi lá nào lấy lá nào đây?`,
     foresee: 'Bạn sắp bị xét bài! Kích hoạt tiên tri?',
     tags: (who: string) => `Áp Chế! Chọn hiệu ứng cho bài của bạn hoặc ${who}?`,

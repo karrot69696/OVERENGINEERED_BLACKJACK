@@ -129,6 +129,21 @@
     "climbs": false,
     "hit": 75
   },
+  "seerEye": {
+    "volume": 0.5,
+    "climbs": false,
+    "hit": 30
+  },
+  "seerTheme": {
+    "volume": 0.76,
+    "climbs": false,
+    "hit": 0
+  },
+  "seerZodiac": {
+    "volume": 1,
+    "climbs": false,
+    "hit": 35
+  },
   "shot": {
     "volume": 1,
     "climbs": false,

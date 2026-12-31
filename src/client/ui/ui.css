@@ -773,6 +773,26 @@ dd {
   position: absolute;
   inset: 0;
 }
+/* The film of Tiên Tri's girl covers the whole table. One touch ends it. */
+:where(.hud > *) {
+  transition: opacity 0.12s;
+}
+.hud.away > :not(.scrim, .curtain) {
+  opacity: 0;
+  transition: none;
+  pointer-events: none;
+}
+.hud.away > :not(.scrim, .curtain) * {
+  pointer-events: none;
+}
+.curtain {
+  position: absolute;
+  inset: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  pointer-events: auto;
+}
 .corner {
   position: absolute;
   top: 6px;
@@ -878,6 +898,10 @@ dd {
   text-align: center;
   text-wrap: balance;
   text-shadow: 0 1px 0 #000, 1px 0 0 #000, -1px 0 0 #000, 0 -1px 0 #000, 1px 1px 0 #000, -1px 1px 0 #000;
+}
+/* Tiên Tri's girl stands to the right of it. */
+.hint.beside {
+  max-width: 380px;
 }
 .hint.waiting {
   color: var(--ash);

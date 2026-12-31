@@ -5,7 +5,7 @@ import { BODY, STEPS_PER_SECOND } from '../../src/engine/minigames/runner.ts';
 import { pilotFor } from '../../src/engine/minigames/pilot.ts';
 import type { ServerMessage, Waiting } from '../../src/protocol/messages.ts';
 import { durationOf, NETWORK_GRACE } from '../../src/protocol/pacing.ts';
-import { master, playRecording, sfx, wakeAudio, type Recording, type SoundId } from '../../src/client/audio/sfx.ts';
+import { master, playRecording, sfx, standIn, wakeAudio, type Recording, type SoundId } from '../../src/client/audio/sfx.ts';
 import { beats } from '../../src/protocol/pacing.ts';
 import { rhythm } from '../../src/client/audio/rhythm.ts';
 import { Game } from '../../src/client/game/game.ts';
@@ -81,7 +81,7 @@ export class Theatre {
       if (!live) return;
       this.onSound(id);
       if (live.only && id !== live.only) return;
-      const mine = live.voice === 'original' ? null : this.mine(id, live.voice);
+      const mine = live.voice === 'original' ? null : this.mine(id, live.voice) ?? this.mine(standIn(id), live.voice);
       if (mine) this.#track(playRecording(id, mine, n, this.#out)); // the way the game plays it
       else original(id, n);
     };

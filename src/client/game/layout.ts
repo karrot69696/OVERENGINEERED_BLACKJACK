@@ -143,6 +143,30 @@ export function blastSpot(place: Place, b: Bounds, lesson: boolean): Point & { w
   }
 }
 
+/**
+ * Where Tố Giác's girl stands with somebody's portrait: across the table from it, and above the question, where the owner put her. `held` is a card that
+ * Chí Mạng's or Đoạt Mệnh's girl holds up in the middle meanwhile, and on which side of them there is room for her.
+ */
+export function cuffSpot(place: Place, held: 'left' | 'right' | null, b: Bounds): Point & { way: 1 | -1 } {
+  const y = Math.min(b.h - 164, arena(b).y + 88);
+  const way = place === 'left' || (place === 'top' && held !== 'left') ? -1 : 1;
+  if (held === 'left') return { x: b.w / 2 - (way > 0 ? 126 : 72), y, way };
+  if (held === 'right') return { x: b.w / 2 + (way > 0 ? 122 : 170), y, way };
+  return { x: b.w * { me: 0.553, right: 0.563, top: 0.656, left: 0.435 }[place], y, way };
+}
+
+/**
+ * Where Tiên Tri's girl stands, whoever her player is: where the owner put her, but high enough that your panel does not hide her boots. The circle over her
+ * head needs the room up to the top.
+ */
+export const seerSpot = (b: Bounds): Point => ({ x: b.w * 0.697, y: Math.min(b.h * 0.745, b.h - 100) });
+
+/** The cards that she has laid on the table lie next to her, between the player at the top and the question. */
+export function visionSpots(count: number, b: Bounds): Spot[] {
+  const y = Math.min(arena(b).y, b.h - 207);
+  return Array.from({ length: count }, (_, i) => ({ x: b.w * 0.406 + (i - (count - 1) / 2) * 84, y, size: 'big', lift: 16, scale: 1.08 }));
+}
+
 /** Where the gunslinger stands in the second battle: between the two hands. */
 export const duelSpot = (b: Bounds): Point => ({ x: b.w / 2, y: arena(b).y + 88 });
 

@@ -10,11 +10,13 @@ far it lies from the point she stands on, and how many milliseconds it stays.
 | `doatmenh` | [Đoạt Mệnh](../../../../wiki/client/table-and-animation.md#đoạt-mệnh) | 408 pixels |
 | `giakimthuat` | [Giả Kim Thuật](../../../../wiki/client/table-and-animation.md#giả-kim-thuật) | 398 pixels |
 | `quyetdau` | [Quyết Đấu](../../../../wiki/client/table-and-animation.md#quyết-đấu) | 399 pixels |
+| `tientri` | [Tiên Tri](../../../../wiki/client/table-and-animation.md#tiên-tri) | 456 pixels |
+| `togiac` | [Tố Giác](../../../../wiki/client/table-and-animation.md#tố-giác) | 411 pixels |
 
 - **Replacing one:** put the new sheets and their `.json` in a folder, and run
-  `node tools/pack-figure.mjs <that folder> <antu, chimang, doatmenh, giakimthuat or quyetdau>`. The tool says at the top what it needs. It changes no pixel.
+  `node tools/pack-figure.mjs <that folder> <antu, chimang, doatmenh, giakimthuat, quyetdau, tientri or togiac>`. The tool says at the top what it needs. It changes no pixel.
 - **Shape:** she faces right and is equally tall in every animation, with the same point on the ground in each. Facing left is the
-  same picture, mirrored.
+  same picture, mirrored. Tiên Tri's girl is never mirrored.
 - **Size:** the table draws all girls equally tall, about like a portrait, however tall they are in their pictures. When new pictures
   have another height, the one in [figure.ts](../../game/art/figure.ts) has to follow, and a test says so.
 - **A series of blows:** the maid's big attack is a list of frames from her other animations. It is called `combo`. The gunslinger's is one
@@ -31,6 +33,16 @@ far it lies from the point she stands on, and how many milliseconds it stays.
   files of their own, `giakimthuat-circles.webp` and `giakimthuat-explosion.webp`. They are the owner's files as they came. The tool copies
   them and never packs or compresses them. Where everything is held and how it moves is in [chemist.ts](../../game/chemist.ts), her times
   are `blast` in [pacing.ts](../../../protocol/pacing.ts), and a test compares them with the owner's.
+- **Fire and handcuffs:** `togiac` has her hair (`hair`) and the rest of her (`body`) as two layers, because the flame in her hand burns between them.
+  `grab` is what she does until she has a portrait. The rest of the fight (`strike`) and its fire (`curl`, `spiral`) are in `togiac-strike.webp`. The
+  chain, sparks and smoke are drawn by the game. Where everything is held and how a portrait moves is in [police.ts](../../game/police.ts), how it
+  breaks is in [wreck.ts](../../game/art/wreck.ts), her times are `cuff`, `arrest` and `acquit` in [pacing.ts](../../../protocol/pacing.ts), and tests
+  compare them with the owner's.
+- **Films:** `tientri-eye.mp4` and `tientri-zodiac.mp4` cover the whole screen. They are the owner's files as they came, without sound, and their length has to be that
+  of `eye` and `zodiac` in [pacing.ts](../../../protocol/pacing.ts). [film.ts](../../game/art/film.ts) plays them.
+- **An orb on a cord:** `tientri` comes as single pictures and not as a sheet. Her tassels, the ribbons that the wind takes, and the orb are pictures of their own. The way
+  of the orb is in [sway.ts](../../game/art/sway.ts). The cord, the circle of stars and the beams are drawn by the game, see [zodiac.ts](../../game/art/zodiac.ts) and
+  [seer.ts](../../game/seer.ts). Her times are `vision` in [pacing.ts](../../../protocol/pacing.ts), and a test compares them with the owner's.
 - **Different reach:** how far Án Tử steps and lunges is in [figure.ts](../../game/art/figure.ts). Where the maid's blade meets the card, and
   in which frames her blows land, is in [maid.ts](../../game/maid.ts). The frames in which the gunslinger
   fires and hits are in [gunslinger.ts](../../game/gunslinger.ts).

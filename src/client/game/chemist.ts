@@ -1,36 +1,39 @@
 /**
  * Giả Kim Thuật's chemist. She appears when her player uses her for the first time in a turn, and stands there until it is over. For every
- * card that has to go she floats up while an orb charges over her head, and shoots it. The card explodes, and flies back to the deck in a
- * straight line.
+ * card that has to go she floats up while an orb charges over her head, and shoots it. It explodes, and the card flies back to the deck in a
+ * curve, shaking.
  * She sees to herself and says where the card is. The table does the rest, see `Stage`.
  *
- * Times, paths and the order of the layers are those of the owner's `chemist.js`. Whatever belongs to her is measured in pixels of her
+ * The pictures, their paths and the order of the layers are those of the owner's `chemist.js`. Whatever belongs to her is measured in pixels of her
  * pictures, as it was there. She is as tall as the other girls and so a little smaller than in it, but what happens around a card is as
  * large, next to that card, as it was.
  */
-import { CanvasSource, Container, MeshPlane, Sprite, Texture } from 'pixi.js';
+import { Container, MeshPlane, Sprite, Texture } from 'pixi.js';
 import type { Seat } from '../../engine/index.ts';
 import { BLAST_HITS, EFFECTS } from '../../protocol/pacing.ts';
-import { CHEMIST, CIRCLES, EXPLOSION, Figure, type Picture, type Way } from './art/figure.ts';
+import { CHEMIST, CIRCLES, drawn, EXPLOSION, Figure, Reel, type Pair, type Way } from './art/figure.ts';
 import type { Bounds } from './layout.ts';
 import type { Point } from './fx.ts';
 import type { Lie } from './grappler.ts';
 import { clamp, lerp } from './spring.ts';
 
 type Pose = keyof typeof CHEMIST.pictures;
-type Pair = readonly [x: number, y: number];
 type Beat = keyof typeof EFFECTS.blast;
 
 const T = EFFECTS.blast;
 const ORDER = Object.keys(T) as Beat[];
 const start = (beat: Beat): number => ORDER.slice(0, ORDER.indexOf(beat)).reduce((sum, b) => sum + T[b], 0);
-const [RISE, PAUSE, SWING, SHOOT, HIT, FLY, LAND] = [start('rise'), start('pause'), start('swing'), start('orb'), start('boom'), start('fly'), start('land')];
+const [RISE, PAUSE, SWING, SHOOT, HIT, LAND] = [start('rise'), start('pause'), start('swing'), start('orb'), start('fly'), start('land')];
+/** She is on the ground again. */
+const DOWN = HIT + 320;
 /** After the shot she takes a new orb in her hand, in two pictures, and is herself again. Her hair takes a little longer. */
 const BACK = [110, 90] as const;
-const SETTLED = FLY + 950;
+const SETTLED = DOWN + 850;
 
-/** When she takes off, shoots and hits, when the card sets out for the deck, she stands there again, and the card is there. In seconds. */
-export const BLAST = { rises: RISE / 1000, shoots: SHOOT / 1000, hits: BLAST_HITS / 1000, flies: FLY / 1000, idles: (FLY + BACK[0] + BACK[1]) / 1000, lands: LAND / 1000 } as const;
+/** When she takes off, shoots and hits, when she stands there again, and when the card turns to the deck and gets there. In seconds. */
+export const BLAST = {
+  rises: RISE / 1000, shoots: SHOOT / 1000, hits: BLAST_HITS / 1000, idles: (DOWN + BACK[0] + BACK[1]) / 1000, turns: (HIT + LAND) / 2000, lands: LAND / 1000,
+} as const;
 
 /** In pixels of her pictures, from the point she stands on: the orb in her hand, the one that she shoots, the middle of the circles, and how high she floats. */
 const HAND: Pair = [107.5, -294.6];
@@ -69,7 +72,7 @@ const FAR = 0.92;
 /** While she shoots: from when on, how far her pigtails are lifted, and how far they swing. In between it goes smoothly from one to the next. */
 const WIND: readonly (readonly [at: number, up: number, swing: number])[] = [
   [RISE - 90, 0, 0.14], [RISE + T.rise * 0.45, 0.5, 0.17], [PAUSE, 0.72, 0.18], [SWING, 0.66, 0.12], [SWING + 110, 1.08, 0.12],
-  [HIT + 140, 0.95, 0.14], [FLY, 1.08, 0.12], [FLY + 360, 0.14, 0.16], [FLY + 660, -0.05, 0.14], [SETTLED, 0, 0.14],
+  [HIT + 110, 0.95, 0.14], [DOWN, 1.08, 0.12], [DOWN + 330, 0.14, 0.16], [DOWN + 600, -0.05, 0.14], [SETTLED, 0, 0.14],
 ];
 
 /** How she comes and goes, in seconds. */
@@ -82,7 +85,7 @@ const mix = ([ax, ay]: Pair, [bx, by]: Pair, t: number): Pair => [lerp(ax, bx, t
 
 /** How high she floats, up and down fast at first and slow in the end. */
 const lifted = (ms: number): number =>
-  ms < HIT + 60 ? LIFT * (1 - (1 - part(ms, RISE, PAUSE)) ** 3) : LIFT * (1 - part(ms, HIT + 60, FLY)) ** 3;
+  ms < HIT + 60 ? LIFT * (1 - (1 - part(ms, RISE, PAUSE)) ** 3) : LIFT * (1 - part(ms, HIT + 60, DOWN)) ** 3;
 
 function wind(ms: number): readonly [up: number, swing: number] {
   const next = WIND.findIndex(([at]) => ms < at);
@@ -93,19 +96,27 @@ function wind(ms: number): readonly [up: number, swing: number] {
   return [lerp(up, goalUp, t), lerp(swing, goalSwing, t)];
 }
 
-/** How far along its way to the deck the card is. It gets faster and then slower, on one straight line. */
-export const flown = (t: number): number => (t < 0.4 ? (t * t) / 0.4 : 1 - ((1 - t) * (1 - t)) / 0.6);
+/** How far along its curve the card is: fast at first, slower and slower up to the middle, where it all but hangs in the air, and then the reverse. */
+export function flown(t: number): number {
+  const u = 2 * t - 1;
+  return 0.5 + 0.5 * (HANGS * u + (1 - HANGS) * u * Math.abs(u));
+}
+/** What is left of its speed in the middle, or it would look stuck. */
+const HANGS = 0.1;
 
-const drawn = (w: number, h: number, draw: (g: CanvasRenderingContext2D) => void): (() => Texture) => {
-  let made: Texture | undefined;
-  return () => {
-    if (made) return made;
-    const canvas = document.createElement('canvas');
-    [canvas.width, canvas.height] = [w, h];
-    draw(canvas.getContext('2d')!);
-    return (made = new Texture({ source: new CanvasSource({ resource: canvas, scaleMode: 'linear' }) }));
-  };
-};
+/** So much higher than a hand the deck has to be, or there is no room for a curve above it. */
+const ROOM = 80;
+
+/**
+ * The curve from a hand to the deck: up first and then across. A hand at the top of the screen has no room above it, so from there the card
+ * dips into the table and comes up again.
+ */
+export function curve(from: Point, to: Point): (s: number) => Point {
+  const bend = from.y - to.y > ROOM ? { x: lerp(from.x, to.x, 0.1), y: to.y - 40 } : { x: (from.x + to.x) / 2, y: Math.max(from.y, to.y) + Math.abs(to.x - from.x) * 0.35 };
+  const along = (a: number, b: number, c: number, s: number): number => lerp(lerp(a, b, s), lerp(b, c, s), s);
+  return (s) => ({ x: along(from.x, bend.x, to.x, s), y: along(from.y, bend.y, to.y, s) });
+}
+
 const spark = drawn(18, 18, (g) => {
   g.fillStyle = '#cfa8ff';
   g.fillRect(7, 0, 4, 18);
@@ -130,38 +141,6 @@ const tracer = (colour: string): (() => Texture) => drawn(64, 4, (g) => {
   g.fillRect(0, 0, 64, 4);
 });
 const TRACERS = [[90, tracer('150,70,255')], [42, tracer('225,190,255')]] as const;
-
-/** An effect with several pictures, held by the same point in all of them. */
-class Reel {
-  readonly sprite = new Sprite({ visible: false });
-  readonly #pictures: readonly Picture[];
-  readonly #pin: Pair;
-  #art: readonly Texture[] | null = null;
-
-  constructor(pictures: readonly Picture[], pin: Pair) {
-    [this.#pictures, this.#pin] = [pictures, pin];
-  }
-
-  dress(art: readonly Texture[]): void {
-    this.#art = art;
-  }
-
-  /** The picture that is up after so many milliseconds of theirs. They go round and round. */
-  put([x, y]: Pair, picture: number, size: number, { alpha = 1, angle = 0 }: { alpha?: number; angle?: number } = {}): void {
-    const { sprite } = this;
-    const list = this.#pictures;
-    const i = ((Math.floor(picture) % list.length) + list.length) % list.length;
-    if (!this.#art || alpha <= 0) return;
-    const { left, top, w, h } = list[i]!;
-    sprite.visible = true;
-    sprite.texture = this.#art[i]!;
-    sprite.anchor.set((this.#pin[0] - left) / w, (this.#pin[1] - top) / h);
-    sprite.position.set(x, y);
-    sprite.scale.set(size);
-    sprite.rotation = angle;
-    sprite.alpha = alpha;
-  }
-}
 
 /** One of her pigtails: a picture on a grid that is bent around its ribbon, further out more than close to it. */
 class Pigtail {
@@ -368,14 +347,14 @@ export class Chemist {
     const out = part(ms, SWING + 40, HIT + 200);
     if (out < 1) this.#ring(this.#circles, ms / RING, lerp(0.35, 1.14, 1 - (1 - part(ms, 0, 420)) ** 3) * (1 + 0.35 * out * out), part(ms, 0, 200) * (1 - out) ** 1.2 * 0.95, Math.round(lifted(ms)));
 
-    const back = ms - FLY;
+    const back = ms - DOWN;
     if (ms < T.gather) this.#strike('cast_gather', ms, clock, 1);
     else if (ms < RISE) this.#strike('cast_absorb', ms, clock, lerp(1, 0.45, part(ms, T.gather, RISE)));
     else if (ms < PAUSE) this.#strike(part(ms, RISE, PAUSE) < 0.4 ? 'cast_rise1' : 'cast_rise2', ms, clock);
     else if (ms < SWING) this.#strike('cast_pause', ms, clock);
     else if (ms < SHOOT) this.#strike('cast_swing', ms, clock);
     else if (ms < HIT) this.#strike('cast_shoot', ms, clock);
-    else if (ms < FLY) this.#strike('cast_down', ms, clock);
+    else if (ms < DOWN) this.#strike('cast_down', ms, clock);
     else if (back < BACK[0]) this.#strike('cast_absorb', ms, clock, lerp(0.2, 0.7, back / BACK[0]));
     else if (back < BACK[0] + BACK[1]) this.#strike('cast_gather', ms, clock, lerp(0.7, 1, (back - BACK[0]) / BACK[1]));
     else this.#stay(clock, ms);
@@ -454,25 +433,21 @@ export class Chemist {
     this.#orbs[4]!.put(here, clock / FLAME, size(t), { angle });
   }
 
-  /** The card is thrown about in the explosion, and then it flies off, turning over once. */
+  /** The explosion throws the card off. It turns over once on its way, and shakes until it is almost there. */
   #explode(ms: number): void {
     const { unit, big, at } = this.#aim;
-    const { x, y, w, angle } = this.#from;
+    const { w, angle } = this.#from;
     const size = CHEMIST.size(this.#pixel);
     const since = ms - HIT;
     this.flash.alpha = since < 70 ? 0.2 * (1 - since / 70) : 0;
     const picture = since / BOOM;
     if (picture < EXPLOSION.pictures.explosion.length) this.#boom.put([at[0], at[1] + (w * 0.695 + 2) / size], picture, Math.max(0.6, 1.05 + 0.5 * big) * unit);
-    if (ms < FLY) {
-      const fading = 1 - since / T.boom;
-      this.card = { x, y, w: w * (1 + 0.06 * fading), angle: angle + Math.sin(since / 22) * 0.07 * fading };
-      return;
-    }
     if (!this.#deck) return;
     const goal = this.#deck;
     const to: Pair = [goal.x / size, goal.y / size];
+    const way = curve(this.#from, goal);
     const wide = (s: number): number => lerp(w, goal.w, s);
-    const turned = (t: number): number => lerp(angle, goal.angle, clamp(t, 0, 1)) + Math.PI * 2 * (1 - (1 - clamp(t, 0, 1)) ** 1.6);
+    const turned = (s: number): number => lerp(angle, goal.angle, s) + Math.PI * 2 * s;
     if (ms >= LAND) {
       const t = part(ms, LAND, LAND + 260);
       for (let i = 0; i < 8 && t < 1; i++) {
@@ -482,7 +457,7 @@ export class Chemist {
       }
       return;
     }
-    const t = part(ms, FLY, LAND);
+    const t = part(ms, HIT, LAND);
     this.#ghosts.forEach((ghost, i) => {
       const u = t - (i + 1) * 0.045;
       if (u <= 0) return;
@@ -490,18 +465,25 @@ export class Chemist {
       const width = (wide(s) / size) * (1 - (i + 1) * 0.07);
       ghost.visible = true;
       ghost.alpha = 0.1 * (5 - i) * (1 - t * 0.5);
-      ghost.position.set(...mix(at, to, s));
-      ghost.rotation = turned(u);
+      const { x, y } = way(s);
+      ghost.position.set(x / size, y / size);
+      ghost.rotation = turned(s);
       ghost.setSize(width, width * 1.38);
     });
     for (let i = 1; i < 7; i++) {
       const u = t - i * 0.08;
       if (u <= 0) continue;
-      const [sx, sy] = mix(at, to, flown(u));
-      this.#twinkle(i, [sx + (((i * 37) % 50) - 25) * unit, sy + (((i * 53) % 60) - 30) * unit], (i % 2 ? 1.1 : 0.7) * unit, 1 - i / 7);
+      const { x, y } = way(flown(u));
+      this.#twinkle(i, [x / size + (((i * 37) % 50) - 25) * unit, y / size + (((i * 53) % 60) - 30) * unit], (i % 2 ? 1.1 : 0.7) * unit, 1 - i / 7);
     }
     const s = flown(t);
-    this.card = { x: lerp(x, goal.x, s), y: lerp(y, goal.y, s), w: wide(s) * (1 + 0.12 * Math.sin(Math.PI * t)), angle: turned(t) };
+    const { x, y } = way(s);
+    const shake = Math.min(1, (1 - t) * 4) * Math.min(1, t * 12);
+    const by = wide(s) * 0.05 * shake;
+    this.card = {
+      x: x + Math.sin(since / 11) * by, y: y + Math.cos(since / 9) * by,
+      w: wide(s) * (1 + 0.12 * Math.sin(Math.PI * t)), angle: turned(s) + Math.sin(since / 13) * 0.16 * shake,
+    };
   }
 
   destroy(): void {
