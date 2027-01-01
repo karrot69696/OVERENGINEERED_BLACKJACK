@@ -14,7 +14,7 @@ it('a bot that only answers nonsense does not freeze the room', () => {
     brief: () => {},
     random: () => 0.5,
     key: () => [1, 2, 3, 4, 5, 6, 7, 8],
-    newId: () => 'match',
+    letters: () => 'KEYS', newId: () => 'match',
     testing: false,
   });
   room.join({ id: 'an', name: 'An', portrait: 'hero-1', guest: true }, 0);

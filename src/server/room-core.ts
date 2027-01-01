@@ -45,6 +45,7 @@ import {
   CHAT_KEPT,
   CLOSE,
   NAME_MAX,
+  plain,
   SEATS,
   type AskTime,
   type ChatLine,
@@ -62,6 +63,7 @@ import { durationOf, NETWORK_GRACE, TURN_LIMIT, TURN_REST } from '../protocol/pa
 import { PORTRAIT_IDS } from '../protocol/portraits.ts';
 import { blurts } from './agent/blurts.ts';
 import { remember, stirs, whoAnswers, type Deed } from './agent/hearing.ts';
+import { agentId, keyOf } from './agent/key.ts';
 import { isLoud, movesFor, topicsOf, type Aim, type Move, type Topic } from './agent/moves.ts';
 
 /** A dropped player gets this long to come back before a bot plays for them. */
@@ -278,6 +280,8 @@ export interface RoomPorts {
   random(): number;
   /** Fresh secret randomness for shuffling. */
   key(): number[];
+  /** Fresh secret letters for the key of an AI. */
+  letters(): string;
   newId(): string;
   /** True on the computer the game is made on, and nowhere else. */
   testing: boolean;
@@ -310,9 +314,6 @@ export function newRoomState(code: string, now: number, { askTime = 1, winPoints
 }
 
 type Newer = 'winPoints' | 'decoys' | 'runs' | 'turns' | 'agents' | 'cuts' | 'thought' | 'deeds' | 'last' | 'feedback' | 'chat' | 'said' | 'met';
-
-/** For finding a name in what somebody typed, with or without its accents. */
-const plain = (text: string): string => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'd');
 
 export class RoomCore {
   readonly state: RoomState & Required<Pick<RoomState, Newer>>;
@@ -390,18 +391,20 @@ export class RoomCore {
 
   // ------------------------------------------------------------------- AIs
 
-  /** An AI wants to play. Returns how things stand, or why it cannot come in. */
-  admit(person: Omit<Person, 'portrait' | 'guest'> & { ai: AgentCard }, now: number): Briefing | 'full' | 'noAgents' {
+  /** An AI wants to play. Returns its key and how things stand, or why it cannot come in. */
+  admit({ name: wanted, ai }: { name: string; ai: AgentCard }, now: number): { key: string; briefing: Briefing } | 'full' | 'noAgents' {
     const { members, agents } = this.state;
     if (!agents) return 'noAgents';
     if (members.length >= SEATS) return 'full'; // people who watch are waiting for a seat, too
     const looks = PORTRAIT_IDS.filter((id) => members.every((m) => m.portrait !== id));
-    const name = this.#newName(person.name);
-    const member = this.#welcome({ ...person, name, portrait: looks[Math.floor(this.#ports.random() * looks.length)]!, guest: true });
+    const name = this.#newName(wanted);
+    let letters = this.#ports.letters();
+    while (this.#member(agentId(name, letters))) letters = this.#ports.letters(); // or two would share a hand
+    const member = this.#welcome({ id: agentId(name, letters), name, ai, portrait: looks[Math.floor(this.#ports.random() * looks.length)]!, guest: true });
     member.desk = { seen: now, news: [], urgent: false };
     this.#present(member, now);
     this.#ring(now);
-    return this.#briefing(member, now);
+    return { key: keyOf(this.state.code, name, member.seat, letters), briefing: this.#briefing(member, now) };
   }
 
   /** People call an AI by its name, so there cannot be two of them. */

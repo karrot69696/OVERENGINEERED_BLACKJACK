@@ -66,6 +66,7 @@ function seatedAt(seed: number) {
     brief: () => {},
     random,
     key: () => Array.from({ length: 8 }, () => Math.floor(random() * 2 ** 32)),
+    letters: () => 'KEYS',
     newId: () => 'match',
     testing: true,
   });

@@ -9,6 +9,7 @@ import { Controls } from '../../client/game/controls.ts';
 import { describe, noteOn } from '../../client/game/log.ts';
 import { RULES } from '../../client/i18n/rules.ts';
 import { vi, type SkillText } from '../../client/i18n/vi.ts';
+import { plain } from '../../protocol/messages.ts';
 import { NETWORK_GRACE } from '../../protocol/pacing.ts';
 import { AGENT_LINES, type Briefing, type News, type Snag } from '../room-core.ts';
 import { aimOf, isGame, type Aim, type Move, type Topic } from './moves.ts';
@@ -43,8 +44,8 @@ const AGAIN = '(`rules` explains a skill again.)';
 
 /** Somebody may only have a rough idea of what a skill is called. */
 export function findSkill(wanted: string): SkillId | undefined {
-  const plain = (s: string): string => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'd').replace(/[^a-z]/g, '');
-  return SKILL_IDS.find((id) => [id, vi.skills[id].name].some((name) => plain(name) === plain(wanted)));
+  const letters = (text: string): string => plain(text).replace(/[^a-z]/g, '');
+  return SKILL_IDS.find((id) => [id, vi.skills[id].name].some((name) => letters(name) === letters(wanted)));
 }
 
 export const rulesText = (): string => RULES.map(({ title, lines }) => `## ${title}\n${lines.map((l) => `- ${l}`).join('\n')}`).join('\n\n');

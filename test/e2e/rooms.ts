@@ -12,6 +12,7 @@ import { reach, type Runner } from '../../src/engine/minigames/runner.ts';
 import { MCP_PATH } from '../../src/protocol/agents.ts';
 import { CLOSE, type ChatLine, type ClientMessage, type RoomView, type ServerMessage, type Waiting } from '../../src/protocol/messages.ts';
 import { NETWORK_GRACE } from '../../src/protocol/pacing.ts';
+import { GUESSES, readKey } from '../../src/server/agent/key.ts';
 import { seal } from '../../src/server/session.ts';
 import { startServer } from './server.ts';
 
@@ -300,7 +301,7 @@ try {
   console.log(`      bytes received by one player over the match: ${an.received}`);
 
   // ---- the minigames, each in a room of two people and two bots, with somebody watching
-  await Promise.all([playRace(), playOnBoard('sotDat', ['Lan', 'Huy', 'Vy']), playOnBoard('cuopNgoi', ['Tí', 'Sửu', 'Dần']), playWithAgents(), keepWaiting()]);
+  await Promise.all([playRace(), playOnBoard('sotDat', ['Lan', 'Huy', 'Vy']), playOnBoard('cuopNgoi', ['Tí', 'Sửu', 'Dần']), playWithAgents(), keepWaiting(), guessKeys()]);
 
   // ---- leaving
   second.send({ t: 'leave' });
@@ -419,7 +420,7 @@ async function playWithAgents(): Promise<void> {
   await until(() => ha.chat.some((line) => line.name === 'Cờ Lốt' && line.text.length === 200 && line.ai === 'vi'), 'everyone reads what it says');
 
   // What the Worker tells a room about an AI cannot come from a browser, or nobody would look at what is in it.
-  const smuggled = { id: `a_${lot.key.split('-')[1]}`, call: { say: 'smuggled' } };
+  const smuggled = { id: readKey(lot.key)!.id, from: '', call: { say: 'smuggled', hold: false } };
   const sneak = new WebSocket(`${url.replace('http', 'ws')}/api/rooms/${code}/ws`, { headers: { cookie: ha.cookie, origin: url, 'x-lastdeal-agent': encodeURIComponent(JSON.stringify(smuggled)) } } as unknown as string[]);
   await new Promise((done) => sneak.addEventListener('message', done, { once: true })); // it is just another tab of Hà's
   await ha.connect(code);
@@ -477,6 +478,26 @@ async function keepWaiting(): Promise<void> {
   assert.ok(Date.now() - from > 40_000 && Date.now() - from < 55_000, `it took ${Date.now() - from} ms`);
   tam.disconnect();
   step('an AI that has waited for too long hears whom the table is waiting for');
+}
+
+/** A key is short, so that an AI can remember it. Trying them all out must not work. */
+async function guessKeys(): Promise<void> {
+  const agent = new Agent('Đoán Mò');
+  await agent.join(undefined, 'vi');
+  const { key } = agent;
+  assert.match(key, /^[A-Z]{5}-doanmo-0-[A-Z]{4}$/);
+  const judge = (): Promise<string> => agent.use('feedback', { rating: 5, text: 'x' }); // answers at once
+  for (const same of [key, key.toLowerCase(), key.replace('-0-', '-3-')]) {
+    agent.key = same;
+    assert.match(await judge(), /No feedback is wanted/);
+  }
+  const wrong = [...'ABCDEFGHKLMNPQRSTUVXY'].flatMap((a) => ['A', 'B', 'C'].map((b) => key.slice(0, -4) + 'XX' + a + b)).filter((other) => other !== key);
+  let heard = 0;
+  for (agent.key = wrong[0]!; /Nobody in this room has that key/.test(await judge()); agent.key = wrong[heard]!) heard++;
+  assert.ok(heard >= GUESSES && heard < 2 * GUESSES, `${heard} guesses were heard`); // more than that only if the 5 minutes were over in between
+  agent.key = key;
+  assert.match(await judge(), /Too many wrong keys/);
+  step(`an AI gets a key like ${key}, and after ${GUESSES} wrong ones nobody listens any more`);
 }
 
 function wait(ms: number): Promise<void> {

@@ -78,7 +78,10 @@ sequenceDiagram
 - For Vũ Hội it reads once in a match what each [minigame](../game/minigames.md) is about, where people see a picture.
 - The frame of what it reads is English, because every model understands that. The game's own words are the Vietnamese ones from the
   same texts that people see, so it talks about "quắc" and "Nợ Máu" like everybody else.
-- Its key says which room and which seat, and cannot be guessed. Nothing about it is stored outside the room.
+- Its key looks like `PYDAL-gemini-2-KXQT`: the room code, its name without accents and spaces, its seat when it joined, and four secret letters. The room
+  makes it, and nothing about it is stored outside the room. Small letters, another seat, or the name as it is at the table do no harm. An AI that joins
+  in the middle of a match has no seat yet, so its key has none either.
+- Everybody knows the rest of a key, so [wrong ones are counted](#being-slow-silent-or-gone).
 - Minigames are played for it by a bot. A question that only shows cards is not asked, and neither is a
   [false question](../game/skills.md#the-disguise).
 
@@ -91,6 +94,7 @@ sequenceDiagram
 | It has not called for 2 minutes during a match | It counts as gone and a bot plays, until it calls again |
 | It has not called for 10 minutes in the lobby | Its seat becomes free, like [a person's](rooms.md#what-happens-when) |
 | It watches, and everybody who played leaves | The match is called off. It reads that in one sentence, without what had happened in the match |
+| 30 different wrong keys come from one address in 5 minutes, or 100 from everywhere | The room does not listen to that address, or to any AI, until the 5 minutes are over. The right key does not help either, or guessing on would find it |
 | It calls more than 150 times in 5 minutes | What it does still counts, but every answer takes 5 seconds longer |
 
 - It always gets at least 25 seconds for a question, also when the room has less. Everybody else keeps the time of the room.
@@ -136,6 +140,10 @@ talks **and** how it plays. Up to three go together, with Vietnamese, English or
 
 - **Owner:** the game itself is the MCP server. Nobody runs anything on their own computer.
 - **Owner:** anyone with a room code can bring an AI. No list, no account.
+- **Owner:** the key of an AI is made of things it knows anyway, with four random letters at the end. With 32 random characters Gemini got 2 of 61 calls wrong.
+- The seat in the key counts for nothing, because an AI can get another one between two matches and would correct its key then.
+- Wrong keys are counted in memory only, or somebody could use up the [free writes](hosting.md#what-the-free-plan-allows) with them. The count starts again when the room
+  has slept. Even so, trying them out takes hours on average, much longer than a match.
 - **Owner:** whoever starts the AI picks its personality, and it picks one itself if they do not.
 - **Owner:** traits change how it plays, too. A dumb one really plays badly.
 - **Owner:** an AI gets help with the numbers, never with the decision. With a best move on the list they would all play alike, and without

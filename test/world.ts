@@ -3,8 +3,9 @@ import { applyEvent, botAnswer, isRace, Match, viewOf, type Seat, type Table, ty
 import { beatsIn, DIRS, LATE_MS, type Dir, type Turn } from '../src/engine/minigames/grid.ts';
 import { reach, stepsIn, type Runner } from '../src/engine/minigames/runner.ts';
 import type { AgentCard } from '../src/protocol/agents.ts';
-import { parseClientMessage, type ChatLine, type ClientMessage, type RoomView, type ServerMessage, type Waiting } from '../src/protocol/messages.ts';
+import { CODE_ALPHABET, parseClientMessage, type ChatLine, type ClientMessage, type RoomView, type ServerMessage, type Waiting } from '../src/protocol/messages.ts';
 import { durationOf, NETWORK_GRACE } from '../src/protocol/pacing.ts';
+import { readKey } from '../src/server/agent/key.ts';
 import { newRoomState, RoomCore, type AgentCall, type Briefing, type FeedbackReport, type MatchReport, type RoomPorts, type RoomState, type Snag } from '../src/server/room-core.ts';
 import { dice } from './simulate.ts';
 
@@ -49,10 +50,12 @@ export class Agent {
   heard: Briefing[] = [];
   snag: Snag | null = null;
   gone = false;
+  readonly key: string;
   readonly id: string;
 
-  constructor(id: string) {
-    this.id = id;
+  constructor(key: string) {
+    this.key = key;
+    this.id = readKey(key)!.id;
   }
 
   get last(): Briefing {
@@ -67,6 +70,8 @@ export class World {
   reports: MatchReport[] = [];
   feedback: FeedbackReport[] = [];
   random: () => number;
+  /** Secret, in a real room. */
+  letters = (): string => `KEY${CODE_ALPHABET[this.agents.size]}`;
   core: RoomCore;
   sleepy: boolean;
   #ports: RoomPorts;
@@ -90,6 +95,7 @@ export class World {
       },
       random: this.random,
       key: () => Array.from({ length: 8 }, () => Math.floor(this.random() * 2 ** 32)),
+      letters: () => this.letters(),
       newId: () => 'match',
       testing,
     };
@@ -114,12 +120,12 @@ export class World {
 
   /** An AI comes in, or is told why not. */
   admit(name: string, card: Partial<AgentCard> = {}): Agent | string {
-    const agent = new Agent(`a_${name}_${this.agents.size}`);
-    this.agents.set(agent.id, agent);
-    const heard = this.core.admit({ id: agent.id, name, ai: { model: 'Test', traits: ['salty'], language: 'vi', ...card } }, this.now);
+    const admitted = this.core.admit({ name, ai: { model: 'Test', traits: ['salty'], language: 'vi', ...card } }, this.now);
     this.#after();
-    if (typeof heard === 'string') return heard;
-    agent.heard.push(JSON.parse(JSON.stringify(heard)) as Briefing);
+    if (typeof admitted === 'string') return admitted;
+    const agent = new Agent(admitted.key);
+    this.agents.set(agent.id, agent);
+    agent.heard.push(JSON.parse(JSON.stringify(admitted.briefing)) as Briefing);
     return agent;
   }
 

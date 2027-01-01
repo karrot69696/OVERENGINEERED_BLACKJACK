@@ -2,6 +2,8 @@
 import { DurableObject } from 'cloudflare:workers';
 import type { AgentCard } from '../protocol/agents.ts';
 import { CLOSE, parseClientMessage, type NewRoom, type ServerMessage } from '../protocol/messages.ts';
+import { Guesses, KEY_LETTERS } from './agent/key.ts';
+import { randomLetters } from './doors.ts';
 import type { Env } from './env.ts';
 import { Outbox } from './outbox.ts';
 import { newRoomState, RoomCore, type AgentCall, type Briefing, type Person, type RoomPorts, type RoomState, type Snag } from './room-core.ts';
@@ -12,6 +14,8 @@ export const PERSON_HEADER = 'x-lastdeal-person';
 export const AGENT_HEADER = 'x-lastdeal-agent';
 export interface AgentRequest {
   id: string;
+  /** Its address on the internet. Only remembered for a few minutes, and only after a wrong key. */
+  from: string;
   call: AgentCall;
 }
 /** What it hears: at once, or over the line it is holding. */
@@ -24,7 +28,9 @@ export type AgentReply =
       /** When nothing has happened for too long: whom the table is waiting for. */
       awaited?: string[];
     }
-  | { gone: true };
+  | { gone: true }
+  /** Too many wrong keys came from there. */
+  | { barred: true };
 /** Marks the line of an AI. Unlike a browser's it only stays until there is something to say. */
 const AGENT_LINE = 'agent';
 /** Calls an AI can make in this time. One that plays along needs about ten a minute. */
@@ -63,6 +69,7 @@ export class Room extends DurableObject<Env> {
   #soon: number | null = null;
   #traffic = new WeakMap<WebSocket, { second: number; count: number }>();
   #calls = new Map<string, { since: number; count: number }>();
+  readonly #guesses = new Guesses();
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -83,12 +90,15 @@ export class Room extends DurableObject<Env> {
     return true;
   }
 
-  /** An AI wants to play here. */
-  admit(person: { id: string; name: string; ai: AgentCard }): Briefing | 'full' | 'noAgents' | 'noRoom' {
+  /**
+   * An AI wants to play here. During a deploy the Worker can be newer than the room. Until 2027 this was called `admit` and meant something else, so then
+   * it fails, and the AI can try again.
+   */
+  letIn(person: { name: string; ai: AgentCard }): ReturnType<RoomCore['admit']> | 'noRoom' {
     if (!this.#core) return 'noRoom';
-    const briefing = this.#core.admit(person, Date.now());
-    if (typeof briefing !== 'string') this.#store();
-    return briefing;
+    const admitted = this.#core.admit(person, Date.now());
+    if (typeof admitted !== 'string') this.#store();
+    return admitted;
   }
 
   override async fetch(request: Request): Promise<Response> {
@@ -108,12 +118,16 @@ export class Room extends DurableObject<Env> {
   /**
    * Whoever calls either hears something at once, or gets a line on which it will. The room can sleep in the meantime, so waiting costs nothing.
    */
-  #answerAgent({ id, call }: AgentRequest): Response {
+  #answerAgent({ id, from, call }: AgentRequest): Response {
     const now = Date.now();
     const reply = (it: AgentReply): Response => Response.json(it);
-    const slow = this.#calledTooOften(id, now);
+    if (this.#guesses.tooMany(from, now)) return reply({ barred: true });
     const heard = this.#core?.call(id, call, now);
-    if (!heard) return reply({ gone: true });
+    if (!heard) {
+      this.#guesses.add(from, id);
+      return reply({ gone: true });
+    }
+    const slow = this.#calledTooOften(id, now);
     if (heard.changed) this.#store();
     if (heard.briefing || !call.hold) return reply({ briefing: heard.briefing, snag: heard.snag, slow });
     const { 0: client, 1: server } = new WebSocketPair();
@@ -190,6 +204,7 @@ export class Room extends DurableObject<Env> {
       },
       random: Math.random,
       key: () => [...crypto.getRandomValues(new Uint32Array(8))],
+      letters: () => randomLetters(KEY_LETTERS),
       newId: () => crypto.randomUUID(),
       testing: import.meta.env.DEV,
     };

@@ -39,6 +39,8 @@ export const CHAT_KEPT = 50;
 /** What somebody typed, on one line: without anything invisible that could turn the text around, or marks piled up over the lines above. */
 export const tidy = (text: string): string =>
   text.normalize('NFC').replace(/\s+/g, ' ').replace(/[\p{C}\u2800\u3164]/gu, '').replace(/(\p{M}{2})\p{M}+/gu, '$1').trim();
+/** For comparing names however somebody typed them, with or without accents. */
+export const plain = (text: string): string => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'd');
 /** Counted in characters the way people do. */
 const typed = (least: number, most: number) => v.pipe(v.string(), v.transform(tidy), v.check((s) => [...s].length >= least && [...s].length <= most));
 export const ChatText = typed(1, CHAT_MAX);
