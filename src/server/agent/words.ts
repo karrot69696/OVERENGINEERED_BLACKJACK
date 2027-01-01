@@ -74,7 +74,7 @@ const HAND: Record<BonusHand, string> = { twoAces: 'Xì bành', blackjack: 'Xì 
 /** Nobody has to find out from a score that did not move. */
 const unpaidText = ({ hand, why }: Unpaid, owner: string): string => {
   if (why === 'star') return `. This is no ${HAND[hand]} and pays nothing: fake aces are left out when a hand is judged for that`;
-  if (why === 'again') return `. This ${HAND[hand]} pays nothing more: the same cards pay only once in a round`;
+  if (why === 'again') return `. This ${HAND[hand]} has been paid: the same cards pay only once in a round`;
   return `. This ${HAND[hand]} pays nothing: a skill had a part in it, and ${owner} had ${DEFAULT_RULES.helpedBonuses} bonus that way already, which is all there is in a round${hand === 'twoAces' ? '. It is vô địch all the same' : ''}`;
 };
 
@@ -247,10 +247,13 @@ function moveText(answer: Exclude<Move, { do: 'aim' }>, ask: Question, table: Ta
 /** Whoever has a Xì bành is on no list of targets, and that could look like a mistake. A host can still battle them. */
 function missingText(ask: Question, table: Table, names: Names): string {
   const choices = ask.kind === 'action' ? ('choices' in ask.skill ? ask.skill.choices : null) : ask.kind === 'draft' ? null : ask.choices;
-  const others = table.seats.flatMap(({ hand }, seat) => (seat === ask.seat ? [] : hand.map((c) => c.id)));
+  const actor = ('puppet' in ask ? ask.puppet : undefined) ?? ask.seat;
+  const others = table.seats.flatMap(({ hand }, seat) => (seat === actor ? [] : hand.map((c) => c.id)));
   const skill = ask.kind === 'action' ? onHand(table.seats[ask.seat]!).skill : 'skill' in ask ? ask.skill : null;
-  const far = ask.kind === 'action' && skill === 'gatGio' && table.seats[ask.seat]!.uses >= DEFAULT_RULES.stash; // it may have nothing but its own cards left
-  const aims = choices && (choices.kind === 'seats' || choices.kind === 'target' || (choices.kind === 'card' && (far || choices.cards.some((id) => others.includes(id)))));
+  const active = ask.kind === 'action' || (ask.kind === 'pick' && ask.step === 'puppet');
+  const far = active && skill === 'gatGio' && table.seats[actor]!.uses >= DEFAULT_RULES.stash; // it may have nothing but its own cards left
+  const settled = (ask.kind === 'pick' && ask.step === 'boost') || (ask.kind === 'react' && skill === 'quyNhap'); // it is about certain players already
+  const aims = choices && !settled && (choices.kind === 'seats' || choices.kind === 'target' || (choices.kind === 'card' && (far || choices.cards.some((id) => others.includes(id)))));
   const safe = table.seats.flatMap((s, seat) => (s.invincible ? [whom(seat, ask.seat, names)] : []));
   return aims && skill && safe.length > 0 ? `(${vi.skills[skill].name} cannot choose ${safe.join(' or ')}: vô địch with a Xì bành. No skill can aim at it or change those cards until the round ends.)` : '';
 }

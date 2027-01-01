@@ -114,7 +114,12 @@ export function checkInvincible(match: Match, kept: Map<Seat, string>): number {
     const real = s.hand.filter((c) => !c.fake);
     // Two aces that a skill has made count before anybody else may react. Only the card that was just hit can still be taken away first.
     const early = !s.invincible && bonusHand(real.map((c) => ({ ...c, face: c.face! }))) === 'twoAces';
-    for (const ask of early ? match.asks : []) check(ask.kind !== 'react' || ask.against !== undefined || real.some((c) => c.id === ask.about?.cardId), `somebody can still break a Xì bành: ${JSON.stringify(ask)}`);
+    for (const ask of early ? match.asks : []) {
+      if (ask.kind !== 'react' || ask.against !== undefined) continue;
+      const { seats = [], cards = [] } = ask.choices as { seats?: Seat[]; cards?: number[] };
+      const reached = seats.includes(seat) || real.some((c) => cards.includes(c.id));
+      check(real.some((c) => c.id === ask.about?.cardId) || (ask.about != null && !reached), `somebody can still break a Xì bành: ${JSON.stringify(ask)}`);
+    }
     if (!kept.has(seat) && s.invincible) fresh++, kept.set(seat, hand);
     if (!kept.has(seat)) continue;
     check(s.invincible && kept.get(seat) === hand, 'a Xì bành has changed');

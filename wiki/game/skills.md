@@ -54,7 +54,7 @@ reaction that has nothing else left is not asked about. Lừa Đảo invites few
 | Quỷ Nhập | Talismans on them fall off at that moment, and none can be put on |
 | Chí Mạng | Cannot send a card to them |
 | Đoạt Mệnh | Their cards cannot be stolen. Their own sees what others draw, and cannot swap for it |
-| Chiếm Hữu | Cannot pick them as a crush, and if there is nobody else there is none this round. A crush who gets one later cannot be swapped with, and nor can the owner of the skill. Points for the crush go on. Quỷ Nhập is still offered the skill of its owner, or that would tell who the crush is. Using it shows the crush and swaps nothing |
+| Chiếm Hữu | Cannot pick them as a crush, and if there is nobody else there is none this round. A crush who gets one later cannot be swapped with, and nor can the owner of the skill. Points for the crush go on. Quỷ Nhập is still offered the skill of its owner as long as the crush is secret, or that would tell who it is. Using it swaps nothing |
 | Lừa Đảo | They are not invited. Somebody who gets one out of the pool keeps it |
 | Khô Máu | They cannot be challenged, and the host cannot play them for double. A double they have said yes to before stays one. Áp Chế is left out as soon as one of the two has one |
 | Suy Luận | Cannot accuse them. Its own owner drops no card for a right guess |

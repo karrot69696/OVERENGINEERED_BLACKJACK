@@ -25,6 +25,8 @@ export const chiemHuu: Skill = {
     touches: bothHands,
     prey: (g) => (crushOf(g) === null ? lovable(g) : []), // nobody was left to pick
     choices: (g) => (canSwap(g, crushOf(g)) ? court : null),
+    /** A hand without cards or a Xì bành is there for all to see. */
+    unsaid: (g) => (g.table.seats[g.me]!.crush?.shown === false && g.hand().length > 0 ? court : null),
     run: visit,
   },
   triggers: [

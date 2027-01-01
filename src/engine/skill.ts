@@ -210,6 +210,8 @@ export interface ActiveSkill {
   touches?: Touches;
   /** Whom it is for, if that is not among the choices. While all of them have a Xì bành, it cannot be used. */
   prey?: Touches;
+  /** What somebody who decides for the owner is offered when `choices` has nothing, because that would tell a secret. `run` then has to cope with it. */
+  unsaid?(g: Ctx): ChoiceSpec | null;
   /** Every legal target right now, or null when there is none. What the owner cannot pay for is not one. */
   choices(g: Ctx): ChoiceSpec | null;
   /** Uses spent, when that is not always one. Without a choice: the least it can cost. */

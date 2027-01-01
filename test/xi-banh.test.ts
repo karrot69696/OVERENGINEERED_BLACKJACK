@@ -425,6 +425,55 @@ describe('the moment that one skill has made it, the next one comes too late', (
     expect(askFor(m, 3)).toMatchObject({ skill: 'beLai', choices: { seats: [2] } });
   });
 
+  describe('while two cards from Tiên Tri come one after the other', () => {
+    /** Seat 1 gives two small cards for two others, and Chí Mạng sends the first one to seat 0. */
+    const sent = (o: Parameters<typeof rig>[0], before: (m: Match) => void): Match => {
+      const m = rig(o);
+      const until = (seat: Seat): void => {
+        while (m.asks[0]!.kind !== 'action' || m.asks[0]!.seat !== seat) say(m, m.asks[0]!.seat, pass);
+      };
+      until(0), before(m), until(0), say(m, 0, stand), until(1), say(m, 1, hit), until(1);
+      say(m, 1, skill('light'));
+      say(m, 1, trade([cardId(m, 1, '3S'), cardId(m, 1, '5S')], [0, 1]));
+      say(m, 2, pickSeat(0));
+      return m;
+    };
+    /** Who is asked from here on, until the turn is over. Đoạt Mệnh gives its ten for the six, and everybody else passes. */
+    const rest = (m: Match): string[] => {
+      const asked: string[] = [];
+      while (m.asks[0]!.kind === 'react' && m.table.turn === 1) {
+        const { skill: id, seat, about } = m.asks[0]!;
+        asked.push(id);
+        say(m, seat, id === 'latKeo' && hand(m, 0).endsWith('6H') && about!.seat === 0 ? pickCard(cardId(m, 3, 'TC')) : pass);
+      }
+      return asked;
+    };
+
+    it('another hand is only paid once Đoạt Mệnh has been asked about its card', () => {
+      const m = sent({ hands: ['2D 3D', 'AS 3S', '8C 9C', 'TC 7C'], next: '4D 5D 5S 6H AD KD', skills: ['hackNao', 'tienTri', 'beLai', 'latKeo'] }, (m) => {
+        for (let i = 0; i < 2; i++) {
+          say(m, 0, hit);
+          while (m.asks[0]!.kind === 'react') say(m, m.asks[0]!.seat, pass);
+        }
+      });
+      expect(rest(m)).toEqual(['latKeo', 'beLai', 'latKeo']);
+      expect([hand(m, 0), hand(m, 1)]).toEqual(['2D 3D 4D 5D TC', 'AS AD']);
+      expect(points(m)).toEqual([0, 5, 0, 0]);
+    });
+
+    it('Vùng Ký Ức is asked once, and after Đoạt Mệnh', () => {
+      const m = sent({ hands: ['9D 7D', 'AS 3S', '8C 9C', 'TC 7C'], next: '5S 6H AD KD', skills: ['quayXe', 'tienTri', 'beLai', 'latKeo'] }, (m) => say(m, 0, skill('snapshot')));
+      expect(rest(m)).toEqual(['latKeo', 'beLai', 'latKeo', 'quayXe']);
+      expect(seatOf(m, 1)).toMatchObject({ invincible: true, points: 5 });
+    });
+
+    it('and a Xì bành that the first one makes counts before the second can be sent there', () => {
+      const m = sent({ hands: ['AC 7D', 'AS 3S', '8C 9C', 'TC 7C'], next: '5S AH AD KD', skills: ['traHang', 'tienTri', 'beLai', 'hackNao'] }, (m) => say(m, 0, skill(cardId(m, 0, '7D'))));
+      expect(seatOf(m, 0)).toMatchObject({ invincible: true, points: 5 });
+      expect(askFor(m, 2)).toMatchObject({ skill: 'beLai', choices: { seats: [3] } });
+    });
+  });
+
   it('and a card that somebody else has sent or taken is not theirs to move any more', () => {
     // Seat 1 hits an ace. Đoạt Mệnh makes two of it, and then Chí Mạng would like to have it.
     const m = rig({ hands: ['TS 8S', '5H 6H', 'AS 9C', 'TD 8D'], next: 'AH', skills: ['hackNao', 'traHang', 'latKeo', 'beLai'] });
@@ -508,6 +557,24 @@ describe('Chiếm Hữu and a Xì bành', () => {
     expect(askFor(one, 0)).toMatchObject({ step: 'crush', choices: { seats: [2] } });
     const two = rig({ hands: ['TS 8S', 'AH AD', 'AS AC', 'TC 9C'], skills });
     expect(askFor(two, 0)).toMatchObject({ kind: 'action', skill: { blocked: 'invincible' } });
+  });
+
+  it('does not tell whoever decides for its owner that the crush has no cards left', () => {
+    const asked = (crush: Seat): Match => {
+      const m = rig({ hands: ['TS 6S', '5H 6H', '9S 9C', 'TD 7D'], skills: ['quyNhap', 'traHang', 'hackNao', 'chiemHuu'] });
+      say(m, 3, pickSeat(crush));
+      say(m, 0, skill([3])), say(m, 0, stand), say(m, 0, pass);
+      say(m, 1, skill(cardId(m, 1, '5H'))), say(m, 1, skill(cardId(m, 1, '6H')));
+      while (m.asks[0]!.kind !== 'react' || m.asks[0]!.choices.kind !== 'mode') say(m, m.asks[0]!.seat, m.asks[0]!.kind === 'action' ? stand : pass);
+      return m;
+    };
+    const [one, other] = [asked(1), asked(2)];
+    expect(hand(one, 1)).toBe('');
+    expect(askFor(other, 0)).toMatchObject({ skill: 'quyNhap', choices: { modes: ['hit', 'skill'] } });
+    expect(one.asks).toEqual(other.asks);
+    say(one, 0, pickMode('skill')); // it is used up, and nothing comes of it
+    expect(seatOf(one, 3).uses).toBe(seatOf(other, 3).uses - 1);
+    expect(askedFor(one)).toEqual([[3, 'action']]);
   });
 
   it('does not tell whoever decides for its owner that the crush has one', () => {

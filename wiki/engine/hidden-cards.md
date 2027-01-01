@@ -55,7 +55,7 @@ network traffic gives nothing away.
 - **Choosing for somebody else** (Quỷ Nhập) shows backs only. When the list of cards to choose from would say something about
   them, all of them can be chosen, and chance replaces one that will not do. About a skill in disguise the questions are the same as
   about the real one. Only the answer has no effect, which is how it can be found out. The same goes for
-  a crush that nobody can swap with because of a Xì bành: whoever decides for its owner is offered the skill all the same.
+  a crush that nobody can swap with, because of a Xì bành or because they have no cards: whoever decides for its owner is offered the skill all the same.
 
 ## Decisions
 

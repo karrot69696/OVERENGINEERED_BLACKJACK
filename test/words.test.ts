@@ -150,6 +150,13 @@ it('says it about the skill and not about the battles, and only where somebody c
   pool.choose(/Lừa Đảo: binh$/), pool.choose(/6♠/);
   while (pool.agent.last.ask?.kind !== 'pick' || pool.agent.last.ask.step !== 'take') if (!pool.w.answer('binh')) pool.w.wait(1000);
   expect(pool.read()).not.toContain('cannot choose');
+
+  // Somebody else's skill, which only ever takes that player's own cards.
+  const driver = sitDown({ hands: ['TS 6S', '5H 6H', 'AS AD', 'TC 9C'], skills: ['quyNhap', 'traHang', 'hackNao', 'choVay'] });
+  driver.choose(/Quỷ Nhập: an/), driver.choose(/DẰN/);
+  while (driver.agent.last.ask?.kind !== 'pick' || driver.agent.last.ask.step !== 'puppet') driver.agent.last.ask ? driver.choose(/skill/) : driver.w.wait(1000);
+  expect(driver.read()).toMatch(/Chọn giùm an: Giả Kim Thuật/);
+  expect(driver.read()).not.toContain('cannot choose');
 });
 
 it('does not call two aces vô địch as long as somebody can still take one of them', () => {
@@ -184,11 +191,18 @@ it('says why a hand that looks like a bonus pays nothing, when the star makes it
   const back = sitDown({ hands: ['2S 3S', 'TH 6H', 'TD 6D', 'TC 9C'], next: '2H 3H 4H KH', skills: ['quayXe', 'hackNao', 'choVay', 'khoMau'] });
   for (let i = 0; i < 3; i++) back.choose(/RÚT/);
   expect(back.w.truth(0).seats[0]!.points).toBe(5);
-  expect(back.read()).not.toContain('pays nothing'); // it has just paid
   back.choose(/save your hand/), back.choose(/RÚT/);
   back.choose(/go back to the saved hand/);
   expect(back.w.truth(0).seats[0]).toMatchObject({ points: 5 });
-  expect(back.read()).toMatch(/= 14\. This Ngũ linh pays nothing more: the same cards pay only once in a round\. Ngũ linh vẫn/);
+  expect(back.read()).toMatch(/= 14\. This Ngũ linh has been paid: the same cards pay only once in a round\. Ngũ linh vẫn/);
+
+  // The usual way back to the same cards: one more, and that one away again. They lie open all the time.
+  const open = sitDown({ hands: ['AS 5S', 'TH 6H', 'TD 6D', 'TC 9C'], next: 'TS 7S', skills: ['traHang', 'hackNao', 'choVay', 'khoMau'] });
+  open.choose(/RÚT/), open.choose(/5♠/), open.choose(/RÚT/);
+  expect(open.read()).not.toContain('has been paid');
+  open.choose(/7♠/);
+  expect(open.w.truth(0).seats[0]!.points).toBe(3);
+  expect(open.read()).toMatch(/A♠\(face-up\) 10♠\(face-up\) = 21\. This Xì dách has been paid: the same cards pay only once in a round/);
 });
 
 it('tells its owner about their own Xì bành, also when it pays nothing', () => {
@@ -208,7 +222,7 @@ it('reminds whoever holds a Ngũ linh that it can still lose, in the words of th
   choose(/RÚT/), choose(/RÚT/);
   expect(read()).not.toContain(note);
   choose(/RÚT/);
-  expect(read()).toMatch(new RegExp(`YOU, Claude: .* = 16\\. ${note}\n`));
+  expect(read()).toMatch(new RegExp(`YOU, Claude: .* = 16\\. This Ngũ linh has been paid: the same cards pay only once in a round\\. ${note}\n`));
   expect(noteOn(w.truth(0).seats[0]!)).toBe(note); // above the cards, for people
   // Everybody can see a hand that has paid.
   expect(noteOn(w.truth(1).seats[0]!)).toBe(note);

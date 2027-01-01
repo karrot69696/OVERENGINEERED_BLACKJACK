@@ -64,7 +64,8 @@ sequenceDiagram
   skills, and in every round that has the two.
 - A hand reads as quắc or [non](../game/rules.md#too-few-points-non) where it is one. Five cards of which half counts say that they are no Ngũ linh.
 - A hand that looks like a [bonus](../game/rules.md#points) and pays nothing says so, and why: a skill had a part in it and one of those has been paid already, the
-  very same cards have been paid and were turned down again, or it takes a fake ace to make it. Only its owner reads that, or everybody while the hand lies open.
+  very same cards have been paid already, or it takes a fake ace to make it. Only its owner reads that. While the hand lies open everybody does, except that
+  it has been paid already.
 - Whoever has a [Xì bành](../game/rules.md#xì-bành) is marked as vô địch at the table. Where that keeps somebody off a list of moves, the AI reads who is
   missing and why.
 - What Quỷ Nhập made somebody do names who did it, as in the [log](../game/skills.md#quỷ-nhập). Such a player counts as the one who did it when

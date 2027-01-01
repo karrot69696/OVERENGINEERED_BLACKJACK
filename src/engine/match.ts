@@ -41,7 +41,7 @@ import {
 import { redact } from './view.ts';
 
 /** Bump when a change would make old answers replay differently. */
-export const ENGINE_VERSION = 17;
+export const ENGINE_VERSION = 18;
 
 /** Per-player counts for the end screen and saved statistics. */
 export interface Tally {
@@ -666,9 +666,10 @@ export class Match {
       // A Xì bành cannot wait for the others, because the next one of them could break it. Only a card that was just hit can still be taken away first.
       const landing = (e: TableEvent | Signal, s: Seat): boolean => e.t === 'cardDrawn' && e.reason === 'hit' && e.seat === s && this.#hand(s).some((c) => c.id === e.cardId);
       const made = (s: Seat): boolean => bonusHand(this.#hand(s)) === 'twoAces' && !this.#invincible(s) && !landing(cause as TableEvent, s);
-      const seats = this.#seatsFrom(0).filter(made);
-      if (seats.some((s) => this.#inbox.some((e) => landing(e, s)))) yield* this.#settle();
-      else if (seats.length > 0) this.#payBonusHands(made);
+      const waiting = (s: Seat): boolean => this.#inbox.some((e) => landing(e, s));
+      this.#payBonusHands((s) => made(s) && !waiting(s));
+      // That card comes up next if this is about a card as well. If not, its turn is now, before anybody else can react.
+      if ((cause as TableEvent).t !== 'cardDrawn' && this.#seatsFrom(0).some((s) => made(s) && waiting(s))) yield* this.#settle();
     }
   }
 
@@ -845,11 +846,11 @@ export class Match {
     if (prey.length > 0 && prey.every((s) => this.#invincible(s))) return { blocked: 'invincible' };
     const all = active.choices(g);
     const wanted = all && worn && !driven ? forFree(all, active.cost) : all;
-    if (!wanted || isEmpty(wanted)) return { blocked: 'noTarget' };
+    const secret = (driven && active.unsaid?.(g)) ?? null;
+    const blocked = (why: 'noTarget' | 'invincible'): ActionAsk['skill'] => (secret ? { choices: secret } : { blocked: why });
+    if (!wanted || isEmpty(wanted)) return blocked('noTarget');
     const choices = this.#reachable(wanted);
-    // Whoever decides for somebody else would learn who their crush is, if the skill could not be chosen because of them.
-    const stuck = !driven && active.touches?.(g).some((s) => this.#invincible(s));
-    return isEmpty(choices) || stuck ? { blocked: 'invincible' } : { choices };
+    return isEmpty(choices) || active.touches?.(g).some((s) => this.#invincible(s)) ? blocked('invincible') : { choices };
   }
 
   /**
@@ -1382,17 +1383,17 @@ const keyOf = (hand: readonly Played[]): string =>
     .sort()
     .join();
 
-/** Why a hand pays nothing that looks as if it should: enough of them have paid this round, these very cards have and went back into hiding, or a fake ace is one of them. */
+/** Why a hand pays nothing that looks as if it should: enough of them have paid this round, these very cards have, or a fake ace is one of them. */
 export type Unpaid = { hand: BonusHand; why: 'enough' | 'again' | 'star' };
 
 /** For its owner. Everybody else only gets to know about a hand that lies open. */
 export function unpaidOf({ paidHands, refusedHands, table }: MatchState, seat: Seat, viewer: Seat | null): Unpaid | null {
   const hand = table.seats[seat]!.hand as KnownCard[];
-  const open = hand.every((c) => c.faceUp);
-  if (seat !== viewer && !open) return null;
+  if (seat !== viewer && !hand.every((c) => c.faceUp)) return null;
   const real = bonusHand(hand);
   if (real) {
-    const why = refusedHands[seat]!.includes(keyOf(hand)) ? 'enough' : !open && paidHands[seat]!.includes(keyOf(hand)) ? 'again' : null;
+    const paid = seat === viewer && real !== 'twoAces' && paidHands[seat]!.includes(keyOf(hand)); // two aces never change again
+    const why = refusedHands[seat]!.includes(keyOf(hand)) ? 'enough' : paid ? 'again' : null;
     return why && { hand: real, why };
   }
   const seeming = bonusHand(hand.map(({ fake: _, ...card }) => card));
