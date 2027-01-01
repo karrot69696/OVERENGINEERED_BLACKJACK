@@ -77,12 +77,12 @@ export const cardValue = ({ face, bonus, zero }: Played, ace: 1 | 11): number =>
 /** What it is worth in a Giao Kèo: J, Q and K go on to 11, 12, 13, and earlier changes count. */
 export const strengthOf = ({ face, bonus, zero }: Played): number => (zero ? 0 : face.rank + bonus);
 
-/** The hand that pays on the spot, if this is one. A fake ace adds to the total, but it is no card. */
+/** The hand that pays on the spot, if this is one. It goes by the real cards alone, as if the fake aces were not there. Those only count for the total. */
 export function bonusHand(cards: readonly Played[]): 'blackjack' | 'fiveCards' | null {
-  if (handValue(cards) > BUST_OVER) return null;
   const real = cards.filter((c) => !c.fake);
-  if (real.length === 2 && handValue(real) === BUST_OVER && !real.some((c) => c.zero)) return 'blackjack';
-  return real.length === 5 ? 'fiveCards' : null;
+  const total = handValue(real);
+  if (real.length === 2 && total === BUST_OVER && !real.some((c) => c.zero)) return 'blackjack';
+  return real.length === 5 && total <= BUST_OVER ? 'fiveCards' : null;
 }
 
 /** Why a hand counts for nothing in a battle: over 21 (quắc), or too few points (non). */

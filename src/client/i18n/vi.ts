@@ -153,7 +153,7 @@ export const vi = {
     },
     bienHinh: {
       name: 'Biến Hình',
-      use: `Lượt của bạn, giảm 1 lần dùng: biến hoá ra 1 lá bài ánh sao có số nút là A, sau đó đưa cho bất kỳ ai. Có thể giảm ${transformation} lần dùng: đổi thành biến 1 lá bất kỳ trên bàn thành bài ánh sao, mọi hiệu ứng cũ trên lá đó đều mất. Lá A ánh sao cũng tính là 11, 10 hoặc 1, nhưng không được tính vào số lượng bài khi xét xì dách, ngũ linh. Lá ánh sao tan biến khi về chồng bài.`,
+      use: `Lượt của bạn, giảm 1 lần dùng: biến hoá ra 1 lá bài ánh sao có số nút là A, sau đó đưa cho bất kỳ ai. Có thể giảm ${transformation} lần dùng: đổi thành biến 1 lá bất kỳ trên bàn thành bài ánh sao, mọi hiệu ứng cũ trên lá đó đều mất. Lá A ánh sao cũng tính là 11, 10 hoặc 1, nhưng không thể tạo ra xì dách hay ngũ linh. Lá ánh sao tan biến khi về chồng bài.`,
       passive: null,
       shout: 'HỠI NGÀN SAO, HÃY CHO TA SỨC MẠNH!',
       ask: () => 'Tặng lá A ánh sao cho ai?',

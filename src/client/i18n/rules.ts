@@ -49,7 +49,8 @@ export const RULES: { title: string; lines: string[] }[] = [
     title: 'Kỹ năng',
     lines: [
       `Trước khi chia bài, mỗi người có ${draftMs / 1000} giây để chọn 1 trong ${skillChoices} kỹ năng. Nếu hết giờ, hệ thống sẽ chọn ngẫu nhiên. Không có 2 người nào trùng kỹ năng. Kỹ năng của cả bàn chỉ được công bố khi tất cả đã chọn xong. Số lần dùng chỉ có hiệu lực trong ván đó.`,
-      'Lá A ánh sao của Biến Hình được tính là 11, 10 hoặc 1 nút như lá A thường, nhưng không được tính vào số lượng bài khi xét xì dách, ngũ linh. Lá bị Xoá Sổ thì ngược lại: được tính là 0 nút, nhưng vẫn là 1 lá khi đếm ngũ linh.',
+      'Lá A ánh sao của Biến Hình được tính là 11, 10 hoặc 1 nút như lá A thường khi cộng nút và khi so bài. Lá A ánh sao không thể tạo ra xì dách hay ngũ linh, và không được tính vào bài trên tay khi xét những trường hợp này.',
+      'Lá bị Xoá Sổ được tính là 0 nút, nhưng vẫn là 1 lá khi đếm ngũ linh.',
       'Người có xì dách hoặc ngũ linh vẫn chịu ảnh hưởng của mọi kỹ năng cho tới khi bị xét bài: bài đang lật nên ai cũng biết lá nào ngon để lấy. Khi bài đã bị phá thì vẫn có thể quắc hoặc non.',
       'Lá bị cộng hoặc trừ nút sẽ giữ nguyên hiệu ứng đó, kể cả khi bị úp xuống hoặc chuyển sang tay người khác. Khi về lại chồng bài, lá đó được thanh tẩy: mất hết số nút cộng trừ, hiệu ứng Xoá Sổ và dấu ấn Kỳ Duyên.',
       'Khi lá mang dấu ấn Kỳ Duyên của Tiên Tri rời khỏi tay của bất kỳ ai, người đó nhận thêm 1 lá cùng số từ chồng bài, nếu trong chồng bài vẫn còn. Ngoại lệ: nếu lá đó được trả về chồng bài thì hiệu ứng này không kích hoạt.',

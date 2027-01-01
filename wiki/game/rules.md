@@ -87,8 +87,8 @@ One point can be lost to nobody: when your crush loses to the host, you lose 1, 
 - **Made later**, on anyone's turn and by any means: paid on the spot, cards face-up, but still battled. That includes one
   made by choosing two of [Tố Giác](skills.md#tố-giác)'s three cards. A host gets 3 for it like everyone else, and the round
   goes on.
-- Only real cards make the two: a [fake ace](skills.md#biến-hình) is not one of the cards. A card worth 0 is one for a Ngũ linh,
-  and never for a Xì dách.
+- Only real cards make the two: a hand is judged as if a [fake ace](skills.md#biến-hình) in it were not there. A card worth 0 is one for a
+  Ngũ linh, and never for a Xì dách.
 - Every new set of cards can pay again. The same cards never pay the same player twice in a round, however their points
   change.
 - **With the help of a skill**, one hand a round pays each player, whether it is a Xì dách or a Ngũ linh: the first they get. What you

@@ -41,7 +41,7 @@ import {
 import { redact } from './view.ts';
 
 /** Bump when a change would make old answers replay differently. */
-export const ENGINE_VERSION = 14;
+export const ENGINE_VERSION = 15;
 
 /** Per-player counts for the end screen and saved statistics. */
 export interface Tally {

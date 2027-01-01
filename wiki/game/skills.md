@@ -238,8 +238,10 @@ The old names are in [REGISTRY.md](../../REGISTRY.md#skills), for whoever still 
   old card is gone for this round. Points added or taken, the cross of Xoá Sổ and Duyên are gone from it, and nothing comes for
   the Duyên.
 - It counts like any ace: 11, 10 or 1, whichever is best. So a hand of 21 whose own ace counts as 11 can take it as well.
-- It is never a card for a Xì dách or a Ngũ linh. Five real cards and a fake ace are a Ngũ linh, two real cards that make 21
-  only with its help are not a Xì dách. So turning one of five cards into an ace ends a Ngũ linh.
+- **For a Xì dách or a Ngũ linh it is not there at all.** The real cards are judged by themselves, and the fake ace only counts for the total
+  of the hand. An ace, a ten and a fake ace are still a Xì dách, which does not pay a second time. Two real cards that make 21 only with its
+  help are none. Five real cards that make 21 are a Ngũ linh, also when the fake ace puts the hand at 22, but in a battle it is over then.
+  Turning one of five cards into an ace ends a Ngũ linh.
 - It can be swapped, sent on, stolen or given up like any card. Where another card would go into the deck, it breaks into stars.
 - Vùng Ký Ức does not save it: going back gives real cards only.
 
@@ -335,7 +337,7 @@ Whenever one of them pays a use, Tố Giác is asked before anything happens. Th
 ## Decisions
 
 - **Owner:** Giả Kim Thuật gains 1 use at the start of a turn, and a host never has more than five in a round. With six they could throw away whatever the
-  others did to their hand and still collect both bonuses.
+  others did to their hand and still collect a bonus.
 - **Owner:** Giao Kèo shows both cards to the whole table, then they turn back.
 - **Owner:** reactions are asked one by one in seat order, with a switch to skip them until the next turn.
 - **Owner:** Chí Mạng's owner gets time to look at the three cards, and a button to go on sooner.
@@ -371,6 +373,7 @@ Whenever one of them pays a use, Tố Giác is asked before anything happens. Th
   of the skill.
 - **Owner:** Giấu Bài takes somebody else's card by its back and for two uses. Top or bottom is chosen blind as well, and its
   owner sees the card after that.
+- **Owner:** fake aces are taken out before a hand is judged for a Xì dách or Ngũ linh, and put back for its total.
 - **Owner:** a card that Biến Hình has changed is always an ace. That goes over everything that was on it before.
 - **Owner:** Quỷ Nhập, Xoá Sổ and Biến Hình hit somebody who was dealt a Xì dách as well, by the
   [one rule for all skills](rules.md#decisions).

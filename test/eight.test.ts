@@ -1,8 +1,8 @@
 /** The eight skills that came last. Their rules are in wiki/game/skills.md. */
 import { describe, expect, it } from 'vitest';
 import {
-  applyEvent, DEFAULT_RULES, faceKey, isLegal, timeoutAnswer, viewOf, Match,
-  type ActionAsk, type Emission, type SkillId, type TableAnswer, type TableEvent,
+  applyEvent, bonusHand, DEFAULT_RULES, faceKey, isLegal, timeoutAnswer, viewOf, Match,
+  type ActionAsk, type Emission, type Played, type SkillId, type TableAnswer, type TableEvent,
 } from '../src/engine/index.ts';
 import {
   askFor, battle, cardId, cards, events, hand, hit, kinds, pass, pickCard, pickMode, pickSeat, points, rig, say, show, skill, stand, swap, tag, trade,
@@ -889,6 +889,45 @@ describe('Biến Hình', () => {
     expect(points(four)[0]).toBe(0);
     say(four, 0, hit); // five real ones
     expect(points(four)[0]).toBe(5);
+  });
+
+  it.each([
+    ['2S 8S', 1, null], // 21 in all
+    ['TS', 1, null],
+    ['AS', 1, null],
+    ['AS TS', 1, 'blackjack'],
+    ['AS TS', 2, 'blackjack'],
+    ['2S 3S 4S 5S', 1, null],
+    ['2S 3S 4S 5S 6S', 1, 'fiveCards'],
+    ['2S 3S 4S 5S 7S', 1, 'fiveCards'], // 21, and 22 with the star
+    ['2S 3S 4S 5S 8S', 0, null],
+    ['2S 3S 4S 5S 6S AS', 1, null],
+  ] as const)('is taken out before the hand is judged: %s and %i of them', (own, stars, kind) => {
+    const real = cards(own).map((face) => ({ face, bonus: 0 }));
+    const star = { face: { rank: 1, suit: 'H' }, bonus: 0, fake: true } as const;
+    expect(bonusHand([...real, ...Array<typeof star>(stars).fill(star)])).toBe(kind);
+  });
+
+  it('leaves a dealt xì dách one, which does not pay again', () => {
+    const m = rig({ hands: ['TS 8S', 'AH KH', 'TD 8D', 'TC 9C'], skills });
+    expect(points(m)[1]).toBe(3);
+    m.takeOutput();
+    say(m, 0, skill([1]));
+    expect(bonusHand(m.table.seats[1]!.hand as Played[])).toBe('blackjack');
+    expect(points(m)[1]).toBe(3);
+    expect(kinds(m).filter((t) => t === 'pointsGained' || t === 'bonusRefused')).toEqual([]);
+  });
+
+  it('takes no Ngũ linh away, but still counts when the hand is battled', () => {
+    const m = rig({ hands: ['2S 3S', '5H 6H', 'TD 8D', 'TC 9C'], next: '4S 5S 7S', skills });
+    say(m, 0, hit), say(m, 0, hit);
+    say(m, 0, skill([0]));
+    say(m, 0, hit);
+    expect(points(m)[0]).toBe(5); // 21 by their own
+    for (const s of [0, 1, 2]) say(m, s, stand);
+    m.takeOutput();
+    say(m, 3, battle(0));
+    expect(only(events(m), 'battleResolved')[0]).toMatchObject({ foeValue: 22, winner: 3 });
   });
 
   it('does not pay for the same five cards again', () => {
