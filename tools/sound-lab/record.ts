@@ -65,12 +65,13 @@ on('coin', 'Nợ Máu moves points between cards', 'pointsLent', () => true, { l
 on('coin', 'Points are taken from somebody', 'pointsMoved');
 on('hit', 'You win a battle', 'battleResolved', (e, t) => e.winner === YOU && t.gun == null, BATTLE);
 on('hit', 'Somebody comes back for another battle', 'rematch');
-on('hit', 'A card is struck to 0', 'cardVoided');
+on('hit', 'A card is erased', 'cardVoided');
 on('hit', 'Suy Luận guesses right', 'accused', (e) => e.right);
 on('tie', 'A battle is a tie', 'battleResolved', (e) => e.winner === null, BATTLE);
 on('lose', 'You lose a battle', 'battleResolved', (e) => inBattle(e) && e.winner !== null && e.winner !== YOU, BATTLE);
 on('lose', 'A duel is declined', 'duelAnswered', (e) => !e.accepted);
-on('boost', 'Giao Kèo boosts a card', 'cardBoosted', () => true, { lead: 1 });
+on('boost', 'Giao Kèo: a contract is signed', 'contractSigned', () => true, { lead: 1 });
+on('boost', 'Giao Kèo: a contract lands on a card', 'contractStuck', () => true, { lead: 1 });
 on('boost', "A card is taken from Lừa Đảo's pool", 'poolTaken', () => true, { lead: 1 });
 on('boost', 'A minigame is announced', 'minigameStarted');
 on('error', 'A skill is cancelled', 'skillCancelled', () => true, { lead: 1 });

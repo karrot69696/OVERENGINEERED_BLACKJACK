@@ -34,8 +34,10 @@ flowchart LR
 | A twisted gold frame with a crown and rubies | The host |
 | A golden line above your own cards | What to know about the hand you hold: a [Ngũ linh can still lose](../game/rules.md#points), a [Xì bành](../game/rules.md#xì-bành) cannot. It is gone once the hand has been battled |
 | The number on a player card | Their points. The closer to [what wins](../game/rules.md#winning), the harder it glows and beats and the more sparks it throws. From there on it is red. The beads on the card count up to the same number. |
-| +3 or −3 in the lower left corner of a card | Points a skill added or took. That corner is never covered by the next card. A card that gained shimmers as well. |
-| A red cross and a 0 on a card | [Xoá Sổ](../game/skills.md#xoá-sổ) struck it out |
+| +3 or −3 in the lower left corner of a card, and a rainbow over it | Points a skill added or took |
+| A pink heart sticker with a face on a card | A [contract](../game/skills.md#giao-kèo). Whoever holds the card when it goes back into the deck pays for each heart |
+| A pink heart with a number beside a portrait | A contract they have yet to put on a card, and how many points it is for |
+| A red cross and a 0 on a card | [Xoá Sổ](../game/skills.md#xoá-sổ) erased it: it is worth 0 and stays in this hand |
 | A card in pink and gold, or a violet back with a star | A [fake ace](../game/skills.md#biến-hình) |
 | A strip or two of yellow paper on a forehead | Talismans: for each of them somebody else decides one thing that this player does |
 | A heart beside a portrait | A crush. Only its owner sees it until it is out in the open |
@@ -55,6 +57,9 @@ flowchart LR
 | A grey, cracked portrait that smokes | [Tố Giác](../game/skills.md#tố-giác) has cancelled a skill of theirs. It costs them nothing more, and it is gone when they use a skill again or when the turn is over |
 | 27 → 13, or GIẢM NỬA SỐ NÚT over hidden cards | Only half of this hand counts, see [Quyết Đấu](../game/skills.md#quyết-đấu) |
 
+- **Marks on a card** can all be there at once, and the next card covers most of it. So each has its own place on the left side, which is never covered: from
+  the top the rank, or the note of what it was, then the hearts, the knot of Duyên and the points. The cross and its 0 lie under them in the middle, with a
+  part of both still to be seen, and the rainbow under everything.
 - **A new round** begins with its host. Their portrait comes to the middle, grows, is crowned, gets a joke, and goes back to
   its seat in the gold frame. Then everyone picks, and all four
   turn into the girl of their skill in the same flash, with its name beside them.
@@ -71,6 +76,11 @@ flowchart LR
 - **The crush's hand** (Chiếm Hữu) is held up in the middle for whoever swaps cards with it, over a darkened table, with BÀI
   CỦA, the name and the total. The others see nothing of that. Afterwards a pink beam joins the two portraits and says ĐỔI BÀI
   VỚI CRUSH!, and for everybody else the two hands cross the table and change places, whichever cards have really moved.
+- **A contract** (Giao Kèo): the two cards flash pink, HỢP ĐỒNG says for how many points, and a heart flies to the portrait of whoever holds it. From there it flies
+  to the card it is for, is slapped on, and only then do the points and the total change. When it is paid, a heart flies from one player to the other.
+  While somebody else decides about it with Quỷ Nhập, the heart hangs beside the one who signed. If they leave it, it sails away.
+- **Seeing the whole table** (Xoá Sổ): all cards turn over for whoever used it, one after another, and lie open until the choice is made. The others only see
+  that somebody is choosing.
 - **A lost crush:** −1 flies off the portrait in red, with CRUSH ƠI LÀ CRUSH!
 - **A duel** ([Khô Máu](../game/skills.md#khô-máu)) looks like a battle. Only the two players see the faces and the totals count
   up. For everybody else the cards stay face-down, and ĂN!, THUA or HÒA is all they get to read.

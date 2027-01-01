@@ -3,7 +3,7 @@ import { DEFAULT_RULES, HALF_LIMIT, type MinigameId, type PointReason, type Race
 import type { Trait } from '../../protocol/agents.ts';
 import type { EmoteId } from '../../protocol/messages.ts';
 
-const { duelPoints, echo, foldPoints, foresight, goad, heartbreak, helpedBonuses, loan, maxCards, minigameMs, minigamePoints, partyPoints, pressure, restock, robbery, stakes, stash, stealPoints, talismans, transformation, visions } = DEFAULT_RULES;
+const { dues, duelPoints, echo, foldPoints, foresight, goad, heartbreak, helpedBonuses, loan, maxCards, minigameMs, minigamePoints, partyPoints, pressure, restock, robbery, stakes, stash, stealPoints, talismans, transformation, visions } = DEFAULT_RULES;
 
 const any = (lines: readonly string[]): string => lines[Math.floor(Math.random() * lines.length)]!;
 
@@ -48,7 +48,7 @@ export const vi = {
     },
     hackNao: {
       name: 'Giao Kèo',
-      use: 'Lượt của bạn, giảm 1 lần dùng: chọn 2 người, mỗi người lật 1 lá cho cả bàn xem. Bạn chọn 1 trong 2 lá, lá đó được cộng X nút. X bằng chênh lệch điểm của hai lá đã lật. Lá A tính là 1, J Q K được tính là 11 12 13.',
+      use: `Lượt của bạn, giảm 1 lần dùng: chọn 2 người, mỗi người lật 1 lá. Bạn giữ chênh lệch điểm làm hợp đồng.\nTrong lượt này: dán hợp đồng lên 1 lá bất kỳ, chọn cộng hoặc trừ.\nKhi lá đó về chồng bài trong ván: người cầm nó cuối cùng nộp bạn ${dues} điểm.`,
       passive: null,
       shout: 'KÝ VÀO ĐÂY NÀO!',
       ask: () => 'Chọn 2 người để giao kèo',
@@ -145,11 +145,11 @@ export const vi = {
     },
     xoaSo: {
       name: 'Xoá Sổ',
-      use: 'Lượt của bạn, giảm 1 lần dùng: chọn 1 lá trên tay của bất kỳ ai. Tới hết ván lá đó được tính là 0 nút, nhưng vẫn là 1 lá khi đếm ngũ linh.',
+      use: 'Lượt của bạn, giảm 1 lần dùng: xem mọi lá bài trên bàn, sau đó chọn 1 lá để xoá. Tới hết ván lá đó được tính là 0 nút, không gì thay đổi được số nút đó và không kỹ năng nào lấy được lá đó ra khỏi tay người đang cầm. Lá đó vẫn là 1 lá khi đếm ngũ linh.',
       passive: null,
       shout: 'XOÁ SẠCH DỮ LIỆU!',
-      ask: () => 'Chọn 1 lá bất kỳ trên bàn để xoá về 0',
-      confirm: 'XOÁ LÁ NÀY',
+      ask: () => 'Xem mọi lá bài trên bàn, sau đó xoá 1 lá?',
+      confirm: 'XOÁ SỔ!',
     },
     bienHinh: {
       name: 'Biến Hình',
@@ -201,6 +201,7 @@ export const vi = {
     noTarget: 'Chưa dùng được lúc này',
     fewUses: 'Không đủ lần dùng',
     invincible: 'Xì bành vô địch, không kỹ năng nào đụng vào được',
+    erased: 'Lá đã bị xoá sổ thì không kỹ năng nào đụng vào được',
   } satisfies Record<SkillBlock, string>,
 
   /** For whoever hides behind another skill. */
@@ -300,7 +301,11 @@ export const vi = {
     cancel: 'HUỶ',
     snapshot: 'LƯU BÀI',
     reveal: 'LẬT LÁ NÀY',
-    boost: 'CỘNG LÁ NÀY',
+    erase: 'XOÁ LÁ NÀY',
+    /** Giao Kèo: a contract for so many points, next to a heart. Then the two ways it can go on a card. If it is worth nothing, there is only one. */
+    contract: (n: number) => `DÁN ${n} NÚT`,
+    plus: (n: number) => (n === 0 ? 'DÁN LÁ NÀY' : `CỘNG ${n}`),
+    minus: (n: number) => `TRỪ ${n}`,
     lend: 'CHO VAY LÁ NÀY',
     borrow: 'LẬT LÁ NÀY',
     pool: 'GÓP LÁ NÀY',
@@ -382,8 +387,14 @@ export const vi = {
     hostTurn: 'Bạn làm cái. Rút thêm, hoặc chọn một người để xét bài.',
     hostBattles: 'Bạn làm cái. Chọn một người để xét bài.',
     pickFoe: 'Chọn người để xét bài',
-    reveal: (who: string) => `${who} ép buộc giao kèo! Chọn 1 lá của bạn để lật`,
-    boost: (n: number) => `Chọn lá được cộng +${n}`,
+    reveal: (who: string) => `${who} ép buộc giao kèo! Chọn 1 lá của bạn để lật (A tính là 1, J Q K là 11 12 13)`,
+    /** Xoá Sổ, while every card on the table lies open for you. */
+    erase: 'Bạn đang thấy mọi lá bài trên bàn. Chọn 1 lá để xoá',
+    stick: (n: number) => (n === 0 ? 'Chọn 1 lá bất kỳ để dán hợp đồng' : `Chọn 1 lá bất kỳ để dán hợp đồng, sau đó chọn cộng hoặc trừ ${n} nút`),
+    /** The same for somebody else, with Quỷ Nhập. */
+    stickFor: (who: string, n: number) => `Dán hợp đồng của ${who} lên 1 lá bất kỳ${n === 0 ? '' : `, sau đó chọn cộng hoặc trừ ${n} nút`}. Bỏ qua thì hợp đồng bị huỷ`,
+    /** Instead of the usual line, or a contract would be forgotten. */
+    contracts: (amounts: readonly number[]) => `Bạn đang giữ hợp đồng ${amounts.join(' và ')} nút. Dán trước khi hết lượt!`,
     lend: `Chọn lá đem cho vay. Lá đó giảm ${loan} nút`,
     borrow: (who: string) => `${who} cho bạn vay ${loan} nút! Chọn 1 lá để lộ ra và nhận khoản vay`,
     pool: (who: string | null, again = false) => (who ? `${who} gọi vốn! Ủng hộ một lá nào${again ? ' (không được góp lại lá vừa nhận)' : ''}` : 'Chọn 1 lá của bạn để góp chung'),
@@ -433,6 +444,12 @@ export const vi = {
     lastLap: (n: number) => (n === 1 ? 'ĐỦ ĐIỂM RỒI! CÒN 1 VÁN CUỐI!' : `ĐỦ ĐIỂM RỒI! CÒN ${n} VÁN NỮA!`),
     champion: (name: string) => `${name} THẮNG!`,
     boosted: (n: number) => `+${n} NÚT!`,
+    signed: (n: number) => `HỢP ĐỒNG ${n} NÚT!`,
+    /** A contract on a card. */
+    stuck: (n: number) => (n === 0 ? 'DÍNH HỢP ĐỒNG!' : n > 0 ? `+${n} NÚT!` : `${n} NÚT!`),
+    /** Nobody has put it on a card. */
+    scrapped: 'HUỶ HỢP ĐỒNG!',
+    dues: 'NỘP TIỀN HỢP ĐỒNG!',
     lent: (n: number) => `-${n} NÚT`,
     cancelled: (skill: string) => `${skill} BỊ TỐ GIÁC!`,
     suspicious: 'KHOAN, CÓ GÌ ĐÓ SAI SAI...',
@@ -493,7 +510,10 @@ export const vi = {
     stashed: (whose: string, to: 'top' | 'bottom') => `1 lá của ${whose} bị úp ${to === 'top' ? 'lên đầu' : 'xuống đáy'} chồng bài`,
     moved: (from: string, to: string) => `Lá của ${from} bay sang ${to}`,
     swapped: (a: string, b: string) => `${a} tráo bài với ${b}`,
-    boosted: (who: string, n: number) => `1 lá của ${who} được +${n} nút`,
+    signed: (who: string, n: number) => `${who} giữ hợp đồng ${n} nút`,
+    stuck: (who: string, whose: string, n: number) => `${who} dán ${n > 0 ? `+${n}` : n} nút lên bài ${whose}`,
+    scrapped: (who: string, n: number) => `Hợp đồng ${n} nút của ${who} bị huỷ`,
+    dues: (from: string, to: string, n: number) => `${from} nộp ${to} ${n} điểm hợp đồng`,
     lent: (a: string, b: string, n: number) => `${a} cho ${b} vay ${n} nút`,
     pooled: (who: string) => `${who} góp mỗi người 1 lá`,
     took: (who: string, card: string) => `${who} lấy lá ${card}, còn lại chia đều`,
@@ -510,6 +530,7 @@ export const vi = {
     lost: (who: string, n: number) => `${who} -${n} điểm vì crush thua`,
     transformed: (who: string) => `1 lá của ${who} biến thành A ánh sao`,
     saw: (whom: string) => `Bạn đã xem bài của ${whom}`,
+    sawAll: 'Bạn đã xem bài của cả bàn',
     lastLap: (n: number) => `Có người đủ điểm rồi, còn ${n} ván nữa`,
     /** In front of what somebody else had them do. */
     forced: (by: string, deed: string) => `${by} ép ${deed}`,

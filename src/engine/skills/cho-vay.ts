@@ -14,14 +14,14 @@ export const choVay: Skill = {
     touches: ownHand,
     choices: (g) => {
       const { lentTo } = g.table.seats[g.me]!;
-      const seats = g.seats().filter((s) => s !== g.me && s !== lentTo && g.hand(s).length > 0);
+      const seats = g.seats().filter((s) => s !== g.me && s !== lentTo && g.loose(s).length > 0);
       return seats.length > 0 && lendable(g).length > 0 ? { kind: 'seats', seats, count: 1 } : null;
     },
     *run(g, choice) {
       const [borrower] = seatsIn(choice) as [number];
       const picks = yield* g.askEach([
         { seat: g.me, step: 'lend', choices: { kind: 'card', cards: cardIds(lendable(g)) }, blind: cardIds(g.hand()) },
-        { seat: borrower, step: 'borrow', choices: { kind: 'card', cards: cardIds(g.hand(borrower)) } },
+        { seat: borrower, step: 'borrow', choices: { kind: 'card', cards: cardIds(g.loose(borrower)) } },
       ]);
       const pair = picks.map(cardIn) as [number, number];
       const wereHidden = pair.filter((id) => !g.card(id).faceUp);

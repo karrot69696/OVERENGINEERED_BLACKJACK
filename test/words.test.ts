@@ -5,10 +5,11 @@ import { RULES } from '../src/client/i18n/rules.ts';
 import { vi } from '../src/client/i18n/vi.ts';
 import { LANGUAGES, MAX_TRAITS, TRAITS, type AgentCard } from '../src/protocol/agents.ts';
 import { blurts } from '../src/server/agent/blurts.ts';
+import { aimOf } from '../src/server/agent/moves.ts';
 import { personaOf, reminderOf, TRAIT_GUIDE } from '../src/server/agent/persona.ts';
 import { briefingText, findSkill, newsText, rulesText, skillText } from '../src/server/agent/words.ts';
 import type { Briefing } from '../src/server/room-core.ts';
-import { cards, hand, pickSeat, rig, show, skill, swap } from './helpers.ts';
+import { cards, hand, pickCard, pickSeat, rig, show, skill, swap } from './helpers.ts';
 import { World, type Agent } from './world.ts';
 
 const BROKEN = /undefined|null|NaN|\[object|=>/;
@@ -82,10 +83,10 @@ it('adds up what is left without a card, and says how many cards cannot go any m
 it('adds up for the third card of Tố Giác too, but not where a card only changes hands', () => {
   const police = sitDown({ hands: ['KC QD', 'TS 8S', 'TH 9S', '9C 8C'], next: '2D', skills: ['batBai', 'hackNao', 'traHang', 'traHang'] });
   expect(police.read()).toMatch(/1\. K♣ .*, leaves 12 \(below 16, non\)\n2\. Q♦ .*, leaves 12 \(below 16, non\)\n3\. 2♦ .*, leaves 20\n/);
-  const eraser = sitDown({ hands: ['KC QD', 'TS 8S', 'TH 9S', '9C 8C'], skills: ['xoaSo', 'hackNao', 'traHang', 'traHang'] });
-  eraser.choose(/Xoá Sổ/);
-  expect(eraser.read()).toContain('4. K♣ of yours, card 1\n');
-  expect(eraser.read()).not.toContain('leaves');
+  const star = sitDown({ hands: ['KC QD', 'TS 8S', 'TH 9S', '9C 8C'], skills: ['bienHinh', 'hackNao', 'traHang', 'traHang'] });
+  star.choose(/Biến Hình on a card/);
+  expect(star.read()).toContain('. K♣ of yours, card 1');
+  expect(star.read()).not.toContain('leaves');
 });
 
 it('says when a hand only looks as if it pays, and why, to whoever may know', () => {
@@ -231,22 +232,90 @@ it('reminds whoever holds a Ngũ linh that it can still lose, in the words of th
 });
 
 it('asks for the card only once a skill for any card on the table is going to be used', () => {
-  const { w, agent, read, choose } = sitDown({ hands: ['KC QD', 'TS 8S', 'TH 9S', '9C 8C'], next: '2D', skills: ['xoaSo', 'hackNao', 'traHang', 'traHang'] });
-  const short = /\n1\. RÚT: .*\n2\. DẰN: .*\n3\. use Xoá Sổ on a card: then you get the list of cards to choose from(\n\(Stay in character.*)?$/;
+  const { w, agent, read, choose } = sitDown({ hands: ['KC QD', 'TS 8S', 'TH 9S', '9C 8C'], next: '2D', skills: ['latKeo', 'hackNao', 'traHang', 'traHang'] });
+  const short = /\n1\. RÚT: .*\n2\. DẰN: .*\n3\. use Đoạt Mệnh on a card: then you get the list of cards to choose from(\n\(Stay in character.*)?$/;
   expect(read()).toMatch(short);
   w.call(agent, { play: { ask: agent.last.ask!.id, answer: 3 } });
   expect(agent.snag).toBe('illegal'); // it has not seen that card on a list yet
   for (let i = 0; i < 2; i++) {
     w.call(agent, { play: { ask: agent.last.ask!.id, answer: 2 } }); // twice, as if the first answer had got lost
     expect(agent.snag).toBeNull();
-    expect(read()).toMatch(/\n1\. RÚT: .*\n2\. DẰN: .*\nOr use Xoá Sổ on one of these:\n4\. K♣ of yours, card 1\n5\. Q♦ of yours, card 2\n6\. \? of an, card 1\n/);
-    expect(read().match(/^\d+\. /gm)).toHaveLength(2 + 8);
+    expect(read()).toMatch(/\n1\. RÚT: .*\n2\. DẰN: .*\n3\. use Đoạt Mệnh on a card: the cards are listed below\nOr use Đoạt Mệnh on one of these:\n4\. \? of an, card 1\n5\. \? of an, card 2\n6\. \? of binh, card 1\n/);
+    expect(read().match(/^\d+\. /gm)).toHaveLength(3 + 6);
   }
   choose(/RÚT/); // it may still think better of it
   expect(read()).toMatch(short);
-  choose(/Xoá Sổ/);
+  choose(/Đoạt Mệnh/);
   choose(/\? of binh, card 2/);
-  expect(w.truth(0).seats[2]!.hand[1]!.zero).toBe(true);
+  expect(w.truth(0).seats[2]!.hand).toHaveLength(1);
+});
+
+it('lists the cards for a contract once an AI wants to use it, and no number ever changes what it means', () => {
+  const { w, agent, read, choose } = sitDown({ hands: ['TC 2H', 'TS 8S', 'TH 9S', '9C KC'], skills: ['hackNao', 'traHang', 'traHang', 'traHang'] });
+  const first = (seat: Seat) => w.truth(0).seats[seat]!.hand[0]!.id;
+  const sign = (who: RegExp, other: string, seat: Seat): void => {
+    choose(who);
+    choose(/2♥/);
+    w.answer(other, { do: 'pick', choice: { kind: 'card', card: first(seat) } });
+    w.call(agent);
+  };
+  sign(/Giao Kèo: yourself and an$/, 'an', 1);
+  expect(read()).toMatch(/YOU, Claude: .*holds a contract \(Giao Kèo\) for 8, not on a card yet/);
+  sign(/Giao Kèo: yourself and binh$/, 'binh', 2);
+  const before = agent.last.moves;
+  expect(before.slice(-2)).toEqual([{ do: 'aim', what: 0 }, { do: 'aim', what: 1 }]);
+  expect(read()).toMatch(/\n3\. put your contract for 8, the first one, on a card: then you get the list of cards to choose from\n4\. put your contract for 8, the second one, on a card: then /);
+  expect(read()).toContain('Whoever holds the card when it goes back into the deck pays you 1 point. No card counts below 0.)');
+  choose(/the second one/);
+  const second = agent.last.moves;
+  expect(second.slice(0, before.length)).toEqual(before);
+  expect(second).toHaveLength(before.length + 8 * 2);
+  choose(/the first one/);
+  expect(agent.last.moves.slice(0, second.length)).toEqual(second);
+  expect(agent.last.moves).toHaveLength(before.length + 2 * 8 * 2);
+  expect(read()).toMatch(/\nOr put your contract for 8, the second one, on one of these:\n5\. \+8 on 10♣ of yours, card 1, leaves you with 20\n6\. -8 on 10♣ of yours, card 1, leaves you with 4 \(below 16, non\)\n/);
+  choose(/\+8 on 2♥ of yours/);
+  expect(w.truth(0).seats[0]).toMatchObject({ contracts: [8], hand: [{ bonus: 0 }, { bonus: 8, deals: [0] }] });
+  expect(read()).toMatch(/YOU, Claude: .*2♥\(\+8, contract\) = 20/);
+  expect(agent.last.moves.filter((m) => m.do === 'aim')).toEqual([{ do: 'aim', what: 0 }]); // a new question, and nothing is open
+});
+
+it('shows an AI with Xoá Sổ the whole table, and what every card would leave behind', () => {
+  const { read, choose } = sitDown({ hands: ['TC 2H', 'TS 8S', 'TH 9S', '9C KC'], skills: ['xoaSo', 'hackNao', 'traHang', 'traHang'] });
+  choose(/Xoá Sổ: look at every card/);
+  expect(read()).toMatch(/\n- You see every card on the table\. an: 10♠ 8♠; binh: 10♥ 9♠; .*: 9♣ K♣\n/);
+  expect(read()).toMatch(/\n5\. 10♥ of binh, card 1, leaves binh with 9 \(below 16, non\)\n/);
+  choose(/10♥ of binh/);
+  expect(read()).toMatch(/binh \(person\): .*10♥\(erased: counts 0, and stays as it is\) 9♠ = 9/);
+});
+
+it('lets an AI with Quỷ Nhập put a contract on a card for somebody else, and says whose it is', () => {
+  const { w, agent, read, choose } = sitDown({ hands: ['TC 8C', 'TS 8S', 'TH 9S', '9C KC'], skills: ['quyNhap', 'hackNao', 'traHang', 'traHang'] });
+  choose(/Quỷ Nhập: an$/), choose(/DẰN/);
+  w.call(agent);
+  choose(/skill/);
+  choose(/yourself and binh/);
+  choose(/8♣ of yours/);
+  w.answer('binh', pickCard(w.truth(2).seats[2]!.hand.find((c) => c.face!.rank === 10)!.id));
+  w.call(agent);
+  expect(read()).toContain('"Dán hợp đồng của an lên 1 lá bất kỳ, sau đó chọn cộng hoặc trừ 2 nút. Bỏ qua thì hợp đồng bị huỷ"');
+  expect(read()).toMatch(/\n1\. \+2 on 10♣ of yours, card 1, leaves you with 20\n2\. -2 on 10♣ of yours, card 1, leaves you with 16\n/);
+  expect(read()).toMatch(/\n\d+\. none: then the contract is gone\n\(You decide this for an, and it is the only chance\. Whoever holds the card when it goes back into the deck pays an 1 point, and not you\./);
+  expect(read()).toMatch(/\[1\] an .*holds a contract \(Giao Kèo\) for 2, not on a card yet/);
+  choose(/\+2 on 10♣ of yours/);
+  expect(w.truth(0).seats[0]!.hand[0]).toMatchObject({ bonus: 2, deals: [1] });
+  w.answer('an', { do: 'stand' }); // now there is something to decide again
+  expect(read()).toMatch(/Claude ép an dán \+2 nút lên bài Claude/);
+});
+
+it('tells an AI that decides Xoá Sổ for somebody else whose total each card would change', () => {
+  const { w, agent, read, choose } = sitDown({ hands: ['TC 8C', 'TS 8S', 'TH 9S', '9C KC'], skills: ['quyNhap', 'xoaSo', 'traHang', 'traHang'] });
+  choose(/Quỷ Nhập.*: an\b/);
+  choose(/DẰN/);
+  w.call(agent);
+  choose(/skill/);
+  expect(read()).toMatch(/\n1\. 10♣ of yours, card 1, leaves you with 8 \(below 16, non\)\n2\. 8♣ of yours, card 2, leaves you with 10 /);
+  expect(read()).not.toMatch(/\n\d+\. .* of an, .*leaves/); // what an holds is not known
 });
 
 it('explains a skill once in a match, and after that says where to look', () => {
@@ -658,14 +727,15 @@ describe('when an AI may talk', () => {
     const { w, agent, read, full, choose } = sitDown({ hands: ['TC 2H', 'TS 8S', 'TH 9S', '9C 8C'], next: '3D 4D', skills: ['latKeo', 'xoaSo', 'traHang', 'traHang'] });
     choose(/DẰN/);
     const [card] = w.truth(0).seats[0]!.hand;
-    w.answer('an', { do: 'skill', choice: { kind: 'card', card: card!.id } });
+    w.answer('an', { do: 'skill', choice: { kind: 'mode', mode: 'erase' } });
+    w.answer('an', { do: 'pick', choice: { kind: 'card', card: card!.id } });
     w.answer('an', { do: 'hit' });
     expect(agent.last.ask).toMatchObject({ kind: 'react', skill: 'latKeo' });
     expect(agent.last.talk).toBe(true); // even with a pass
     choose(/BỎ QUA: /, 'ác vậy');
     w.answer('an', { do: 'hit' });
-    expect(agent.last.talk).toEqual([0, 1]); // now only with a swap
-    expect(full()).toMatch(/\n1\. .* \[can talk\]\n2\. .* \[can talk\]\n3\. BỎ QUA: do nothing\n4\. BỎ QUA for the whole turn: [^[]*$/);
+    expect(agent.last.talk).toEqual([0]); // now only with a swap, and not for the erased one
+    expect(full()).toMatch(/\n1\. .* \[can talk\]\n2\. BỎ QUA: do nothing\n3\. BỎ QUA for the whole turn: [^[]*$/);
     expect(full()).toContain(SOME);
 
   });
@@ -746,10 +816,9 @@ it.each([1, 2, 3])('puts whole matches into words, without a gap and without a s
     }
     if ('choice' in wish && wish.choice.kind === 'seats') wish.choice.seats.sort();
     const numbered = text.slice(text.indexOf(`QUESTION ${ask.id}`)).split('\n').filter((l) => /^\d+\. /.test(l));
-    const aim = moves.findIndex((one) => one.do === 'aim');
+    const aim = moves.findIndex((one) => one.do === 'aim' && one.what === aimOf(wish as TableAnswer));
     const listed = moves.findIndex((one) => JSON.stringify(one) === JSON.stringify(wish));
-    // Once the cards are listed, the line above them has no number.
-    expect(numbered.map((l) => Number.parseInt(l, 10))).toEqual(moves.flatMap((_, n) => (n === aim && n < moves.length - 1 ? [] : n + 1)));
+    expect(numbered.map((l) => Number.parseInt(l, 10))).toEqual(moves.map((_, n) => n + 1));
     expect(new Set(numbered.map((l) => l.replace(/^\d+\. /, ''))).size).toBe(numbered.length); // no two that read the same
     w.call(agent, { play: { ask: ask.id, answer: listed >= 0 ? listed : aim } });
     expect(agent.snag).toBeNull();

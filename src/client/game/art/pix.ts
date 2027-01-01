@@ -123,3 +123,14 @@ export function hash(text: string): number {
   for (const c of text) h = Math.imul(h ^ c.codePointAt(0)!, 16777619);
   return (h ^ (h >>> 13)) >>> 0;
 }
+
+const DIGITS: Record<string, string[]> = {
+  0: ['###', '#.#', '#.#', '#.#', '###'], 1: ['.#.', '##.', '.#.', '.#.', '###'], 2: ['###', '..#', '###', '#..', '###'],
+  3: ['###', '..#', '.##', '..#', '###'], 4: ['#.#', '#.#', '###', '..#', '..#'], 5: ['###', '#..', '###', '..#', '###'],
+  6: ['###', '#..', '###', '#.#', '###'], 7: ['###', '..#', '.#.', '.#.', '.#.'], 8: ['###', '#.#', '###', '#.#', '###'],
+  9: ['###', '#.#', '###', '..#', '###'],
+};
+/** Small numbers, three pixels wide. */
+export function digits(p: Pix, x: number, y: number, n: number, colour: string): void {
+  [...String(n)].forEach((d, i) => p.bitmap(x + i * 4, y, DIGITS[d]!, colour));
+}

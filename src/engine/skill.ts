@@ -43,6 +43,8 @@ export interface Question {
   blind?: number[];
   /** Whom it is about, when that is somebody other than the one who asks. */
   target?: Seat;
+  /** The card stays as it is and where it is, so one that Xoá Sổ has erased will do. */
+  inPlace?: true;
 }
 
 /**
@@ -65,6 +67,8 @@ export interface Ctx {
   readonly rules: Readonly<Rules>;
   readonly uses: number;
   hand(seat?: Seat): readonly KnownCard[];
+  /** The cards of a hand that a skill can still move or change. Not those that Xoá Sổ has erased. */
+  loose(seat?: Seat): readonly KnownCard[];
   value(seat?: Seat): number;
   card(cardId: number): KnownCard;
   holderOf(cardId: number): Seat | null;
@@ -93,7 +97,10 @@ export interface Ctx {
   steal(cardId: number): void;
   reveal(cardIds: readonly number[], reason: RevealReason): void;
   hide(cardIds: readonly number[]): void;
-  boost(cardId: number, amount: number): void;
+  /** The owner holds a contract for so many points, until they put it on a card or until their turn is over. The engine sees to both. */
+  sign(amount: number): void;
+  /** If somebody else decides for the owner, they put the new contract on a card now, or it is gone. */
+  stickFor(): Flow;
   /** Moves points from one of the owner's cards to somebody else's. */
   lend(myCardId: number, theirCardId: number, amount: number): void;
   /** Puts cards face-down in the middle, where only the owner sees them. */
@@ -104,6 +111,8 @@ export interface Ctx {
   peekCard(cardId: number): void;
   /** Every card in somebody's hand, for the owner. */
   peekHand(seat: Seat): void;
+  /** And in everybody's. */
+  peekTable(): void;
   /** Shows the owner the top of the deck, and waits until they have seen enough. */
   peekDeck(count: number): Flow;
   gainUses(amount: number): void;
@@ -138,8 +147,8 @@ export interface Ctx {
   /** The owner loses points, as far as they have any. */
   lose(amount: number, reason: 'crush'): void;
   haunt(target: Seat, count: number): void;
-  /** Strikes a card out: worth nothing from now on. */
-  strikeOut(cardId: number): void;
+  /** Xoá Sổ: worth nothing from now on, and nothing moves it or changes it any more. */
+  erase(cardId: number): void;
   addFake(target: Seat): void;
   /** Makes a fake ace out of a card that is there already. */
   transform(cardId: number): void;
@@ -172,7 +181,7 @@ export interface Change<V extends Watched> {
 
 /**
  * Whose hands a skill changes that are not among its choices. While one of them has a Xì bành, it cannot be used. What is among the choices needs nothing:
- * the engine takes a Xì bành off every list, see `#reachable` in match.ts.
+ * the engine takes a Xì bành off every list, and every erased card, see `#reachable` in match.ts.
  */
 type Touches = (g: Ctx) => readonly Seat[];
 export const ownHand: Touches = (g) => [g.me];

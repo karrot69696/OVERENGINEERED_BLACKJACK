@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { foreseen, MINIGAME_IDS, Match, timeoutAnswer, viewOf, type SkillId } from '../src/engine/index.ts';
 import {
-  askFor, battle, cardId, events, gains, hand, hit, kinds, pass, pickCard, pickMode, pickSeat, points, rig, say, show, skill, stand,
+  askFor, battle, cardId, deal, erase, events, gains, hand, hit, kinds, pass, pickCard, pickMode, pickSeat, points, rig, say, show, skill, stand,
 } from './helpers.ts';
 
 const uses = (m: ReturnType<typeof rig>, seat: number): number => m.table.seats[seat]!.uses;
@@ -69,47 +69,6 @@ describe('Giả Kim Thuật', () => {
     expect(askFor(m, 3)).toMatchObject({ skill: { blocked: 'noTarget' } });
     say(m, 3, battle(0));
     expect(points(m)).toEqual([2, 0, 0, 0]);
-  });
-});
-
-describe('Giao Kèo', () => {
-  const setup = () => rig({ hands: ['TS 8S', 'KH 3H', 'TD 4D', 'TC 9C'], skills: ['traHang', 'hackNao', 'latKeo', 'beLai'] });
-
-  it('asks both players at once, shows the table, then boosts one card by the gap', () => {
-    const m = setup();
-    say(m, 0, stand);
-    say(m, 1, skill([1, 3]));
-    expect(m.asks.map((a) => [a.seat, a.kind])).toEqual([[1, 'pick'], [3, 'pick']]);
-    m.takeOutput();
-    say(m, 3, pickCard(cardId(m, 3, '9C')));
-    expect(kinds(m)).toEqual([]); // nothing is shown until both have chosen
-    say(m, 1, pickCard(cardId(m, 1, '3H')));
-    expect(askFor(m, 1)).toMatchObject({ step: 'boost' });
-    expect(m.table.seats[3]!.hand.map((c) => c.faceUp)).toEqual([false, true]);
-    say(m, 1, pickCard(cardId(m, 3, '9C')));
-    expect(m.table.seats[3]!.hand[1]).toMatchObject({ bonus: 6, faceUp: false });
-    expect(uses(m, 1)).toBe(1);
-  });
-
-  it('uses raw ranks plus earlier boosts, so boosts snowball', () => {
-    const m = setup();
-    say(m, 0, stand);
-    for (const [mine, theirs, gap] of [['KH', '9C', 4], ['KH', '9C', 8]] as const) {
-      say(m, 1, skill([1, 3]));
-      say(m, 1, pickCard(cardId(m, 1, mine)));
-      say(m, 3, pickCard(cardId(m, 3, theirs)));
-      const before = m.table.seats[1]!.hand[0]!.bonus;
-      say(m, 1, pickCard(cardId(m, 1, 'KH')));
-      expect(m.table.seats[1]!.hand[0]!.bonus - before).toBe(gap);
-    }
-    expect(askFor(m, 1)).toMatchObject({ skill: { blocked: 'noUses' } });
-  });
-
-  it('needs two different players', () => {
-    const m = setup();
-    say(m, 0, stand);
-    expect(m.submit(askFor(m, 1).id, skill([1, 1]))).toBe(false);
-    expect(m.submit(askFor(m, 1).id, skill([1]))).toBe(false);
   });
 });
 
@@ -1250,7 +1209,7 @@ describe('a dealt xì dách', () => {
 
   it.each<[string, SkillId, string, (m: Match) => void, { left: string; foeValue: number; young: number[] }]>([
     ['robbed', 'latKeo', '', (m) => say(m, 1, skill(theirs(m, 'AS'))), { left: 'KS', foeValue: 10, young: [0] }],
-    ['struck out', 'xoaSo', '', (m) => say(m, 1, skill(theirs(m, 'KS'))), { left: 'AS KS', foeValue: 11, young: [0] }],
+    ['struck out', 'xoaSo', '', (m) => erase(m, 1, theirs(m, 'KS')), { left: 'AS KS', foeValue: 11, young: [0] }],
     ['hidden in the deck', 'gatGio', '', (m) => (say(m, 1, skill(theirs(m, 'AS'))), say(m, 1, pickMode('top'))), { left: 'KS', foeValue: 10, young: [0] }],
     [
       'pooled', 'daoLua', '',
@@ -1269,12 +1228,7 @@ describe('a dealt xì dách', () => {
     ],
     [
       'boosted over 21', 'hackNao', '',
-      (m) => {
-        say(m, 1, skill([0, 1]));
-        say(m, 0, pickCard(theirs(m, 'KS')));
-        say(m, 1, pickCard(cardId(m, 1, '2H')));
-        say(m, 1, pickCard(theirs(m, 'KS')));
-      },
+      (m) => deal(m, 1, [[0, 'KS'], [1, '2H']], theirs(m, 'KS')),
       { left: 'AS KS', foeValue: 22, young: [] },
     ],
     [

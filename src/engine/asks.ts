@@ -15,7 +15,9 @@ export type ChoiceSpec =
   /** Cards of one hand for as many of another. */
   | { kind: 'swap'; mine: number[]; theirs: number[] }
   /** Points to add to one of these hands, and to take off one of them. */
-  | { kind: 'tags'; seats: Seat[]; amount: number };
+  | { kind: 'tags'; seats: Seat[]; amount: number }
+  /** A contract for so many points, to put on one of these cards. */
+  | { kind: 'contract'; cards: number[]; amount: number };
 
 export type Choice =
   | { kind: 'card'; card: number }
@@ -31,10 +33,12 @@ export type Choice =
   /** As many of the one as of the other, pair by pair. */
   | { kind: 'swap'; give: number[]; take: number[] }
   /** Either of them can stay unused. */
-  | { kind: 'tags'; plus: Seat | null; minus: Seat | null };
+  | { kind: 'tags'; plus: Seat | null; minus: Seat | null }
+  /** For more points or for fewer. */
+  | { kind: 'contract'; card: number; plus: boolean };
 
-/** 'invincible': there would be something to choose, if a Xì bành could be touched. */
-export type SkillBlock = 'reactiveOnly' | 'automatic' | 'noUses' | 'fewUses' | 'noTarget' | 'invincible';
+/** 'invincible' and 'erased': there would be something to choose, if a Xì bành could be touched, or a card that Xoá Sổ has erased. */
+export type SkillBlock = 'reactiveOnly' | 'automatic' | 'noUses' | 'fewUses' | 'noTarget' | 'invincible' | 'erased';
 
 /** Before the cards are dealt: which skill to play this round with. Nobody else is offered any of these. */
 export interface DraftAsk {
@@ -55,6 +59,8 @@ export interface ActionAsk {
   stand: boolean;
   battle: Seat[];
   skill: { choices: ChoiceSpec } | { blocked: SkillBlock };
+  /** Giao Kèo: the contracts they hold, and the cards that one can go on. That is free, and not a use of the skill. */
+  contracts?: { amounts: number[]; cards: number[] };
 }
 
 /** Something happened that your skill can respond to. Passing is always allowed. */
@@ -99,7 +105,8 @@ export interface PickAsk {
 
 export type PickStep =
   | 'reveal' // Giao Kèo: a card to show
-  | 'boost' // Giao Kèo: which of the two gets stronger
+  | 'stick' // Giao Kèo, when Quỷ Nhập made somebody use it: where the new contract goes
+  | 'erase' // Xoá Sổ: the card to erase, out of every card on the table
   | 'lend' // Nợ Máu: the card that gives
   | 'borrow' // Nợ Máu: the card that gets
   | 'pool' // Lừa Đảo: a card to put in
@@ -157,6 +164,8 @@ export type TableAnswer =
   | { do: 'stand' }
   | { do: 'battle'; seat: Seat }
   | { do: 'skill'; choice: Choice }
+  /** Giao Kèo: the contract with this number goes on a card, for more points or for fewer. */
+  | { do: 'stick'; contract: number; card: number; plus: boolean }
   | { do: 'pick'; choice: Choice }
   | { do: 'pass' };
 export type Answer = TableAnswer | { do: 'score'; score: number };
@@ -165,6 +174,8 @@ export function choiceFits(spec: ChoiceSpec, choice: Choice): boolean {
   switch (spec.kind) {
     case 'card':
       return choice.kind === 'card' && spec.cards.includes(choice.card);
+    case 'contract':
+      return choice.kind === 'contract' && spec.cards.includes(choice.card);
     case 'mode':
       return choice.kind === 'mode' && spec.modes.includes(choice.mode);
     case 'target':
@@ -209,6 +220,8 @@ export function isLegal(ask: Ask, answer: Answer): boolean {
         return ask.battle.includes(answer.seat);
       case 'skill':
         return 'choices' in ask.skill && choiceFits(ask.skill.choices, answer.choice);
+      case 'stick':
+        return ask.contracts?.amounts[answer.contract] !== undefined && ask.contracts.cards.includes(answer.card);
       default:
         return false;
     }
@@ -240,6 +253,8 @@ export function randomChoice(spec: ChoiceSpec, random: () => number): Choice {
   switch (spec.kind) {
     case 'card':
       return { kind: 'card', card: pick(spec.cards) };
+    case 'contract':
+      return { kind: 'contract', card: pick(spec.cards), plus: spec.amount === 0 || random() < 0.5 };
     case 'mode':
       return { kind: 'mode', mode: pick(spec.modes) };
     case 'target': {

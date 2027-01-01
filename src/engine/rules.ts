@@ -41,6 +41,8 @@ export interface Rules {
   foresight: number;
   /** Nút that Nợ Máu moves from one card to another. */
   loan: number;
+  /** Giao Kèo: what the last holder of a card pays for every contract on it, when it goes back into the deck. */
+  dues: number;
   /** Chiếm Hữu: what it costs you when your crush loses to the host. */
   heartbreak: number;
   /** Quỷ Nhập: so many talismans at once, and the uses it gets back for the first hit it forces in a turn, if that does not put them over 21. */
@@ -120,6 +122,7 @@ export const DEFAULT_RULES: Rules = {
   restock: { player: 1, host: 2 }, // so a host has five uses in all
   foresight: 3,
   loan: 3,
+  dues: 1,
   heartbreak: 1,
   talismans: 2,
   goad: 1,

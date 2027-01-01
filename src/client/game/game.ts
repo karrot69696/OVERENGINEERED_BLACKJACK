@@ -515,8 +515,9 @@ export class Game {
 
   /** The hand and the top of the deck, the way they would be after these swaps. */
   #preview(swaps: Swaps): Preview {
+    const { seat } = swaps;
     const { seats } = this.#table!;
-    const cards = [swaps.seat, ...(swaps.other === null ? [] : [swaps.other])].flatMap((seat) => seats[seat]!.hand);
+    const cards = [seat, ...(swaps.other === null ? [] : [swaps.other])].flatMap((seat) => seats[seat]!.hand);
     const lying = (zone: Zone): TableCard[] => swaps.slots.flatMap(({ zone: z, holds }): TableCard[] => {
       if (z !== zone || !holds) return [];
       return 'card' in holds ? cards.filter((c) => c.id === holds.card) : [{ id: -1 - holds.index, face: this.#peek?.[holds.index] ?? null, bonus: 0, faceUp: false }];
@@ -524,7 +525,7 @@ export class Game {
     const held = this.#peek?.length ?? 0;
     return {
       swaps,
-      hand: lying('hand'),
+      hand: [...lying('hand'), ...seats[seat]!.hand.filter((c) => c.zero)], // what is erased stays out of it
       // A false one leaves a gap.
       foresight: swaps.other === null ? [...lying('top').filter((c) => !c.fake).map((c) => c.face), ...this.#foresight.slice(held)] : this.#foresight,
     };
@@ -554,6 +555,7 @@ export class Game {
       swaps: preview?.swaps ?? null,
       clocks: this.#clocks,
       tempted: this.#controls.trying === 'latKeo' ? you : null, // nobody else sees that you are choosing
+      sees: this.#controls.sees,
       contest: this.#contest,
     });
     this.view.set({

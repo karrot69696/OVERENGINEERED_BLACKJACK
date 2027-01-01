@@ -62,7 +62,7 @@ import { durationOf, NETWORK_GRACE, TURN_LIMIT, TURN_REST } from '../protocol/pa
 import { PORTRAIT_IDS } from '../protocol/portraits.ts';
 import { blurts } from './agent/blurts.ts';
 import { remember, stirs, whoAnswers, type Deed } from './agent/hearing.ts';
-import { isLoud, movesFor, topicsOf, type Move, type Topic } from './agent/moves.ts';
+import { isLoud, movesFor, topicsOf, type Aim, type Move, type Topic } from './agent/moves.ts';
 
 /** A dropped player gets this long to come back before a bot plays for them. */
 export const AWAY_GRACE = 7_000;
@@ -123,8 +123,8 @@ interface Desk {
   urgent: boolean;
   /** What it need not be told again in this match, and in which round it was last told who it is. */
   read?: { round: number; topics: Topic[] };
-  /** The question in which it has said that it will use its skill, see `movesFor`. */
-  aiming?: number;
+  /** The question in which it has said that it will use its skill or a contract, and which of them, see `movesFor`. */
+  aiming?: { ask: number; aimed: Aim[] };
   /** How many lines it has said in this turn. `cue`: something has happened to it since the last one. `owed`: a person is waiting for its answer. */
   talk?: { said: number; cue: boolean; owed: boolean };
 }
@@ -448,7 +448,7 @@ export class RoomCore {
     if (start) attempt(this.#leader() === member && !this.state.match && (this.#start(now), true), 'notLeader');
     if (play) {
       if (move?.do === 'mute') member.autoPass = true; // the same as the switch that people have
-      if (move?.do === 'aim') [desk.aiming, changed] = [play.ask, true];
+      if (move?.do === 'aim') [desk.aiming, changed] = [{ ask: play.ask, aimed: [...new Set([...this.#aimed(desk, play.ask), move.what])] }, true];
       else attempt(move !== null && this.#answer(ask!, move.do === 'mute' ? { do: 'pass' } : move, now), ask?.id === play.ask ? 'illegal' : 'tooLate');
     }
     if (leave) {
@@ -463,7 +463,11 @@ export class RoomCore {
   }
 
   #movesFor({ desk }: Member, ask: NonNullable<Briefing['ask']>): Move[] {
-    return movesFor(ask, this.#match!.table.seats[ask.seat]!.hand, desk!.aiming === ask.id);
+    return movesFor(ask, this.#match!.table.seats[ask.seat]!.hand, this.#aimed(desk!, ask.id));
+  }
+
+  #aimed({ aiming }: Desk, ask: number): readonly Aim[] {
+    return aiming?.ask === ask ? aiming.aimed : [];
   }
 
   #talkOf({ talk }: Desk): NonNullable<Desk['talk']> {

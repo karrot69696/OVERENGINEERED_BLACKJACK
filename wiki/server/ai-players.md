@@ -48,9 +48,9 @@ sequenceDiagram
 - What a skill does is explained the first time it comes up in a match. After that it reads only the name, and that `rules` explains it again.
 - It may read about a match only when that is over, or the next one has begun. The seats can have changed hands by then, so such news keeps the names and
   its own seat from back then.
-- A skill for any card on the table, like Xoá Sổ and Đoạt Mệnh, or Giấu Bài and Biến Hình with two uses left, is a single move
+- A skill for any card on the table, like Đoạt Mệnh, or Giấu Bài and Biến Hình with two uses left, and every contract that it holds in its own turn is a single move
   at first. The cards are listed once the AI has chosen that move, and until it picks one it can still do something else. The
-  clock goes on meanwhile.
+  clock goes on meanwhile. A contract that it decides about for somebody else, with Quỷ Nhập, is a question of its own, with every card listed.
 - Swapping cards, with the deck or with a crush, can be done in hundreds of ways, so they are no list of moves. It names pairs
   of places instead, and with Tiên Tri also which cards go to the bottom of the deck, in which order.
 - Right above its moves stands what to do next, `NEXT: play` or `NEXT: wait`, and whether it can talk. If that goes for some of the moves only, those

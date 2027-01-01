@@ -27,7 +27,7 @@ export const faceKey = (f: Face): string => `${f.rank}${f.suit}`;
 export interface Played {
   face: Face;
   bonus: number;
-  /** Struck out by Xoá Sổ: worth nothing, whatever is added to it. */
+  /** Erased by Xoá Sổ: worth nothing until the round is over, whatever is added to it. */
   zero?: true;
   /** Made by Biến Hình: an ace that is not from the deck and never goes there. */
   fake?: true;
@@ -43,12 +43,14 @@ export interface Played {
 export function handValue(cards: readonly Played[], limit = BUST_OVER): number {
   let fixed = 0;
   let aces = 0;
+  let weak: number[] | null = null;
   for (const { face, bonus, zero } of cards) {
     if (zero) continue;
-    if (face.rank === 1) aces++;
-    else fixed += Math.min(face.rank, 10);
-    fixed += bonus;
+    if (face.rank !== 1) fixed += Math.max(0, Math.min(face.rank, 10) + bonus);
+    else if (bonus < -1) (weak ??= []).push(bonus);
+    else [aces, fixed] = [aces + 1, fixed + bonus];
   }
+  if (weak) return withWeakAces(fixed, aces, weak, limit);
   let best = fixed + aces;
   for (let elevens = 0; elevens <= aces; elevens++) {
     for (let tens = 0; tens <= aces - elevens; tens++) {
@@ -57,6 +59,14 @@ export function handValue(cards: readonly Played[], limit = BUST_OVER): number {
     }
   }
   return best;
+}
+
+/** So much has been taken off some of the aces that they cannot count as 1 and all of it. No card is worth less than nothing. */
+function withWeakAces(fixed: number, aces: number, weak: readonly number[], limit: number): number {
+  let totals = [fixed];
+  for (const bonus of [...Array<number>(aces).fill(0), ...weak]) totals = [...new Set(totals.flatMap((n) => [11, 10, 1].map((ace) => n + Math.max(0, ace + bonus))))];
+  const fit = totals.filter((n) => n <= limit);
+  return fit.length > 0 ? Math.max(...fit) : Math.min(...totals);
 }
 
 /** The highest total whose half, rounded down, is not bust. */
@@ -71,11 +81,11 @@ export function battleValue(cards: readonly Played[], halved: boolean): { value:
   return { value: halved ? Math.floor(total / 2) : total, total };
 }
 
-/** One card on its own, with J, Q and K as 10. */
-export const cardValue = ({ face, bonus, zero }: Played, ace: 1 | 11): number => (zero ? 0 : (face.rank === 1 ? ace : Math.min(face.rank, 10)) + bonus);
+/** One card on its own, with J, Q and K as 10. However much is taken off it, it never goes below 0. */
+export const cardValue = ({ face, bonus, zero }: Played, ace: 1 | 11): number => (zero ? 0 : Math.max(0, (face.rank === 1 ? ace : Math.min(face.rank, 10)) + bonus));
 
 /** What it is worth in a Giao Kèo: J, Q and K go on to 11, 12, 13, and earlier changes count. */
-export const strengthOf = ({ face, bonus, zero }: Played): number => (zero ? 0 : face.rank + bonus);
+export const strengthOf = ({ face, bonus, zero }: Played): number => (zero ? 0 : Math.max(0, face.rank + bonus));
 
 /** The hand that pays on the spot, if this is one. It goes by the real cards alone, as if the fake aces were not there. Those only count for the total. */
 export function bonusHand(cards: readonly Played[]): 'twoAces' | 'blackjack' | 'fiveCards' | null {

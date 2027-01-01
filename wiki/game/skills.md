@@ -5,7 +5,7 @@ The old names are in [REGISTRY.md](../../REGISTRY.md#skills), for whoever still 
 | Skill | In the original | Uses per round | When | What it does |
 |---|---|---|---|---|
 | Giả Kim Thuật `traHang` | Deliverance | 3 | Your turn | Puts one of your cards at the bottom of the deck |
-| Giao Kèo `hackNao` | Neural Gambit | 2 | Your turn | Two players each show a card. One of the two gains the difference |
+| Giao Kèo `hackNao` | Neural Gambit | 2 | Your turn | Two players each show a card. The difference is a contract, which goes on any card for more points or for fewer |
 | Đoạt Mệnh `latKeo` | Fatal Deal | 3 | Someone else hits, or your turn | Swaps one of your cards for the card they drew, or steals one for two uses |
 | Vùng Ký Ức `quayXe` | ChronoSphere | 3 | Your turn, or when asked | Saves your hand, or goes back to the saved one |
 | Chí Mạng `beLai` | Destiny Deflect | 3 | Anyone hits, even you | Sends the drawn card to another player |
@@ -17,7 +17,7 @@ The old names are in [REGISTRY.md](../../REGISTRY.md#skills), for whoever still 
 | Vũ Hội `anhEm` | | 1 | Your turn | Everyone plays a minigame of your choice. You get a point, and so do the best three |
 | Chiếm Hữu `chiemHuu` | | 2 | Your turn, or right before your crush's first battle | A secret crush, whose cards you see and swap with yours, and whose points you share |
 | Quỷ Nhập `quyNhap` | | 3 | Your turn, or right before someone else's | Decides once for another player, or twice for two uses |
-| Xoá Sổ `xoaSo` | | 1 | Your turn | Any card in any hand is worth 0 |
+| Xoá Sổ `xoaSo` | | 1 | Your turn | Sees every card on the table and erases one: it is worth 0 and stays where it is |
 | Biến Hình `bienHinh` | | 2 | Your turn | Adds a fake ace to any hand, or for two uses turns any card into one |
 | Khô Máu `khoMau` | | 1 | Your turn | A duel for 2 points on the spot, or a battle for double as the host, with +3 and -3 to hand out |
 | Án Tử `chemDau` | | 1 | Your turn | The best hand among the others loses its best card before the first battle. Nobody can cancel it |
@@ -71,20 +71,32 @@ reaction that has nothing else left is not asked about. Lừa Đảo invites few
 
 ## Giao Kèo
 
-- Choose any two players, yourself included. Both pick a card at the same time, the whole table sees both, and then you
-  choose which of the two gains the difference.
-- Afterwards the cards that were hidden turn face-down again. Everyone remembers them: a small note stays on the card.
-- For the difference an ace is 1 and J, Q, K are 11, 12, 13, plus whatever was added to the card before. So boosts can
-  snowball.
-- Boosting an enemy's card is allowed, and is a good way to push them over 21.
+- Choose any two players, yourself included. Both pick a card at the same time, the whole table sees both, and the difference between them is a
+  **contract** that you hold. Nothing happens to the two cards, and those that were hidden turn face-down again. Everyone remembers them: a small
+  note stays on the card.
+- For the difference an ace is 1 and J, Q, K are 11, 12, 13, plus or minus what skills have done to the card before. So contracts can snowball.
+- **Until your turn ends** you can put the contract on any card on the table, yours or somebody else's, and choose whether it adds its points or
+  takes them away. That is free and cannot be cancelled. You can hit, or sign another one, and decide later. You can hold two at once and use
+  them in any order.
+- Whatever you still hold when your turn is over is gone. A host has it until the last battle.
+- It goes on no card of a Xì bành and on none that [Xoá Sổ](#xoá-sổ) erased. An erased card can still be shown for a contract, and counts as 0 there.
+- **When that card goes back into the deck in the same round, whoever held it last pays you 1 point**, for each contract on it. It does not
+  matter who had it when the contract was signed, or what took it away. A fake ace that breaks instead counts as well, and for a card that Án Tử
+  cut off and nobody claimed, whoever lost it pays. You pay yourself nothing, and somebody without points pays nothing. The end of a round is no
+  such return.
+- A difference of 0 is a contract too. It changes no points, but the card can still cost its holder one.
+- **If [Quỷ Nhập](#quỷ-nhập) made somebody use it, whoever did that puts the contract on a card as well**, right after the two cards were shown. They can
+  also leave it. Then it is gone, and so it is when their time runs out. The player who was made to sign never decides about it, but is the one who gets
+  paid for it. With two talismans each contract is decided before the next talisman.
 
 ### Boosts and loans
 
 - Points added to a card or taken from it belong to that card **on the table**. They are public and written on it even when
-  it lies face-down, have no limit, and stay on it when it is swapped, deflected or goes through a pool.
+  it lies face-down, and stay on it when it is swapped, deflected or goes through a pool. So do the contracts that are on it.
+- There is no upper limit, but **no card counts less than 0**. What was taken beyond that still stands on the card, and comes off first
+  when points are added again.
 - The deck holds printed cards only. A card that goes back into it loses them, so nobody can ever draw an altered card, not
-  even with Vùng Ký Ức. The same goes for a card that [Xoá Sổ](#xoá-sổ) struck out or that has [Duyên](#duyên), and a [fake ace](#biến-hình) does not go
-  into the deck at all.
+  even with Vùng Ký Ức. The same goes for contracts and [Duyên](#duyên). A [fake ace](#biến-hình) does not go into the deck at all.
 
 ## Đoạt Mệnh
 
@@ -248,19 +260,32 @@ reaction that has nothing else left is not asked about. Lừa Đảo invites few
 
 ## Xoá Sổ
 
-- Any card on the table, your own or somebody else's. You choose cards you have not seen by their backs, and they stay
-  face-down.
-- It is worth 0 until the round is over, whatever was added to it, and everyone sees the cross on it. It keeps that when it
-  changes hands.
+- You see every card on the table, and then choose one to erase, your own or somebody else's. You can also erase none. The look has been paid
+  for by then, and the same goes for running out of time.
+- **You know what you have seen** until the round ends, by the notes on the cards. Only a card that moves out of sight is lost to you. The others
+  see that you look, and which card you erase, but not what it is.
+- The erased card is worth 0 until the round is over, whatever is on it, and everyone sees the cross on it. Hidden, it stays hidden. **Nothing changes
+  it any more and nothing takes it out of that hand.** It is on no list of cards to choose from. If a hand has no other card left, a skill
+  that needs one cannot be used.
 - It still is a card for a Ngũ linh. A Xì dách cannot be made with one.
+- **A skill that takes the whole hand leaves it out:**
+
+| Skill | What happens |
+|---|---|
+| Vùng Ký Ức | The rest goes back. If a card like the erased one was saved, the erased one takes its place: after 5 6 K with the king erased, going back gives 5 6 and the same king, which is still worth 0. Otherwise it stays as an extra card. That it was erased is no reason to go back |
+| Quyết Đấu | It stays, next to the two new cards |
+| Chiếm Hữu, Tiên Tri | It lies beside the cards that can be swapped |
+| Án Tử | She takes the best card of the others. A hand with nothing else is left out |
+
+- Duyên, points and contracts that were on it stay on it, and do nothing any more.
 
 ## Biến Hình
 
 - **For one use** a fake ace for any hand, your own and those of players who stood included. Everyone sees whose it is, and that
   it is an ace.
 - **For two uses** any card on the table, yours or somebody else's, turns into one. It is an ace then, whatever it was, and the
-  old card is gone for this round. Points added or taken, the cross of Xoá Sổ and Duyên are gone from it, and nothing comes for
-  the Duyên.
+  old card is gone for this round. Points added or taken, contracts and Duyên are gone from it, nobody is paid, and nothing comes for
+  the Duyên. What [Xoá Sổ](#xoá-sổ) has erased cannot be turned.
 - It counts like any ace: 11, 10 or 1, whichever is best. So a hand of 21 whose own ace counts as 11 can take it as well.
 - **For a Xì dách or a Ngũ linh it is not there at all.** The real cards are judged by themselves, and the fake ace only counts for the total
   of the hand. An ace, a ten and a fake ace are still a Xì dách, which does not pay a second time. Two real cards that make 21 only with its
@@ -343,7 +368,7 @@ reaction that has nothing else left is not asked about. Lừa Đảo invites few
   card in its new hand.
 - Nobody can react to the card that comes, but it counts for the total and for a Ngũ linh.
 - With Lừa Đảo it comes before the pool is dealt back, so somebody who gives a card with Duyên ends up with one card more.
-- **Thanh tẩy:** a card that goes back into the deck is cleansed. It loses Duyên and every other mark, and nothing comes for it.
+- **Thanh tẩy:** a card that goes back into the deck is cleansed. It loses Duyên and every other mark, and nothing comes for it, but [contracts](#giao-kèo) are paid.
   Giả Kim Thuật, Giấu Bài, Vùng Ký Ức, Tố Giác and Cuồng Nộ do that. A card that Biến Hình turns into an ace loses them, too.
 
 ## When skills meet
@@ -365,7 +390,15 @@ Whenever one of them pays a use, Tố Giác is asked before anything happens. Th
 
 - **Owner:** Giả Kim Thuật gains 1 use at the start of a turn, and a host never has more than five in a round. With six they could throw away whatever the
   others did to their hand and still collect a bonus.
-- **Owner:** Giao Kèo shows both cards to the whole table, then they turn back.
+- **Owner:** Giao Kèo shows both cards to the whole table, then they turn back. The difference is a contract, which goes on any card in the
+  same turn, for more points or for fewer. The last holder pays 1 point when the card goes back into the deck within the round.
+- **Owner:** two contracts can be held at once, compared, and used in any order before the turn ends.
+- **Owner:** whoever forces a Giao Kèo with Quỷ Nhập also chooses the card and the sign for its contract, during the same use of the skill.
+- **Owner:** taking points away stops at 0 for a card. The sticker still shows the whole number.
+- **Owner:** Xoá Sổ sees every card on the table before it chooses. What it has erased cannot leave that hand by any means, skills that change a whole
+  hand leave it out, and nothing can change its 0.
+- **Owner:** whoever used Xoá Sổ keeps knowing all those cards until the round ends, unless they move out of sight.
+- **Owner:** going back with Vùng Ký Ức does not undo Xoá Sổ, and brings no second card for one that was erased.
 - **Owner:** reactions are asked one by one in seat order, with a switch to skip them until the next turn.
 - **Owner:** Chí Mạng's owner gets time to look at the three cards, and a button to go on sooner.
 - **Owner:** the names of all nineteen, in plain words.
@@ -418,6 +451,8 @@ Whenever one of them pays a use, Tố Giác is asked before anything happens. Th
 - Chí Mạng also works on your own draw.
 - Đoạt Mệnh's free look works without uses.
 - Vùng Ký Ức saves ranks only. It does not ask when nothing would change.
+- Details of Giao Kèo and Xoá Sổ: erasing is a free choice after the look, contracts that are not used are gone with the turn, the signer pays nothing
+  to themselves, a contract worth 0 still counts, and one that was forced is paid to whoever had to sign it.
 - Details that nobody has asked for yet: a cancelled loan does not count as the last one, players who have been battled can be
   asked for a card, the card taken from a pool stays face-up, and after a second battle the host is free to choose who is next.
 - Details of the eight newest: the crush is picked after dealing, whoever decides for a possessed player sees nothing of their

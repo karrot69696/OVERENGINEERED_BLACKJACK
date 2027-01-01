@@ -6,7 +6,7 @@ import {
 } from '../src/engine/index.ts';
 import { describe as lineOf } from '../src/client/game/log.ts';
 import {
-  askFor, battle, cardId, cards, events, hand, hit, kinds, pass, pickCard, pickMode, pickSeat, points, rig, say, show, skill, stand, swap, tag, trade,
+  askFor, battle, cardId, cards, events, hand, hit, kinds, pass, pickCard, pickContract, pickMode, pickSeat, points, rig, say, show, skill, stand, swap, tag, trade,
 } from './helpers.ts';
 
 type Four = [SkillId, SkillId, SkillId, SkillId];
@@ -323,12 +323,12 @@ describe('Chiếm Hữu', () => {
 
     it('takes along whatever is on a card, and a fake ace is one for everybody', () => {
       const m = visiting(['TS 7S', '9H 6H', 'TD 8D', 'TC 8C']);
-      Object.assign(m.table.seats[1]!.hand[0]!, { bonus: 3, zero: true });
+      Object.assign(m.table.seats[1]!.hand[0]!, { bonus: 3, deals: [2, 3] });
       const fake = m.table.seats[0]!.hand[1]!;
       Object.assign(fake, { face: { rank: 1, suit: 'H' }, fake: true });
       m.state.knownBy[fake.id] = [0, 1, 2, 3, 4];
       const views = traded(m, [fake.id], [m.table.seats[1]!.hand[0]!.id]);
-      expect(m.table.seats[0]!.hand[1]).toMatchObject({ face: { rank: 9 }, bonus: 3, zero: true });
+      expect(m.table.seats[0]!.hand[1]).toMatchObject({ face: { rank: 9 }, bonus: 3, deals: [2, 3] });
       expect(m.table.seats[1]!.hand[0]).toEqual({ id: fake.id, face: { rank: 1, suit: 'H' }, bonus: 0, faceUp: false, fake: true });
       expect(seen(views).slice(2)).toEqual(Array(3).fill('-- -- AH --'));
     });
@@ -463,7 +463,7 @@ describe('Quỷ Nhập', () => {
       expect(m.asks).toMatchObject([{ seat: 0, kind: 'react', puppet: 1, choices: { kind: 'mode', modes: ['hit', 'skill'] } }]);
       say(m, 0, pickMode('skill'));
       say(m, 0, pickSeat(1, 3));
-      say(m, 0, pickCard(cardId(m, 1, '6H'))), say(m, 3, pickCard(cardId(m, 3, 'TC'))), say(m, 0, pickCard(cardId(m, 1, '6H')));
+      say(m, 0, pickCard(cardId(m, 1, '6H'))), say(m, 3, pickCard(cardId(m, 3, 'TC'))), say(m, 0, pass);
       expect(only(events(m), 'possessed').map((e) => e.deed)).toEqual(['hit', 'skill']);
       expect(m.table.seats[1]!.talisman).toBeNull();
       expect(m.asks).toMatchObject([{ seat: 1, kind: 'action' }]);
@@ -565,10 +565,11 @@ describe('Quỷ Nhập', () => {
     expect(viewOf(m.state, 0).seats[1]!.hand.map((c) => c.face)).toEqual([null, null]);
     say(m, 0, pickCard(cardId(m, 1, '6H')));
     say(m, 3, pickCard(cardId(m, 3, 'TC')));
-    expect(m.asks).toMatchObject([{ seat: 0, step: 'boost', puppet: 1 }]);
-    say(m, 0, pickCard(cardId(m, 1, '6H')));
-    expect(m.table.seats[1]!.hand[1]).toMatchObject({ bonus: 4 });
+    // And so is the card for the contract. Nothing is left for seat 1 to decide.
+    expect(m.asks).toMatchObject([{ seat: 0, step: 'stick', puppet: 1, choices: { kind: 'contract', amount: 4 } }]);
+    say(m, 0, pickContract(cardId(m, 3, 'TC')));
     expect(m.asks).toMatchObject([{ seat: 1, kind: 'action' }]);
+    expect(m.asks[0]).not.toHaveProperty('contracts');
   });
 
   it.each([
@@ -845,70 +846,6 @@ describe('Quỷ Nhập', () => {
   });
 });
 
-describe('Xoá Sổ', () => {
-  const skills: Four = ['xoaSo', 'traHang', 'hackNao', 'traHang'];
-  const value = (m: Match, seat: number): number => {
-    say(m, m.asks[0]!.seat, stand);
-    while (m.asks[0]!.kind === 'action' && m.asks[0]!.stand) say(m, m.asks[0]!.seat, stand);
-    m.takeOutput();
-    say(m, 3, battle(seat));
-    return only(events(m), 'battleResolved')[0]!.foeValue;
-  };
-
-  it('makes one of its own cards worth nothing', () => {
-    const m = rig({ hands: ['TS 8S', '5H 6H', 'TD 8D', 'TC 9C'], next: '7S', skills });
-    say(m, 0, hit); // 25
-    say(m, 0, skill(cardId(m, 0, '7S')));
-    expect(m.table.seats[0]!.hand.map((c) => c.zero === true)).toEqual([false, false, true]);
-    expect(uses(m, 0)).toBe(0);
-    expect(value(m, 0)).toBe(18);
-  });
-
-  it("strikes out somebody's hidden card, which stays hidden. Everyone sees which one", () => {
-    const m = rig({ hands: ['TS 8S', '5H 6H', 'TD 8D', 'TC 9C'], skills });
-    say(m, 0, skill(cardId(m, 2, 'TD')));
-    for (const viewer of [0, 1, 3, 4]) {
-      expect(viewOf(m.state, viewer).seats[2]!.hand).toMatchObject([{ face: null, faceUp: false, zero: true }, { face: null }]);
-    }
-    expect(value(m, 2)).toBe(8);
-  });
-
-  it('leaves it a card: four real ones and a struck one are ngũ linh', () => {
-    const m = rig({ hands: ['TS 8S', '5H 6H', 'TD 8D', 'TC 9C'], next: '2S 3S 4H', skills });
-    say(m, 0, skill(cardId(m, 0, 'TS')));
-    for (let i = 0; i < 3; i++) say(m, 0, hit);
-    expect(points(m)).toEqual([5, 0, 0, 0]); // 8 2 3 4 and nothing
-  });
-
-  it('makes no xì dách: 21 out of two cards and a struck one pays nothing', () => {
-    const m = rig({ hands: ['AS 9S', '5H 6H', 'TD 8D', 'TC 9C'], next: 'KS', skills });
-    say(m, 0, hit);
-    m.takeOutput();
-    say(m, 0, skill(cardId(m, 0, '9S')));
-    expect(kinds(m)).not.toContain('pointsGained');
-    expect(value(m, 0)).toBe(21);
-  });
-
-  it('goes back to normal in the deck, and does not strike the same card twice', () => {
-    const m = rig({ hands: ['TS 8S', '5H 6H', 'TD 8D', 'TC 9C'], skills, rules: { uses: { ...DEFAULT_RULES.uses, xoaSo: 2 } } });
-    const five = cardId(m, 1, '5H');
-    say(m, 0, skill(five));
-    const ask = askFor(m, 0);
-    expect(ask.kind === 'action' && 'choices' in ask.skill && ask.skill.choices.kind === 'card' && ask.skill.choices.cards.includes(five)).toBe(false);
-    say(m, 0, stand);
-    say(m, 1, skill(five));
-    expect(m.state.deck[0]).toEqual({ rank: 5, suit: 'H' });
-  });
-
-  it('reaches a dealt xì dách, which keeps its points and counts like any other hand from then on', () => {
-    const m = rig({ hands: ['TS 8S', 'AH KH', 'TD 8D', 'TC 9C'], skills });
-    say(m, 0, skill(cardId(m, 1, 'AH')));
-    for (const viewer of [0, 1, 2, 3, 4]) expect(viewOf(m.state, viewer).seats[1]!.hand).toMatchObject([{ face: { rank: 1 }, faceUp: true, zero: true }, { face: { rank: 13 } }]);
-    expect(value(m, 1)).toBe(10);
-    expect(points(m)).toEqual([0, 3, 0, 2]);
-  });
-});
-
 describe('Biến Hình', () => {
   const skills: Four = ['bienHinh', 'traHang', 'hackNao', 'traHang'];
   const total = (own: string, next = '', hits = 0): { m: Match; value: number } => {
@@ -1066,10 +1003,10 @@ describe('Biến Hình', () => {
       expect(isLegal(askFor(m, 0), skill(cardId(m, 1, '5H')))).toBe(false);
     });
 
-    it('overrides everything that was on the card: points, a strike and Duyên', () => {
+    it('overrides everything that was on the card: points, contracts and Duyên', () => {
       const m = rig({ hands: ['TS 8S', '5H 6H', 'TD 8D', 'TC 9C'], skills: ['bienHinh', 'latKeo', 'hackNao', 'traHang'] });
       const five = m.table.seats[1]!.hand[0]!;
-      Object.assign(five, { bonus: 3, zero: true, fate: true });
+      Object.assign(five, { bonus: 3, deals: [2, 3], fate: true });
       say(m, 0, skill(five.id));
       expect(m.table.seats[1]!.hand[0]).toEqual({ id: five.id, ...fakeAce });
       say(m, 0, hit);
@@ -1116,7 +1053,7 @@ describe('Biến Hình', () => {
       say(m, 0, skill([1]));
       const fake = m.table.seats[1]!.hand[2]!;
       expect(offered(m)).not.toContain(fake.id);
-      fake.zero = true;
+      fake.bonus = -2;
       say(m, 0, skill([2])); // anything to be asked again
       expect(offered(m)).toContain(fake.id);
     });
@@ -2074,7 +2011,7 @@ describe('Tố Giác', () => {
   it.each([
     ['chiemHuu', () => skill('court'), ['crushShown', 'handPeeked', 'handsTraded']],
     ['quyNhap', () => skill([1]), ['talismanSet']],
-    ['xoaSo', (m: Match) => skill(cardId(m, 1, 'KH')), ['cardVoided']],
+    ['xoaSo', (_: Match) => skill('erase'), ['tablePeeked', 'cardVoided']],
     ['bienHinh', () => skill([0]), ['fakeAdded']],
     ['suyLuan', () => skill([1]), ['accused', 'handPeeked']],
     ['tienTri', () => skill('light'), ['deckPeeked', 'deckTraded']],

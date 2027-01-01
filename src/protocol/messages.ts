@@ -52,11 +52,12 @@ const some = v.pipe(v.array(id), v.maxLength(8));
 const Choice = v.variant('kind', [
   v.strictObject({ kind: v.literal('card'), card: id }),
   v.strictObject({ kind: v.literal('seats'), seats: v.pipe(v.array(seat), v.maxLength(SEATS)), times: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8))) }),
-  v.strictObject({ kind: v.literal('mode'), mode: v.picklist(['snapshot', 'rewind', 'raise', 'light', 'court', 'accept', 'fold', 'top', 'bottom', 'hit', 'skill', 'bust', 'alive', 'liar', ...MINIGAME_IDS]) }),
+  v.strictObject({ kind: v.literal('mode'), mode: v.picklist(['snapshot', 'rewind', 'raise', 'light', 'court', 'erase', 'accept', 'fold', 'top', 'bottom', 'hit', 'skill', 'bust', 'alive', 'liar', ...MINIGAME_IDS]) }),
   v.strictObject({ kind: v.literal('exchange'), give: some, take: some, top: some, bottom: some }),
   /** A hand can grow long, so this is as many as anybody could ever hold. */
   v.strictObject({ kind: v.literal('swap'), give: v.pipe(v.array(id), v.maxLength(24)), take: v.pipe(v.array(id), v.maxLength(24)) }),
   v.strictObject({ kind: v.literal('tags'), plus: v.nullable(seat), minus: v.nullable(seat) }),
+  v.strictObject({ kind: v.literal('contract'), card: id, plus: v.boolean() }),
 ]);
 
 const Answer = v.variant('do', [
@@ -65,6 +66,7 @@ const Answer = v.variant('do', [
   v.strictObject({ do: v.literal('stand') }),
   v.strictObject({ do: v.literal('battle'), seat }),
   v.strictObject({ do: v.literal('skill'), choice: Choice }),
+  v.strictObject({ do: v.literal('stick'), contract: v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(8)), card: id, plus: v.boolean() }),
   v.strictObject({ do: v.literal('pick'), choice: Choice }),
   v.strictObject({ do: v.literal('pass') }),
 ]);

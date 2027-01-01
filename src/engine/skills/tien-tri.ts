@@ -1,6 +1,6 @@
 import { onEvent, ownHand, type Ctx, type Skill } from '../skill.ts';
 
-const able = (g: Ctx): boolean => g.table.deckCount > 0 && g.hand().length > 0;
+const able = (g: Ctx): boolean => g.table.deckCount > 0 && g.loose().length > 0;
 const light = { kind: 'mode' as const, modes: ['light' as const] };
 
 /**

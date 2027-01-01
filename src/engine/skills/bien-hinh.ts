@@ -7,7 +7,7 @@ export const bienHinh: Skill = {
     price: ({ rules }, choice) => (choice?.kind === 'card' ? rules.transformation : 1),
     choices: (g) => {
       // One that is a plain fake ace already would not change.
-      const cards = g.table.seats.flatMap(({ hand }) => hand.filter((c) => !c.fake || c.bonus !== 0 || c.zero || c.fate).map((c) => c.id));
+      const cards = g.table.seats.flatMap(({ hand }) => hand.filter((c) => !c.fake || c.bonus !== 0 || c.fate || c.deals).map((c) => c.id));
       return { kind: 'target', seats: g.seats(), cards: g.uses >= g.rules.transformation ? cards : [] };
     },
     run: (g, choice) => {

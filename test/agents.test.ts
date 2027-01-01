@@ -5,6 +5,7 @@ import { CHAT_GAP, CHAT_KEPT, CLOSE, parseClientMessage } from '../src/protocol/
 import { NETWORK_GRACE, TURN_LIMIT, TURN_REST } from '../src/protocol/pacing.ts';
 import { DEEDS_KEPT, remember, stirs } from '../src/server/agent/hearing.ts';
 import { ABANDONED_TTL, AGENT_CHAT_GAP, AGENT_GRACE, AGENT_LINES, AGENT_LOBBY_GRACE, AGENT_TIME, AWAY_GRACE, LOBBY_GRACE, RoomCore, type AgentCall, type Briefing, type RoomPorts, type RoomState } from '../src/server/room-core.ts';
+import { aimOf } from '../src/server/agent/moves.ts';
 import { briefingText } from '../src/server/agent/words.ts';
 import { cardId, events, pickCard, pickMode, pickSeat, rig, say, skill, stand, swap } from './helpers.ts';
 import { World, type Agent } from './world.ts';
@@ -32,7 +33,7 @@ function choose({ ask, table, moves }: Briefing): NonNullable<AgentCall['play']>
   }
   if ('choice' in wish && wish.choice.kind === 'seats') wish.choice.seats.sort();
   const listed = moves.findIndex((one) => JSON.stringify(one) === JSON.stringify(wish));
-  return { ask: ask!.id, answer: listed >= 0 ? listed : moves.findIndex((one) => one.do === 'aim') };
+  return { ask: ask!.id, answer: listed >= 0 ? listed : moves.findIndex((one) => one.do === 'aim' && one.what === aimOf(wish as TableAnswer)) };
 }
 
 /** Everybody plays until the match is over or `until` says stop. AIs call whenever they are not on the line. */
@@ -505,23 +506,32 @@ describe('chat', () => {
     expect(most).toBe(DEEDS_KEPT);
     expect(w.core.state.deeds.slice(0, -1).every((deed) => deed.length > 1)).toBe(true);
     expect(remember([[0, 1]], { t: 'crushPicked', seat: 1, target: 0 })).toEqual([[0, 1]]);
-    expect(remember([[0, 1], [2]], { t: 'cardVoided', seat: 3, cardId: 5 })).toEqual([[0, 1], [2, 3]]);
+    expect(remember([[0, 1], [2]], { t: 'cardVoided', by: 2, seat: 3, cardId: 5 })).toEqual([[0, 1], [2, 3]]);
     w.tell('an', { t: 'start' });
     expect(w.core.state.deeds.length).toBeLessThan(3);
   });
 
-  it.each<[string, SkillId, TableAnswer[]]>([
-    ['strikes out', 'xoaSo', []],
-    ['turns into an ace', 'bienHinh', []],
-    ['hides in the deck', 'gatGio', [pickMode('top')]],
-  ])('gives somebody something to talk about when a skill %s a card of theirs', (_, id, then) => {
+  it.each<[string, SkillId, (card: number) => TableAnswer[]]>([
+    ['erases', 'xoaSo', (card) => [skill('erase'), pickCard(card)]],
+    ['turns into an ace', 'bienHinh', (card) => [skill(card)]],
+    ['hides in the deck', 'gatGio', (card) => [skill(card), pickMode('top')]],
+  ])('gives somebody something to talk about when a skill %s a card of theirs', (_, id, answers) => {
     const m = rig({ hands: ['TS 8S', '5H 6H', 'TD 4D', 'TC 9C'], skills: [id, 'traHang', 'hackNao', 'traHang'] });
     events(m);
-    say(m, 0, skill(cardId(m, 1, '5H')));
-    for (const answer of then) say(m, 0, answer);
+    for (const answer of answers(cardId(m, 1, '5H'))) say(m, 0, answer);
     const done = events(m);
     expect([0, 1, 2, 3].filter((seat) => stirs(done, seat))).toEqual([1]);
     expect(done.reduce<number[][]>(remember, [])).toContainEqual([0, 1]);
+  });
+
+  it('gives nobody something to talk about when they erase a card of their own, after thinking about it', () => {
+    const m = rig({ hands: ['TS 8S', '5H 6H', 'TD 4D', 'TC 9C'], skills: ['xoaSo', 'traHang', 'hackNao', 'traHang'] });
+    say(m, 0, skill('erase'));
+    events(m); // they have read that much when they choose
+    say(m, 0, pickCard(cardId(m, 0, '8S')));
+    const done = events(m);
+    expect(done.map((e) => e.t)).toContain('cardVoided');
+    expect([0, 1, 2, 3].filter((seat) => stirs(done, seat))).toEqual([]);
   });
 
   it('takes whoever used Quỷ Nhập for the one who did what somebody was made to do', () => {
@@ -538,6 +548,13 @@ describe('chat', () => {
     const struck = events(m);
     expect([0, 1, 2, 3].filter((seat) => stirs(struck, seat))).toEqual([1, 2]);
     expect(struck.reduce<number[][]>(remember, [])).toEqual(expect.arrayContaining([[0, 1], [0, 2]]));
+  });
+
+  it('takes them for the one who put a contract on a card as well', () => {
+    const stuck = { t: 'contractStuck', by: 1, driver: 0, contract: 0, seat: 2, cardId: 5, amount: 3, bonus: 3 } as const;
+    expect(remember([], stuck)).toEqual([[0, 2]]);
+    expect([0, 1, 2, 3].filter((seat) => stirs([stuck], seat))).toEqual([2]);
+    expect(remember([], { ...stuck, driver: undefined })).toEqual([[1, 2]]);
   });
 
   it('gives a crush something to talk about when cards are swapped with them, and nobody else', () => {

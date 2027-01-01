@@ -5,8 +5,8 @@ import { cardIds, cardIn, onEvent, type Skill } from '../skill.ts';
 export const batBai: Skill = {
   id: 'batBai',
   counter: {
-    when: (g) => g.hand().length > 0,
-    ask: (g) => ({ kind: 'card', cards: cardIds(g.hand()) }),
+    when: (g) => g.loose().length > 0,
+    ask: (g) => ({ kind: 'card', cards: cardIds(g.loose()) }),
     run: (g, choice) => g.returnToDeck(cardIn(choice)),
   },
   triggers: [

@@ -6,7 +6,7 @@ import { Controls, type Panel } from '../src/client/game/controls.ts';
 import { describe as logLine } from '../src/client/game/log.ts';
 import type { Piece } from '../src/client/game/trade.ts';
 import { vi } from '../src/client/i18n/vi.ts';
-import { askFor, battle, cardId, hand, hit, pass, pickCard, pickMode, pickSeat, rig, say, skill, stand, swap, trade } from './helpers.ts';
+import { askFor, battle, cardId, erase, hand, hit, pass, pickCard, pickContract, pickMode, pickSeat, rig, say, skill, stand, swap, trade } from './helpers.ts';
 import { dice, playMatch } from './simulate.ts';
 
 const nameOf = (seat: Seat): string => ['An', 'Bình', 'Chi', 'Dung'][seat]!;
@@ -44,7 +44,8 @@ function make({ controls, press, panel }: ReturnType<typeof buttons>, choice: Ch
   }
   if (choice.kind === 'swap') choice.give.forEach((card, i) => (controls.tapCard(card), controls.tapCard(choice.take[i]!)));
   if (choice.kind === 'tags') for (const which of ['plus', 'minus'] as const) if (choice[which] !== null) press(`${which}-${choice[which]}`);
-  if (choice.kind === 'card' && !controls.cards.includes(choice.card)) controls.tapCard(choice.card);
+  if ((choice.kind === 'card' || choice.kind === 'contract') && !controls.cards.includes(choice.card)) controls.tapCard(choice.card);
+  if (choice.kind === 'contract') return press(choice.plus ? 'plus' : 'minus');
   if (choice.kind === 'seats') {
     for (const seat of [...controls.seats]) if (!choice.seats.includes(seat)) controls.tapSeat(seat);
     for (const seat of choice.seats) if (!controls.seats.includes(seat)) controls.tapSeat(seat);
@@ -111,11 +112,85 @@ it('in whole matches, every question has words and every choice can be made by t
     }
   }
   expect([...met].sort()).toEqual([
-    'boost', 'borrow', 'claim', 'crush', 'drop', 'duel', 'exchange', 'give', 'guess', 'lend', 'place', 'pool', 'puppet', 'rage',
-    'react batBai', 'react beLai', 'react chiemHuu', 'react latKeo', 'react quayXe', 'react quyNhap', 'react tienTri', 'reveal', 'stake', 'swap', 'tags', 'take', 'toss',
+    'borrow', 'claim', 'crush', 'drop', 'duel', 'erase', 'exchange', 'give', 'guess', 'lend', 'place', 'pool', 'puppet', 'rage',
+    'react batBai', 'react beLai', 'react chiemHuu', 'react latKeo', 'react quayXe', 'react quyNhap', 'react tienTri', 'reveal', 'stake', 'stick', 'swap', 'tags', 'take', 'toss',
     'turn anhEm', 'turn bienHinh', 'turn chemDau', 'turn chiemHuu', 'turn choVay', 'turn daoLua', 'turn gatGio', 'turn hackNao', 'turn khoMau',
     'turn latKeo', 'turn liDon', 'turn quayXe', 'turn quyNhap', 'turn suyLuan', 'turn tienTri', 'turn traHang', 'turn xoaSo',
   ]);
+});
+
+describe('a contract of Giao Kèo', () => {
+  const signed = (shown: [string, string][]) => {
+    const m = rig({ hands: ['TS 8S', 'KH 3H', 'TD 4D', 'TC KC'], skills: ['hackNao', 'traHang', 'traHang', 'traHang'] });
+    for (const pair of shown) {
+      say(m, 0, skill([1, 3]));
+      say(m, 1, pickCard(cardId(m, 1, pair[0]))), say(m, 3, pickCard(cardId(m, 3, pair[1])));
+    }
+    return { m, mine: at(m, 0), card: cardId(m, 2, '4D') };
+  };
+
+  it('has its own button, and the turn says that there is one left', () => {
+    const { mine } = signed([['3H', 'TC'], ['KH', 'TC']]);
+    expect(mine.panel().hint).toBe(vi.hints.contracts([7, 3]));
+    expect(mine.panel().buttons.map((b) => b.id)).toEqual(['contract-0', 'contract-1', 'skill', 'hit', 'stand']);
+    expect(mine.panel().buttons.map((b) => b.label).slice(0, 2)).toEqual(['DÁN 7 NÚT', 'DÁN 3 NÚT']);
+  });
+
+  it('wants a card first, and then a sign. Tapping the card again does not decide that', () => {
+    for (const plus of [true, false]) {
+      const { mine, card } = signed([['3H', 'TC'], ['KH', 'TC']]);
+      mine.press('contract-1');
+      expect(mine.panel().hint).toBe(vi.hints.stick(3));
+      expect(mine.open()).toEqual(['cancel']);
+      mine.controls.tapCard(card);
+      expect(mine.open()).toEqual(['plus', 'minus', 'cancel']);
+      mine.controls.tapCard(card), mine.controls.tapCard(card);
+      expect(mine.sent).toEqual([]);
+      if (mine.controls.cards.length === 0) mine.controls.tapCard(card);
+      mine.press(plus ? 'plus' : 'minus');
+      expect(mine.sent).toEqual([{ do: 'stick', contract: 1, card, plus }]);
+    }
+  });
+
+  it('can be put off, and has one button only if it is worth nothing', () => {
+    const { mine, card } = signed([['KH', 'KC']]);
+    mine.press('contract-0');
+    mine.controls.tapCard(card);
+    expect(mine.open()).toEqual(['plus', 'cancel']);
+    mine.press('cancel');
+    expect(mine.panel().buttons[0]!.id).toBe('contract-0');
+    expect(mine.controls.cards).toEqual([]);
+  });
+});
+
+it('asks whoever used Quỷ Nhập where the contract of somebody else goes, with a button for either sign and one to do without', () => {
+  for (const sign of ['plus', 'minus', 'pass']) {
+    const m = rig({ hands: ['TS 8S', 'KH 3H', 'TD 4D', 'TC KC'], skills: ['quyNhap', 'hackNao', 'traHang', 'traHang'] });
+    say(m, 0, skill([1])), say(m, 0, stand), say(m, 0, pickMode('skill')), say(m, 0, pickSeat(2, 3));
+    say(m, 2, pickCard(cardId(m, 2, '4D'))), say(m, 3, pickCard(cardId(m, 3, 'KC')));
+    const mine = at(m, 0);
+    expect(mine.panel().hint).toBe(vi.hints.stickFor('Bình', 9));
+    expect(mine.open()).toEqual(['pass']);
+    mine.controls.tapCard(cardId(m, 2, 'TD'));
+    expect(mine.open()).toEqual(['plus', 'minus', 'pass']);
+    mine.controls.tapCard(cardId(m, 2, 'TD')); // once more does not decide for a sign
+    expect(mine.sent).toEqual([]);
+    mine.press(sign);
+    expect(mine.sent).toEqual([sign === 'pass' ? pass : pickContract(cardId(m, 2, 'TD'), sign === 'plus')]);
+  }
+});
+
+it('lays every card open for whoever is erasing one, but not for somebody who chooses for them', () => {
+  const m = rig({ hands: ['TS 8S', 'KH 3H', 'TD 4D', 'TC KC'], skills: ['xoaSo', 'traHang', 'traHang', 'traHang'] });
+  expect(at(m, 0).controls.sees).toBe(false);
+  say(m, 0, skill('erase'));
+  const mine = at(m, 0);
+  expect([mine.controls.sees, mine.open()]).toEqual([true, ['pass']]);
+  const driven = rig({ hands: ['TS 8S', 'KH 3H', 'TD 4D', 'TC KC'], skills: ['quyNhap', 'xoaSo', 'traHang', 'traHang'] });
+  say(driven, 0, skill([1])), say(driven, 0, stand), say(driven, 0, pickMode('skill'));
+  if (driven.asks[0]!.kind === 'pick' && driven.asks[0]!.step === 'puppet') say(driven, 0, pickMode('erase'));
+  expect(askFor(driven, 0)).toMatchObject({ step: 'erase', puppet: 1 });
+  expect(at(driven, 0).controls.sees).toBe(false);
 });
 
 const rest: [SkillId, SkillId, SkillId] = ['hackNao', 'traHang', 'gatGio'];
@@ -473,6 +548,15 @@ describe('Giấu Bài', () => {
     last.controls.tapCard(cardId(m, 2, 'TD'));
     expect(last.open()).toEqual(['cancel']);
   });
+});
+
+it('does not blame Lừa Đảo for a card that Xoá Sổ keeps out of its pool', () => {
+  const m = rig({ hands, skills: ['xoaSo', 'daoLua', 'traHang', 'traHang'] });
+  erase(m, 0, cardId(m, 2, 'TD'));
+  say(m, 0, stand);
+  say(m, 1, skill([2]));
+  expect(askFor(m, 2)).toMatchObject({ step: 'pool', choices: { cards: m.table.seats[2]!.hand.filter((c) => !c.zero).map((c) => c.id) } });
+  expect(at(m, 2).panel().hint).toBe(vi.hints.pool('Bình'));
 });
 
 it('does not let somebody put in the card that Lừa Đảo has just given them, and says so', () => {

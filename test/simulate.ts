@@ -33,6 +33,8 @@ export function randomAnswer(ask: Ask, random: () => number): Answer {
     const use: Answer = { do: 'skill', choice: randomChoice(ask.skill.choices, random) };
     options.push(use, use);
   }
+  const { contracts } = ask;
+  if (contracts) options.push({ do: 'stick', contract: Math.floor(random() * contracts.amounts.length), card: pick(contracts.cards), plus: random() < 0.5 });
   return pick(options);
 }
 

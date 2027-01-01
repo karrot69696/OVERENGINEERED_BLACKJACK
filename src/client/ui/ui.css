@@ -327,6 +327,16 @@ small {
   background: #120c1c center / cover;
   clip-path: var(--corners);
 }
+.sticker {
+  flex: none;
+  width: 19px;
+  height: 18px;
+  image-rendering: pixelated;
+}
+.ability p,
+.skill-card .words > span {
+  white-space: pre-line;
+}
 .ability .passive {
   color: #9be8bf;
 }

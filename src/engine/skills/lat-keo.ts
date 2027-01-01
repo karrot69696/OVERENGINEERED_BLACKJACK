@@ -26,7 +26,7 @@ export const latKeo: Skill = {
     onEvent('cardDrawn', {
       id: 'latKeo.swap',
       when: (g, e) =>
-        e.reason === 'hit' && e.seat !== g.me && g.hand().length > 0 && heldByOther(g, e.cardId),
+        e.reason === 'hit' && e.seat !== g.me && g.loose().length > 0 && heldByOther(g, e.cardId),
       about: (e) => e.cardId,
       ask: (g) => ({ kind: 'card', cards: cardIds(g.hand()) }),
       before: (g, e) => g.tie(e.cardId),

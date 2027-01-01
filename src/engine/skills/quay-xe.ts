@@ -19,7 +19,7 @@ const between = (g: Ctx, role: 'player' | 'host'): Mode[] => {
 
 /**
  * Vùng Ký Ức: remember your hand for free, then spend a use to go
- * back to it. Snapshots store ranks only, so suits may differ and boosts are lost.
+ * back to it. Snapshots store ranks only, so suits may differ and boosts are lost. What Xoá Sổ has erased stays erased and stays in the hand.
  */
 export const quayXe: Skill = {
   id: 'quayXe',

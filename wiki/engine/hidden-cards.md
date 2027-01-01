@@ -6,7 +6,7 @@ network traffic gives nothing away.
 - The server remembers who has seen each card. Every event is prepared once per viewer, four seats and the spectators,
   and leaves out the cards that viewer has not seen ([redact](../../src/engine/view.ts)).
 - You get to know a card by drawing it, being given it, peeking at it, or when it is shown to the table. A right guess of Suy
-  Luận, a look at a crush's cards and a duel show a whole hand, and only to the players concerned.
+  Luận, a look at a crush's cards and a duel show a whole hand, and only to the players concerned. Xoá Sổ shows its owner every card on the table.
 - Nobody forgets. A card that turns face-down again keeps a small note for everyone who saw it. Only Chiếm Hữu's swap takes
   those away, see below.
 - That goes for a card put back into the deck too: whoever knew it recognises it when somebody draws it. Only when Vùng Ký Ức
@@ -18,12 +18,14 @@ network traffic gives nothing away.
   in the middle of the table get new ones, or a browser could follow them.
 - After a swap between two hands (Chiếm Hữu) every face-down card in both of them has a new number, also those that did not
   move. The two players know all that has moved. The others hear that two hands have swapped, and neither how many cards nor
-  which. Open cards that stay and fake aces keep their number, because everybody would know them again.
+  which. Open cards that stay, fake aces and cards that Xoá Sổ erased keep their number, because everybody would know them again.
 - In a [duel](../game/skills.md#khô-máu) the cards and totals go to the two players only. Everybody else, spectators included,
   hears who has won.
 - What Tiên Tri leaves on the deck is known to that player, and to whoever had seen the card before. The table hears how many
   cards lie there while somebody is choosing, then how many changed places and how many went to the bottom, not which cards they
   are or in what order. It hears nothing of the swapping before it is done.
+- Only whoever used Xoá Sổ is told that they have seen the table, and with Quỷ Nhập that is the owner of the skill. Whoever decides for them chooses by the backs.
+- Contracts are public: who holds one, for how many points, and which card it is on.
 - Somebody else's card that Giấu Bài puts into the deck is chosen blind. Only when it is certain where it goes is its face sent,
   to that player alone.
 - Which of your cards came back from Lừa Đảo is sent to you alone. Everybody could tell when it happened, but a mark that stays

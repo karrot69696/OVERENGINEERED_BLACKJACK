@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { battleValue, isLegal, newMatchState, timeoutAnswer, viewOf, type Match, type SkillId, type TableEvent } from '../src/engine/index.ts';
 import { NETWORK_GRACE } from '../src/protocol/pacing.ts';
 import {
-  askFor, battle, cardId, cards, events, gains, hand, hit, kinds, pass, pickCard, pickMode, pickSeat, points, rig, say, show, skill, stand,
+  askFor, battle, cardId, cards, events, gains, hand, hit, kinds, pass, pickCard, pickMode, pickSeat, points, rig, say, show, skill, stand, stick,
 } from './helpers.ts';
 import { dice } from './simulate.ts';
 import { World, type Client } from './world.ts';
@@ -346,7 +346,7 @@ const MASKS = {
     say(m, 2, skill([0, 2]));
     say(m, 0, pickCard(cardId(m, 0, 'TS')));
     say(m, 2, pickCard(cardId(m, 2, '4D')));
-    say(m, 2, pickCard(cardId(m, 0, 'TS')));
+    say(m, 2, stick(cardId(m, 0, 'TS')));
     say(m, 0, pass);
   },
 } satisfies Partial<Record<SkillId, (m: Match) => void>>;

@@ -14,16 +14,16 @@ export const daoLua: Skill = {
   active: {
     touches: ownHand,
     choices: (g) => {
-      const seats = g.seats().filter((s) => s !== g.me && g.hand(s).length > 0);
-      if (seats.length === 0 || g.hand().length === 0) return null;
+      const seats = g.seats().filter((s) => s !== g.me && g.loose(s).length > 0);
+      if (seats.length === 0 || g.loose().length === 0) return null;
       return { kind: 'seats', seats, count: Math.min(g.uses, seats.length), atLeast: 1 };
     },
     *run(g, choice) {
       const invited = seatsIn(choice);
       // Nobody who is invited can pass on what they got last time, unless they have nothing else.
       const ownable = (seat: number): readonly KnownCard[] => {
-        const fresh = g.hand(seat).filter((c) => seat === g.me || !c.pooled);
-        return fresh.length > 0 ? fresh : g.hand(seat);
+        const fresh = g.loose(seat).filter((c) => seat === g.me || !c.pooled);
+        return fresh.length > 0 ? fresh : g.loose(seat);
       };
       const picks = yield* g.askEach(
         [g.me, ...invited].map((seat) => ({

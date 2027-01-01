@@ -299,7 +299,7 @@ describe('what the page remembers for you', () => {
     const seats = ['An', 'Bình', 'Chi', 'Dung'].map((name) => ({ kind: 'human' as const, name, portrait: 'hero-1', online: true }));
     const wrong: string[] = [];
     let looked = 0;
-    for (const seed of [1, 2, 3]) {
+    for (const seed of [1, 2, 3, 4, 5, 6]) {
       const games = seats.map(() => browser().game);
       for (const { match, output } of playMatch(seed, { wild: 0.5, rules: { rigged: 'never' } })) {
         const deck = match.state.deck.toReversed();

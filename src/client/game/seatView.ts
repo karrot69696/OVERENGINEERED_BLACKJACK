@@ -11,9 +11,9 @@ import { SKILL_COLOUR } from './art/icons.ts';
 import { pixels } from './art/light.ts';
 import { ember, puff } from './art/figure.ts';
 import { C, hex } from './art/palette.ts';
-import { Pix, textWidth } from './art/pix.ts';
+import { digits, Pix, textWidth } from './art/pix.ts';
 import { PORTRAIT, portraitTexture } from './art/portraits.ts';
-import { drawHeart, drawTalisman } from './art/props.ts';
+import { drawContract, drawHeart, drawTalisman } from './art/props.ts';
 import { brush, chance, wreck, type Box, type Wreck } from './art/wreck.ts';
 import { vi } from '../i18n/vi.ts';
 import { ScoreChip } from './scoreChip.ts';
@@ -58,6 +58,8 @@ export interface SeatLook {
   /** Quỷ Nhập's papers on their forehead, and a crush that you know of. */
   talisman: number;
   crush: boolean;
+  /** Giao Kèo: the points of every contract they have yet to put on a card. */
+  contracts: readonly number[];
   /** Tố Giác's girl has taken the portrait and left an empty place, or it has come back from her in pieces. */
   state: 'whole' | 'taken' | 'wrecked';
   /** Which way the name ribbon grows, so it never leaves the screen. */
@@ -76,19 +78,8 @@ interface Parts {
 /** The portrait as it was, only what is on top of it, where its frame is in these pictures, and what becomes of it. */
 export type Pieces = Wreck & { whole: HTMLCanvasElement; signs: HTMLCanvasElement; box: Box };
 
-const DIGITS: Record<string, string[]> = {
-  0: ['###', '#.#', '#.#', '#.#', '###'], 1: ['.#.', '##.', '.#.', '.#.', '###'], 2: ['###', '..#', '###', '#..', '###'],
-  3: ['###', '..#', '.##', '..#', '###'], 4: ['#.#', '#.#', '###', '..#', '..#'], 5: ['###', '#..', '###', '..#', '###'],
-  6: ['###', '#..', '###', '#.#', '###'], 7: ['###', '..#', '.#.', '.#.', '.#.'], 8: ['###', '#.#', '###', '#.#', '###'],
-  9: ['###', '#.#', '###', '..#', '###'],
-};
-
 const CROWN = ['..k...k...k..', '.kyk.kyk.kyk.', '.kyykyyykyyk.', '.kyyyyyyyyyk.', '.kyryyryyryk.', '.kaaaaaaaaak.', '..kkkkkkkkk..'];
 const GLINT = ['...w...', '...w...', '..www..', 'wwwwwww', '..www..', '...w...', '...w...'];
-
-export function digits(p: Pix, x: number, y: number, n: number, colour: string): void {
-  [...String(n)].forEach((d, i) => p.bitmap(x + i * 4, y, DIGITS[d]!, colour));
-}
 
 export class SeatView {
   readonly root = new Container();
@@ -288,6 +279,8 @@ export class SeatView {
       digits(p, fx + 5 - String(look.uses).length * 2, fy + 3, look.uses, look.uses > 0 ? C.cream : C.red);
       if (look.snapshot) p.panel(fx - 5, fy + 20, 13, 11, C.ink, [1]).rect(fx - 3, fy + 22, 9, 7, C.cream).rect(fx - 2, fy + 23, 7, 4, C.violet);
     }
+    // Where a saved hand would be. Nobody has both skills.
+    look.contracts.forEach((points, i) => drawContract(p, fx - 9, fy + 18 + i * 17, points));
     for (let i = look.talisman; i > 0; i--) drawTalisman(p, fx + 28 + (i - 1) * 9 - (look.talisman - 1) * 5, fy - 6 - (i - 1) * 2);
     if (look.crush) drawHeart(p, fx + FRAME.w - 11, fy + 18);
     if (look.host) {

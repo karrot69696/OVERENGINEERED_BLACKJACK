@@ -54,6 +54,7 @@ export function redact(e: TableEvent, viewer: number, { knownBy, table }: MatchS
       return e.by === viewer || e.foe === viewer ? e : { ...e, byValue: null, foeValue: null, young: [] };
     case 'cardPeeked':
     case 'handPeeked':
+    case 'tablePeeked':
       return e.viewer === viewer ? e : null;
     case 'deckPeeked':
       return e.viewer === viewer ? e : { ...e, faces: null };
@@ -86,7 +87,9 @@ export function redact(e: TableEvent, viewer: number, { knownBy, table }: MatchS
     case 'cardTied':
     case 'cardReleased':
     case 'cardsHidden':
-    case 'cardBoosted':
+    case 'contractSigned': // the two cards that made it have just been shown to everyone
+    case 'contractStuck':
+    case 'contractLost':
     case 'pointsLent':
     case 'seatCuffed': // that somebody is being asked shows on their clock as well
     case 'seatFreed':

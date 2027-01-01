@@ -230,8 +230,11 @@ export function playTime(e: TableEvent): number {
       return beats({ battle: 2, skill: 4, twoAces: 5, blackjack: 5, fiveCards: 6, expose: 3 }[e.reason]);
     case 'cardsHidden':
       return beats(1);
-    case 'cardBoosted':
+    case 'contractSigned':
+    case 'contractStuck':
       return beats(4);
+    case 'contractLost':
+      return beats(2);
     case 'pointsLent':
       return beats(4);
     case 'cardsPooled':
@@ -291,6 +294,8 @@ export function playTime(e: TableEvent): number {
     case 'cardFated':
     case 'handPeeked':
       return beats(2);
+    case 'tablePeeked':
+      return beats(2 + Math.ceil(e.cards.length / 4)); // one card after another
     case 'handsTagged':
       return beats(4);
     case 'unmasked':

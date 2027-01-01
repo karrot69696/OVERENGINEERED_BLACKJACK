@@ -43,7 +43,7 @@ flowchart TD
 
 - J, Q and K count 10. An ace counts 11, 10 or 1, whichever gives the best total that is not over 21. So two aces make 21, and [more than that](#xì-bành).
 - Points that a skill [added to a card or took from it](skills.md#boosts-and-loans) count as well.
-- A card that [Xoá Sổ](skills.md#xoá-sổ) struck out is worth 0. A [fake ace](skills.md#biến-hình) is worth what an ace is.
+- No card counts less than 0, however much was taken from it. One that [Xoá Sổ](skills.md#xoá-sổ) erased is worth 0. A [fake ace](skills.md#biến-hình) is worth what an ace is.
 - The +3 and −3 of [Áp Chế](skills.md#khô-máu) are added to the total itself, after everything else, and only in that battle or duel.
 - In the second battle of a Quyết Đấu only half of the hand counts, rounded down, and an ace is worth whatever gives the
   best half. So 42 and 43 are 21, and 44 is over. Everything else goes by the whole hand, Xì dách and Ngũ linh too: five cards that make 36
@@ -81,6 +81,7 @@ Some points go from one player to another, and never more than that player has:
 | Losing a [duel](skills.md#khô-máu) | 2 |
 | Backing out of a Khô Máu | 1 |
 | Being over 21 when [Suy Luận](skills.md#suy-luận) says so | 1 |
+| Having been the last to hold a card with a [contract](skills.md#giao-kèo) of Giao Kèo when it goes back into the deck | 1 for each contract |
 
 One point can be lost to nobody: when your crush loses to the host, you lose 1, if you have any.
 
@@ -89,8 +90,8 @@ One point can be lost to nobody: when your crush loses to the host, you lose 1, 
 - **Made later**, on anyone's turn and by any means: paid on the spot, cards face-up, but still battled. That includes one
   made by choosing two of [Tố Giác](skills.md#tố-giác)'s three cards. A host gets 3 for it like everyone else, and the round
   goes on.
-- Only real cards make the two: a hand is judged as if a [fake ace](skills.md#biến-hình) in it were not there. A card worth 0 is one for a
-  Ngũ linh, and never for a Xì dách or a Xì bành.
+- Only real cards make the two: a hand is judged as if a [fake ace](skills.md#biến-hình) in it were not there. A card that [Xoá Sổ](skills.md#xoá-sổ)
+  erased is one for a Ngũ linh, and never for a Xì dách or a Xì bành. One that is worth 0 because points were taken from it is a card like any other.
 - Every new set of cards can pay again. The same cards never pay the same player twice in a round, however their points
   change.
 - **With the help of a skill**, one hand a round pays each player, whether it is a Xì dách, a Xì bành or a Ngũ linh: the first they get. What you
@@ -108,7 +109,7 @@ One point can be lost to nobody: when your crush loses to the host, you lose 1, 
 
 ## Xì bành
 
-Exactly two aces, both of them real. What skills added to them does not matter, but an ace that Xoá Sổ struck out is none.
+Exactly two aces, both of them real. What skills added to them does not matter, but an ace that Xoá Sổ erased is none.
 
 - **Its owner is vô địch until the round ends.** Nobody can choose them or one of their cards, and nothing changes their hand, not
   even their own skill. They are missing where a skill lists whom it can hit. Talismans fall off them.
@@ -171,6 +172,8 @@ What the skills do that reach somebody in another way is [in their list](skills.
 | Where the tags of [Áp Chế](skills.md#khô-máu) go | 16 s | Nowhere |
 | Dropping a card with [Cuồng Nộ](skills.md#quyết-đấu) | 16 s | None is dropped |
 | Choosing a card for a Giao Kèo or a loan | 40 s | A random card, out of those allowed |
+| Where the contract of a [possessed](skills.md#giao-kèo) player goes | 40 s | Nowhere, and it is gone |
+| Choosing a card to erase with [Xoá Sổ](skills.md#xoá-sổ) | 16 s | None is erased |
 | Taking a card out of Lừa Đảo's pool | 40 s | The one that makes your best hand |
 | Dropping one of Tố Giác's three cards | 16 s | You keep the two that are worth most |
 | Looking at the next three cards with Chí Mạng | 10 s | The round goes on |

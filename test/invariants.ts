@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import {
-  applyEvent, bonusHand, emptyTable, faceKey, Match, viewOf, type Face, type PointReason, type Seat, type Table, type TableEvent,
+  applyEvent, bonusHand, emptyTable, faceKey, Match, viewOf, type Emission, type Face, type PointReason, type Seat, type Table, type TableEvent,
 } from '../src/engine/index.ts';
 import { describe as lineOf } from '../src/client/game/log.ts';
 import { playMatch } from './simulate.ts';
@@ -73,6 +73,7 @@ class Witness {
         }
         break;
       case 'handPeeked':
+      case 'tablePeeked':
         for (const c of e.cards) shown[e.viewer]!.add(c.cardId);
         break;
       case 'duelStarted':
@@ -135,6 +136,24 @@ export function checkInvincible(match: Match, kept: Map<Seat, string>): number {
   return fresh;
 }
 
+/** What Xoá Sổ has erased stays where it is and as it is, and nobody can choose it for anything but to show it. `kept`: what it looked like, by its id. */
+export function checkErased(match: Match, output: readonly Emission[], kept: Map<number, string>): number {
+  const { seats, pool, severed } = match.table;
+  let fresh = 0;
+  for (const { event: e } of output) if (e.t === 'roundStarted') kept.clear();
+  const now = new Map(seats.flatMap((s, seat) => s.hand.filter((c) => c.zero).map(({ id, face, bonus, zero, fake, fate, deals }) => [id, JSON.stringify({ seat, face, bonus, zero, fake, fate, deals })] as const)));
+  for (const [id, was] of kept) check(now.get(id) === was, `an erased card has changed: ${was} is ${now.get(id)}`);
+  for (const [id, is] of now) if (!kept.has(id)) fresh++, kept.set(id, is);
+  check(![...(pool?.cards ?? []), ...(severed?.cards ?? [])].some((c) => c.zero), 'an erased card lies in the middle');
+  for (const ask of match.asks) {
+    if (ask.kind === 'pick' && ask.step === 'reveal') continue;
+    const specs = ask.kind === 'action' ? ['choices' in ask.skill ? ask.skill.choices : null, ask.contracts ?? null] : ask.kind === 'react' || ask.kind === 'pick' ? [ask.choices] : [];
+    const cards = specs.flatMap((spec) => (!spec ? [] : 'mine' in spec ? [...spec.mine, ...spec.theirs] : 'cards' in spec ? spec.cards : []));
+    check(!cards.some((id) => now.has(id)), `somebody can choose an erased card: ${JSON.stringify(ask)}`);
+  }
+  return fresh;
+}
+
 /** What the log has to say before somebody gets points for this, or along with it. */
 const REASONS: Record<PointReason, RegExp> = {
   battle: / : /, tie: / : /, twoAces: /có xì bành/, hostTwoAces: /có xì bành/, blackjack: /có xì dách/, hostBlackjack: /có xì dách/, fiveCards: /có ngũ linh/, minigame: /^(TRỐN NỢ|LÁCH LUẬT|CƯỚP ĐẤT|CƯỚP NGÔI): /, party: /chủ tiệc/, crush: /nhờ crush/,
@@ -169,7 +188,7 @@ export function checkInvariants(wild: number): void {
             if (view.t === 'crushPicked' && view.seat !== viewer) check(view.target === null, 'leaked a crush');
             if (view.t === 'duelResolved' && view.by !== viewer && view.foe !== viewer) check(view.byValue === null && view.foeValue === null && view.young.length === 0, 'leaked what a duel was about');
             if (view.t === 'handsTraded' && view.by !== viewer && view.with !== viewer) check(view.cards.every((c) => c.was === null || c.was === c.cardId), 'leaked which cards have changed hands');
-            if (view.t === 'handPeeked') check(view.viewer === viewer, 'told others that somebody was shown a hand');
+            if (view.t === 'handPeeked' || view.t === 'tablePeeked') check(view.viewer === viewer, 'told others that somebody was shown a hand');
             if (view.t === 'snapshotTaken' && view.seat !== viewer) check(view.ranks === null, 'leaked a snapshot');
           });
         }
@@ -242,7 +261,7 @@ export function checkInvariants(wild: number): void {
               if (e.reason !== 'deal' && e.reason !== 'hit') helped.add(e.seat);
               break;
             case 'cardReturned':
-            case 'cardBoosted':
+            case 'contractStuck':
             case 'poolTaken':
             case 'cardVoided':
             case 'fakeAdded':
@@ -314,13 +333,24 @@ export function checkInvariants(wild: number): void {
   });
 
   it('names whoever made somebody do something, every time and only then', () => {
-    let forced = 0;
-    for (const seed of SEEDS) {
+    let [forced, stuck] = [0, 0];
+    // By chance a forced Giao Kèo is rare.
+    const both = { gifts: ['quyNhap', 'hackNao', null, null] } as const;
+    for (const { seed, rules } of [...SEEDS.map((seed) => ({ seed, rules: {} })), ...SEEDS.slice(0, 20).map((seed) => ({ seed, rules: both }))]) {
+      /** Who was made to sign a contract that is not on a card yet, and who decides that. */
+      const signing = new Map<Seat, Seat>();
       /** Whose next deed is not their own, and who chose it. */
       const puppets = new Map<Seat, Seat>();
-      for (const { output } of playMatch(seed, { wild })) {
+      for (const { match, output } of playMatch(seed, { wild, rules })) {
         for (const { event: e, views } of output) {
           if (e.t === 'possessed' && e.deed) puppets.set(e.seat, e.by);
+          if (e.t === 'skillUsed' && e.skill === 'hackNao' && e.by !== undefined) signing.set(e.seat, e.by);
+          if (e.t === 'skillCancelled' || e.t === 'contractLost') signing.delete(e.seat);
+          if (e.t === 'contractStuck') {
+            check(e.driver === signing.get(e.by), `the contract of ${e.by} was put there by ${e.driver}, and not by ${signing.get(e.by)}`);
+            check(lineOf(e, (seat) => `P${seat}`)!.text.startsWith(e.driver === undefined ? `P${e.by} dán` : `P${e.driver} ép P${e.by} dán`), 'that is not who it was');
+            if (signing.delete(e.by)) stuck++;
+          }
           if (e.t !== 'skillFizzled' && e.t !== 'skillUsed' && !(e.t === 'cardDrawn' && e.reason === 'hit')) continue;
           check(e.by === puppets.get(e.seat), `by ${e.by}, and not ${puppets.get(e.seat)}`);
           for (const view of views) {
@@ -330,9 +360,10 @@ export function checkInvariants(wild: number): void {
           }
           if (puppets.delete(e.seat)) forced++;
         }
+        check(signing.size === 0 || !match.asks.some((ask) => ask.kind === 'action'), 'the round went on with a contract that was somebody else\'s to decide about');
       }
     }
-    expect(forced).toBeGreaterThan(SEEDS.length / 2); // or this would prove nothing
+    expect([forced > SEEDS.length / 2, stuck > 0]).toEqual([true, true]); // or this would prove nothing
   });
 
   it('lets nothing near a Xì bành until the round is over', () => {
@@ -345,6 +376,46 @@ export function checkInvariants(wild: number): void {
       }
     }
     expect(seen).toBeGreaterThan(5); // or this would prove nothing
+  });
+
+  it('leaves an erased card alone until the round is over', () => {
+    let seen = 0;
+    for (const seed of SEEDS) {
+      const kept = new Map<number, string>();
+      for (const { match, output } of playMatch(seed, { wild })) seen += checkErased(match, output, kept);
+    }
+    expect(seen).toBeGreaterThan(20); // or this would prove nothing
+  });
+
+  it('pays for a contract once its card is in the deck, and lets nobody keep one after their turn', () => {
+    let paid = 0;
+    for (const seed of SEEDS) {
+      const table = emptyTable(4);
+      const cut = new Map<number, Seat>();
+      let owed: string[] = [];
+      for (const { match, output } of playMatch(seed, { wild })) {
+        for (const { event: e } of output) {
+          if (e.t === 'scytheSwung') for (const c of e.cuts) cut.set(c.cardId, c.seat);
+          const left = e.t === 'cardReturned' || e.t === 'fakeBroken' ? [{ from: e.seat, deals: table.seats[e.seat]!.hand.find((c) => c.id === e.cardId)?.deals }]
+            : e.t === 'severedBuried' ? table.severed!.cards.map((c) => ({ from: cut.get(c.id)!, deals: c.deals })) : [];
+          // Whoever has nothing cannot pay.
+          for (const { from, deals = [] } of left) for (const to of deals) if (to !== from && table.seats[from]!.points > 0) owed.push(`${from} ${to}`);
+          if (e.t === 'pointsMoved' && e.reason === 'contract') {
+            check(owed.includes(`${e.from} ${e.to}`), 'paid for a contract that nobody owed');
+            owed.splice(owed.indexOf(`${e.from} ${e.to}`), 1);
+            paid++;
+          }
+          applyEvent(table, e);
+          if (e.t === 'roundStarted') owed = [];
+          check(table.seats.every((s, i) => s.contracts.length === 0 || i === table.turn), 'somebody kept a contract');
+        }
+        if (match.asks.some((ask) => ask.kind === 'action')) {
+          check(owed.every((debt) => table.seats[Number(debt[0])]!.points === 0), 'somebody got away without paying');
+          owed = [];
+        }
+      }
+    }
+    expect(paid).toBeGreaterThan(5); // or this would prove nothing
   });
 
   it('never loses or duplicates a card, and never goes below zero uses', () => {

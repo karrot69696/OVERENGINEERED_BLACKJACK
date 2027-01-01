@@ -21,10 +21,13 @@
   and top or bottom is left to chance. **Nợ Máu** saves a hand that is just over 21, or pushes an enemy over. **Lừa Đảo** is for
   any hand below 18 or over 21, with as many guests as possible. **Tố Giác** is used when the card it costs was in the way, or
   now and then to stop an enemy.
+- **Giao Kèo** is for a hand that is over 21 or too weak to stand with, and now and then against an enemy. A bot signs one contract at a time and puts
+  it where it helps most, by what it can see. If it helps nowhere, it goes on somebody else's card before the turn ends, because that may still bring a point. The contract of
+  somebody it has possessed goes where it helps the bot.
 - **Vũ Hội** is used at the first chance: there are points to win and nothing to lose. Which game it is, is left to chance.
 - **Quỷ Nhập** goes on an enemy who has not played yet, now and then with two talismans, and makes them hit if they seem to have
-  enough already. When it can answer for somebody's skill it mostly does, aiming at anyone but itself. **Xoá Sổ** saves a hand
-  that is over 21, or hits a strong enemy. **Biến Hình** is only for its own hand, and turns a card into an ace only when that
+  enough already. A Giao Kèo is the exception: they force that when their own hand is over 21, and now and then otherwise. When it can answer for somebody's skill it mostly does, aiming at anyone but itself. **Xoá Sổ** saves a hand
+  that is over 21, or takes the card that a strong enemy would miss the most. **Biến Hình** is only for its own hand, and turns a card into an ace only when that
   saves it. **Khô Máu** challenges with 17 or more, because a duel is fought at once. As the host a hand that is not hopeless
   will do, because the tags do the rest. Accepting one needs a very good hand. **Án Tử** is used at the first chance, because it
   cannot hit them.

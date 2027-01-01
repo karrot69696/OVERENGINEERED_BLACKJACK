@@ -37,7 +37,7 @@ export const cuuNet: Skill = {
    [REGISTRY.md](../../REGISTRY.md).
 
 A skill used on your own turn has an `active` part instead of a trigger. [hackNao](../../src/engine/skills/hack-nao.ts)
-is the example, and also shows how to ask questions halfway.
+is the example, and also shows how to ask several players halfway.
 
 To ask **yes or no**, offer a single option. It is already selected, so the player confirms or skips.
 
@@ -90,6 +90,8 @@ does the same with `gifts` in the rules.
   ask a question with nothing left on it ([#reachable](../../src/engine/match.ts)). A skill has to know two things: `askEach` may
   give back `undefined` instead of an answer, and a skill that changes a hand which is not on its list, above all its owner's, names it in
   `touches`. [ownHand](../../src/engine/skill.ts) is the usual one. A skill that hits others without listing them, like Án Tử, names them in `prey`.
+- What [Xoá Sổ](../game/skills.md#xoá-sổ) has erased is off every list in the same place. A skill that takes a whole hand without asking goes through
+  `loose`, which is the hand without those cards, and not `hand`. A question about a card that stays as it is and where it is says `inPlace`, like Giao Kèo's.
 - If a missing choice would tell a secret to whoever has Quỷ Nhập, offer it in `unsaid`, like Chiếm Hữu.
 - Not checked by the compiler, because not everything needs one: a line in the log
   ([describe](../../src/client/game/log.ts)) and a hint above the buttons ([#hint](../../src/client/game/controls.ts)).

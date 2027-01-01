@@ -11,7 +11,7 @@ import { RULES } from '../../client/i18n/rules.ts';
 import { vi, type SkillText } from '../../client/i18n/vi.ts';
 import { NETWORK_GRACE } from '../../protocol/pacing.ts';
 import { AGENT_LINES, type Briefing, type News, type Snag } from '../room-core.ts';
-import { isGame, type Move, type Topic } from './moves.ts';
+import { aimOf, isGame, type Aim, type Move, type Topic } from './moves.ts';
 import { reminderOf } from './persona.ts';
 
 type Question = NonNullable<Briefing['ask']>;
@@ -21,8 +21,8 @@ const SUIT = { S: '♠', H: '♥', D: '♦', C: '♣' } as const;
 const faceText = (face: Face | null): string => (face ? RANK_TEXT[face.rank] + SUIT[face.suit] : '?');
 
 /** With what skills have done to it, and whether the others know it. */
-function cardText({ face, bonus, zero, fake, fate, faceUp, pooled }: TableCard, mine: boolean): string {
-  const marks = [bonus !== 0 && vi.table.tag(bonus), zero && 'counts 0', fake && 'fake ace', fate && 'Duyên', pooled && mine && 'cannot go into the next Lừa Đảo', mine && faceUp && 'face-up'].filter(Boolean);
+function cardText({ face, bonus, zero, fake, fate, deals, faceUp, pooled }: TableCard, mine: boolean): string {
+  const marks = [bonus !== 0 && vi.table.tag(bonus), zero && 'erased: counts 0, and stays as it is', fake && 'fake ace', fate && 'Duyên', deals && (deals.length > 1 ? `${deals.length} contracts` : 'contract'), pooled && mine && 'cannot go into the next Lừa Đảo', mine && faceUp && 'face-up'].filter(Boolean);
   return faceText(face) + (marks.length > 0 ? `(${marks.join(', ')})` : '');
 }
 
@@ -30,7 +30,7 @@ export const skillText = (id: SkillId): string => {
   const { name, use, passive }: SkillText = vi.skills[id];
   // People find this out from a joke in small print.
   const harmless = SKILL_IDS.filter((other) => SKILLS[other].immune?.includes(id)).map((other) => ` It does nothing to whoever has ${vi.skills[other].name}.`);
-  return `${name} (${DEFAULT_RULES.uses[id]} uses a round): ${use}${passive ? ` Nội tại: ${passive}` : ''}${harmless.join('')}`;
+  return `${name} (${DEFAULT_RULES.uses[id]} uses a round): ${use.replaceAll('\n', ' ')}${passive ? ` Nội tại: ${passive}` : ''}${harmless.join('')}`;
 };
 
 /** Those two may well be on the table together long after their texts were read. */
@@ -92,6 +92,7 @@ function seatText(table: Table, seat: Seat, you: Seat | null, names: readonly st
     s.invincible && 'VÔ ĐỊCH (invincible)',
     talisman !== null && `has ${talisman.count === 1 ? 'a talisman' : `${talisman.count} talismans`} (Quỷ Nhập) on`,
     crush && `has a crush on ${crush.seat === you ? 'you' : names[crush.seat]} (Chiếm Hữu)${crush.shown ? '' : ', which nobody else knows'}`,
+    s.contracts.length > 0 && `holds ${s.contracts.length > 1 ? 'contracts' : 'a contract'} (Giao Kèo) for ${s.contracts.join(' and ')}, not on a card yet`,
     snapshot && (snapshot.ranks ? `saved hand: ${snapshot.ranks.map((r) => RANK_TEXT[r]).join(' ')}` : 'has saved a hand'),
   ].filter(Boolean);
   const skill = table.round === 0 || table.phase === 'draft' ? '' : `; skill ${vi.skills[s.skill].name}, ${s.uses} uses left${disguise ? ` (the others believe it is ${vi.skills[disguise.skill].name})` : ''}`;
@@ -118,6 +119,7 @@ export function tableText({ table, room, you, names, ahead, unpaid }: Briefing):
 // ------------------------------------------------------------------- answers
 
 const GLOSS: Partial<Record<Mode, string>> = {
+  erase: 'look at every card on the table, and then choose the one to erase',
   court: 'look at the hand of your crush, and swap cards with it if you like', top: 'on top of the deck', bottom: 'to the bottom of the deck',
   snapshot: 'save your hand for later', rewind: 'go back to the saved hand, in new cards that lie face-down, also when yours are open now', accept: 'accept', fold: `back out, which costs ${DEFAULT_RULES.foldPoints} point`,
   hit: 'they have to draw a card first', skill: 'they have to use their skill first, the way you say', bust: 'accuse them of being over 21', alive: 'say they are not over 21', liar: 'say they secretly have Quyết Đấu',
@@ -153,10 +155,18 @@ function choiceText(choice: Choice, table: Table, you: Seat, names: Names, fresh
       const parts = [choice.plus !== null && `+${pressure} on ${whom(choice.plus, you, names)}`, choice.minus !== null && `-${pressure} on ${whom(choice.minus, you, names)}`].filter(Boolean);
       return parts.join(' and ') || 'no tags at all';
     }
+    case 'contract': // says what it is worth as well, see `signText`
     case 'exchange':
     case 'swap':
       return '';
   }
+}
+
+/** A contract of Giao Kèo on a card, and what that would make of the hand. */
+function signText(points: number, { card: cardId, plus }: { card: number; plus: boolean }, table: Table, you: Seat, names: Names): string {
+  const amount = plus ? points : -points;
+  const card = table.seats.flatMap((s) => s.hand).find((c) => c.id === cardId)!;
+  return `${amount > 0 ? '+' : ''}${amount} on ${choiceText({ kind: 'card', card: cardId }, table, you, names, [])}${afterText(table, cardId, { bonus: card.bonus + amount }, you, names)}`;
 }
 
 /** The dearer way to use a skill, and what is different about it. With Quỷ Nhập it is somebody else who pays. */
@@ -198,6 +208,13 @@ function leftText(choice: Choice, ask: Question, table: Table): string {
   return `, leaves ${known.length === rest.length && bonusHand(known) === 'twoAces' ? 'a Xì bành' : totalOf(table, ask.seat, rest)}`;
 }
 
+/** What a hand adds up to once one of its cards has changed, if all of it can be seen. */
+function afterText(table: Table, cardId: number, change: Partial<TableCard>, you: Seat, names: Names): string {
+  const owner = table.seats.findIndex((s) => s.hand.some((c) => c.id === cardId));
+  const hand = table.seats[owner]!.hand.map((c) => (c.id === cardId ? { ...c, ...change } : c));
+  return hand.some((c) => !c.face) ? '' : `, leaves ${owner === you ? 'you' : names(owner)} with ${totalOf(table, owner, hand)}`;
+}
+
 /** Drawing is free and getting rid of cards is not, which is easy to overlook until there are too many. */
 function limitText(ask: Question, table: Table): string {
   if (ask.kind !== 'action' || !ask.hit || !('choices' in ask.skill) || !dropsCard(ask, table)) return '';
@@ -209,13 +226,23 @@ function limitText(ask: Question, table: Table): string {
 
 function movesText({ ask, moves, fresh, talk }: Briefing, table: Table, names: Names): string[] {
   const loud = (i: number): string => (talk !== true && talk !== false && talk.includes(i) ? ` ${TALKS}` : '');
-  const aims = moves.some((move) => move.do === 'aim');
-  return moves.map((move, i) => {
+  const aims = moves.flatMap((move) => (move.do === 'aim' ? [move.what] : []));
+  /** What a list of cards is for. */
+  const deed = (aim: Aim): string => {
+    if (aim === 'skill') return `use ${vi.skills[onHand(table.seats[ask!.seat]!).skill].name}`;
+    const { contracts } = table.seats[ask!.seat]!;
+    return `put your contract for ${contracts[aim]}${contracts.length > 1 ? `, the ${aim === 0 ? 'first' : 'second'} one,` : ''}`;
+  };
+  return moves.flatMap((move, i) => {
     if (move.do === 'aim') {
-      const { name } = vi.skills[onHand(table.seats[ask!.seat]!).skill];
-      return i < moves.length - 1 ? `Or use ${name} on one of these:` : `${i + 1}. use ${name} on a card: then you get the list of cards to choose from${loud(i)}`;
+      const open = moves.some((other) => aimOf(other) === move.what);
+      return [`${i + 1}. ${deed(move.what)} on a card: ${open ? 'the cards are listed below' : 'then you get the list of cards to choose from'}${loud(i)}`];
     }
-    return `${i + 1}. ${aims && move.do === 'skill' && move.choice.kind === 'card' ? choiceText(move.choice, table, ask!.seat, names, fresh) + dearText(move.choice, ask!.seat, table) + leftText(move.choice, ask!, table) : moveText(move, ask!, table, names, fresh)}${loud(i)}`;
+    const aim = aimOf(move);
+    if (aim === null || !aims.includes(aim)) return [`${i + 1}. ${moveText(move, ask!, table, names, fresh)}${loud(i)}`];
+    const first = moves.findIndex((other) => aimOf(other) === aim) === i;
+    const text = move.do === 'skill' ? choiceText(move.choice, table, ask!.seat, names, fresh) + dearText(move.choice, ask!.seat, table) + leftText(move.choice, ask!, table) : moveText(move, ask!, table, names, fresh);
+    return [...(first ? [`Or ${deed(aim)} on one of these:`] : []), `${i + 1}. ${text}${loud(i)}`];
   });
 }
 
@@ -230,14 +257,18 @@ function moveText(answer: Exclude<Move, { do: 'aim' }>, ask: Question, table: Ta
     case 'battle':
       return `XÉT BÀI: battle ${names(answer.seat)}`;
     case 'pass':
-      return ask.kind === 'react' ? 'BỎ QUA: do nothing' : 'none';
+      return ask.kind === 'react' ? 'BỎ QUA: do nothing' : ask.kind === 'pick' && ask.step === 'stick' ? 'none: then the contract is gone' : 'none';
     case 'mute':
       return 'BỎ QUA for the whole turn: do nothing now, and you are not asked again until the next turn starts';
     case 'skill':
       return `use ${vi.skills[onHand(table.seats[ask.seat]!).skill].name}: ${choiceText(answer.choice, table, ask.seat, names, fresh)}${dearText(answer.choice, ask.seat, table)}${leftText(answer.choice, ask, table)}`;
+    case 'stick':
+      return signText(table.seats[ask.seat]!.contracts[answer.contract]!, answer, table, ask.seat, names);
     case 'pick':
+      if (answer.choice.kind === 'contract' && ask.kind === 'pick' && ask.choices.kind === 'contract') return signText(ask.choices.amount, answer.choice, table, ask.seat, names);
       return (
         choiceText(answer.choice, table, ask.seat, names, fresh) +
+        (ask.kind === 'pick' && ask.step === 'erase' && answer.choice.kind === 'card' ? afterText(table, answer.choice.card, { zero: true }, ask.seat, names) : '') +
         (ask.kind === 'pick' && ask.step === 'puppet' ? dearText(answer.choice, ask.puppet!, table, true) : '') +
         leftText(answer.choice, ask, table)
       );
@@ -252,8 +283,8 @@ function missingText(ask: Question, table: Table, names: Names): string {
   const skill = ask.kind === 'action' ? onHand(table.seats[ask.seat]!).skill : 'skill' in ask ? ask.skill : null;
   const active = ask.kind === 'action' || (ask.kind === 'pick' && ask.step === 'puppet');
   const far = active && skill === 'gatGio' && table.seats[actor]!.uses >= DEFAULT_RULES.stash; // it may have nothing but its own cards left
-  const settled = (ask.kind === 'pick' && ask.step === 'boost') || (ask.kind === 'react' && skill === 'quyNhap'); // it is about certain players already
-  const aims = choices && !settled && (choices.kind === 'seats' || choices.kind === 'target' || (choices.kind === 'card' && (far || choices.cards.some((id) => others.includes(id)))));
+  const settled = ask.kind === 'react' && skill === 'quyNhap'; // it is about a certain player already
+  const aims = choices && !settled && (choices.kind === 'seats' || choices.kind === 'target' || choices.kind === 'contract' || (choices.kind === 'card' && (far || choices.cards.some((id) => others.includes(id)))));
   const safe = table.seats.flatMap((s, seat) => (s.invincible ? [whom(seat, ask.seat, names)] : []));
   return aims && skill && safe.length > 0 ? `(${vi.skills[skill].name} cannot choose ${safe.join(' or ')}: vô địch with a Xì bành. No skill can aim at it or change those cards until the round ends.)` : '';
 }
@@ -297,6 +328,9 @@ function questionText(briefing: Briefing): string {
   const { loan } = DEFAULT_RULES;
   if (ask.kind === 'pick' && ask.step === 'borrow') lines.push(`Everybody sees the card you choose. It gets +${loan}, so your total can go up by ${loan}, also over ${BUST_OVER}.`);
   if (ask.kind === 'pick' && ask.step === 'lend') lines.push(`Everybody sees the card you choose. It loses ${loan}, and theirs gets +${loan}.`);
+  if (ask.kind === 'pick' && ask.step === 'reveal') lines.push('Everybody sees the card you choose, and it does not change. The difference between the two cards becomes the contract: A counts 1, J Q K count 11 12 13, and what skills have added or taken counts as well.');
+  if (ask.kind === 'action' && ask.contracts) lines.push(`(A contract goes on any card, for more points or for fewer. That is free. It is gone if you still hold it when your turn ends. Whoever holds the card when it goes back into the deck pays you ${DEFAULT_RULES.dues} point. No card counts below 0.)`);
+  if (ask.kind === 'pick' && ask.step === 'stick') lines.push(`(You decide this for ${name(ask.puppet!)}, and it is the only chance. Whoever holds the card when it goes back into the deck pays ${name(ask.puppet!)} ${DEFAULT_RULES.dues} point, and not you. No card counts below 0.)`);
   lines.push(...[missingText(ask, table, name)].filter(Boolean));
   if (ask.kind === 'action' && 'blocked' in ask.skill) lines.push(`(Your ${vi.skills[onHand(table.seats[ask.seat]!).skill].name} cannot be used now: ${vi.blocked[ask.skill.blocked]})`);
   return [
@@ -341,6 +375,8 @@ function eventText(news: Extract<News, { t: 'event' }>, name: Names, you: Seat |
       return e.face ? `You see a card of ${name(e.seat)}: ${faceText(e.face)}` : null;
     case 'handPeeked':
       return `You see the hand of ${name(e.seat)}: ${e.cards.map((c) => faceText(c.face)).join(' ')}`;
+    case 'tablePeeked':
+      return `You see every card on the table. ${[...new Set(e.cards.map((c) => c.seat))].map((seat) => `${name(seat)}: ${e.cards.filter((c) => c.seat === seat).map((c) => faceText(c.face)).join(' ')}`).join('; ')}`;
     case 'cardDrawn':
       if (e.seat === you && e.reason !== 'deal') return `${e.by === undefined ? 'You draw' : `${name(e.by)} makes you draw (Quỷ Nhập):`} ${faceText(e.face)}`;
       break;

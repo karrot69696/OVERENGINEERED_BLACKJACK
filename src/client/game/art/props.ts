@@ -3,7 +3,7 @@ import type { Texture } from 'pixi.js';
 import { CARD } from './cards.ts';
 import { pixels, steps } from './light.ts';
 import { C } from './palette.ts';
-import { Pix, type Bitmap } from './pix.ts';
+import { digits, Pix, type Bitmap } from './pix.ts';
 
 /** A star with five points, as a test for `Pix.shape`. */
 export function inStar(cx: number, cy: number, r: number, inner = 0.46): (x: number, y: number) => boolean {
@@ -89,3 +89,44 @@ const HEART: Bitmap = ['.kkk.kkk.', 'kiiikiiik', 'kiwiiiiik', 'kiiiiiiik', '.kii
 /** A small sign next to a portrait: somebody's crush. */
 const plate = (p: Pix, x: number, y: number, colour: string): Pix => p.panel(x, y, 19, 17, C.ink, [2, 1]).panel(x + 1, y + 1, 17, 15, colour, [1]);
 export const drawHeart = (p: Pix, x: number, y: number): Pix => plate(p, x, y, '#ffd3e4').bitmap(x + 5, y + 5, HEART, C.ink, { k: C.wine, i: '#ff4f8b', w: C.white });
+
+const SMALL_HEART: Bitmap = ['.##...##.', '####.####', '#########', '#########', '#########', '.#######.', '..#####..', '...###...', '....#....'];
+const BIG_HEART: Bitmap = [
+  '..####...####..', '.######.######.', '###############', '###############', '###############', '###############', '###############',
+  '.#############.', '..###########..', '...#########...', '....#######....', '.....#####.....', '......###......', '.......#.......',
+];
+/** Giao Kèo's contract: a sticker, cut out with a white edge. The big one has a face, or its points instead of it. */
+function sticker(rows: Bitmap, points: number | null): Pix {
+  const [w, h] = [rows[0]!.length, rows.length];
+  const filled = (x: number, y: number): boolean => rows[y]?.[x] === '#';
+  const near = (x: number, y: number, r: number): boolean => {
+    for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) if (Math.abs(dx) + Math.abs(dy) <= r && filled(x + dx, y + dy)) return true;
+    return false;
+  };
+  const p = new Pix(w + 4, h + 4);
+  for (let y = -2; y < h + 2; y++) {
+    for (let x = -2; x < w + 2; x++) {
+      const colour = filled(x, y) ? (!filled(x, y + 1) || !filled(x + 1, y + 1) ? '#f0468e' : '#ff7fb6') : near(x, y, 1) ? C.white : near(x, y, 2) ? '#7a1f4d' : null;
+      if (colour) p.dot(x + 2, y + 2, colour);
+    }
+  }
+  const big = w > 9;
+  p.rect(big ? 5 : 3, big ? 4 : 3, big ? 3 : 2, 1, '#ffd9ea').rect(big ? 4 : 3, big ? 5 : 4, 1, big ? 2 : 1, '#ffd9ea');
+  if (points !== null) {
+    const text = String(points);
+    const x = Math.round((w + 4 - (text.length * 4 - 1)) / 2);
+    for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]] as const) digits(p, x + dx, 6 + dy, points, '#7a1f4d');
+    digits(p, x, 6, points, C.white);
+  } else if (big) {
+    for (const x of [6, 12]) p.rect(x, 7, 1, 2, '#7a1f4d');
+    p.dot(8, 9, '#7a1f4d').dot(9, 10, '#7a1f4d').dot(10, 9, '#7a1f4d');
+    for (const x of [4, 13]) p.rect(x, 9, 2, 1, '#ffb3d4');
+  }
+  return p;
+}
+export const contract = { small: once(() => sticker(SMALL_HEART, null)), big: once(() => sticker(BIG_HEART, null)) } as const;
+/** One that its owner has yet to put on a card, with what it is worth. */
+export const drawContract = (p: Pix, x: number, y: number, points: number): Pix => p.draw(sticker(BIG_HEART, points), x, y);
+/** The same as a picture for a button. */
+let pictured: string | undefined;
+export const contractUrl = (): string => (pictured ??= sticker(BIG_HEART, null).canvas.toDataURL());

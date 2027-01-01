@@ -23,8 +23,10 @@ function deedOf(e: TableEvent, doer: Seat | undefined): (Seat | undefined)[] | n
       return [e.by, e.seat];
     case 'cardMoved':
       return e.stolen ? [e.to, e.from] : null;
+    case 'contractStuck':
+      return [e.driver ?? e.by, e.seat];
     case 'cardVoided':
-      return [doer, e.seat];
+      return [e.by, e.seat];
     case 'cardsSwapped':
       return [doer, e.a.seat, e.b.seat];
     case 'handsTraded':

@@ -93,6 +93,8 @@ export const pass: TableAnswer = { do: 'pass' };
 export const battle = (seat: Seat): TableAnswer => ({ do: 'battle', seat });
 export const pickCard = (card: number): TableAnswer => ({ do: 'pick', choice: { kind: 'card', card } });
 export const pickSeat = (...seats: Seat[]): TableAnswer => ({ do: 'pick', choice: { kind: 'seats', seats } });
+/** Giao Kèo for somebody else, with Quỷ Nhập. */
+export const pickContract = (card: number, plus = true): TableAnswer => ({ do: 'pick', choice: { kind: 'contract', card, plus } });
 export const pickMode = (mode: Mode): TableAnswer => ({ do: 'pick', choice: { kind: 'mode', mode } });
 
 /** Tiên Tri: these cards of the hand for those of the deck, by their number. `bottom`: which of the places sink, the very last card of the deck last. */
@@ -110,6 +112,20 @@ export function skill(target: number | Seat[] | Mode): TableAnswer {
   if (Array.isArray(target)) return { do: 'skill', choice: { kind: 'seats', seats: target } };
   if (typeof target === 'string') return { do: 'skill', choice: { kind: 'mode', mode: target } };
   return { do: 'skill', choice: { kind: 'card', card: target } };
+}
+
+/** Xoá Sổ: look at the table, and erase this card. */
+export function erase(m: Match, seat: Seat, card: number): void {
+  say(m, seat, skill('erase'));
+  say(m, seat, pickCard(card));
+}
+/** Giao Kèo: these two show these cards, and then the contract goes on a card. */
+export const stick = (card: number, plus = true, contract = 0): TableAnswer => ({ do: 'stick', contract, card, plus });
+export function deal(m: Match, seat: Seat, shown: readonly (readonly [Seat, string])[], on?: number, plus = true): void {
+  const cards = shown.map(([who, text]) => [who, cardId(m, who, text)] as const);
+  say(m, seat, skill(shown.map(([who]) => who)));
+  for (const [who, card] of cards) say(m, who, pickCard(card));
+  if (on !== undefined) say(m, seat, stick(on, plus));
 }
 
 export const hand = (m: Match, seat: Seat): string => show(m.table.seats[seat]!.hand.map((c) => c.face));

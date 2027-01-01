@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { botAnswer, isLegal, SKILL_IDS, viewOf, type Answer, type Ask, type ChoiceSpec, type Match, type PickStep, type SkillId } from '../src/engine/index.ts';
-import { askFor, cardId, hit, pass, pickCard, pickMode, pickSeat, rig, say, skill, stand, swap } from './helpers.ts';
+import { askFor, cardId, erase, hit, pass, pickCard, pickContract, pickMode, pickSeat, rig, say, skill, stand, swap } from './helpers.ts';
 import { dice, playMatch } from './simulate.ts';
 
 /** Questions that no skill asks today. The next one may, before anybody teaches the bots about it. */
@@ -25,13 +25,13 @@ it('a bot can answer every kind of question, and does not pass on all of them', 
     const event: Ask = { ...base, kind: 'react', skill: 'beLai', choices, about: null };
     const aboutCard: Ask = { ...event, about: unseen };
     const cancel: Ask = { ...event, skill: 'batBai', against: { seat: 1, skill: 'hackNao' } };
-    const steps: PickStep[] = ['reveal', 'boost', 'lend', 'borrow', 'pool', 'take', 'drop', 'toss', 'place', 'puppet'];
-    const halfway = steps.map((step): Ask => ({ ...base, kind: 'pick', skill: 'hackNao', step, by: 1, choices }));
+    const steps: PickStep[] = ['reveal', 'erase', 'lend', 'borrow', 'pool', 'take', 'drop', 'toss', 'place', 'puppet'];
+    const halfway = steps.map((step): Ask => ({ ...base, kind: 'pick', skill: 'hackNao', step, by: 1, choices, ...(step === 'erase' && { optional: true }) }));
     for (const ask of [own, event, aboutCard, cancel, ...halfway]) {
       const answers = Array.from({ length: 200 }, () => botAnswer(ask, table, random));
       expect(answers.filter((a) => !isLegal(ask, a))).toEqual([]);
       // Sending a card away waits for someone who already stood, and 16 is too good to break up for a cancellation. An ace makes it no better as long as it can hit.
-      if (ask !== cancel && (ask !== aboutCard || choices.kind !== 'seats') && (ask.kind === 'pick' || choices.kind !== 'target')) {
+      if (ask !== cancel && !(ask.kind === 'pick' && ask.optional) && (ask !== aboutCard || choices.kind !== 'seats') && (ask.kind === 'pick' || choices.kind !== 'target')) {
         expect(answers.some((a) => a.do === 'skill' || a.do === 'pick'), JSON.stringify(ask)).toBe(true);
       }
     }
@@ -40,7 +40,7 @@ it('a bot can answer every kind of question, and does not pass on all of them', 
 
 it('bots get something out of every skill, and out of everything that it can do', () => {
   const used = new Map<SkillId, number>(SKILL_IDS.map((id) => [id, 0]));
-  const ways = { 'two talismans': 0, 'a card turned into an ace': 0, 'an ace for somebody': 0, "somebody else's card in the deck": 0, 'cards of a crush': 0 };
+  const ways = { 'two talismans': 0, 'a card turned into an ace': 0, 'an ace for somebody': 0, "somebody else's card in the deck": 0, 'cards of a crush': 0, 'an erased card': 0, 'a contract for more': 0, 'a contract for less': 0 };
   for (let seed = 1; seed <= 100; seed++) {
     for (const { output } of playMatch(seed)) {
       for (const { event: e } of output) {
@@ -50,6 +50,8 @@ it('bots get something out of every skill, and out of everything that it can do'
         if (e.t === 'fakeAdded') ways['an ace for somebody']++;
         if (e.t === 'cardPeeked' && output.some(({ event }) => event.t === 'cardReturned' && event.cardId === e.cardId && event.seat !== e.viewer)) ways["somebody else's card in the deck"]++;
         if (e.t === 'handsTraded') ways['cards of a crush']++;
+        if (e.t === 'cardVoided') ways['an erased card']++;
+        if (e.t === 'contractStuck' && e.amount !== 0) ways[e.amount > 0 ? 'a contract for more' : 'a contract for less']++;
       }
     }
   }
@@ -59,6 +61,63 @@ it('bots get something out of every skill, and out of everything that it can do'
 const skills: [SkillId, SkillId, SkillId, SkillId] = ['traHang', 'hackNao', 'traHang', 'traHang'];
 /** What a bot in this seat would say now, if chance always fell in the middle. */
 const think = (m: Match, seat: number): Answer => botAnswer(askFor(m, seat), viewOf(m.state, seat), () => 0.5);
+
+it('a bot puts a contract where it helps most, and never lets one go to waste', () => {
+  const signed = (own: string, next = '', shown = ['5H', '9C']) => {
+    const m = rig({ hands: [own, '5H 6H', 'TD 4D', 'TC 9C'], next, skills: ['hackNao', 'traHang', 'traHang', 'traHang'] });
+    for (let i = 0; i < next.length / 3; i++) say(m, 0, hit);
+    say(m, 0, skill([1, 3]));
+    say(m, 1, pickCard(cardId(m, 1, shown[0]!))), say(m, 3, pickCard(cardId(m, 3, shown[1]!)));
+    return m;
+  };
+  const small = signed('TS 6S'); // 16, and 4 more is 20
+  expect(think(small, 0)).toMatchObject({ do: 'stick', plus: true });
+  say(small, 0, think(small, 0));
+  expect(small.table.seats[0]!.hand.reduce((n, c) => n + c.bonus, 0)).toBe(4);
+  const bust = signed('TS 6S', '8S'); // 24, and 4 less is 20
+  expect(think(bust, 0)).toMatchObject({ do: 'stick', plus: false });
+  say(bust, 0, think(bust, 0));
+  expect(bust.table.seats[0]!.hand.reduce((n, c) => n + c.bonus, 0)).toBe(-4);
+});
+
+it('a bot puts the contract of somebody else where it helps itself', () => {
+  const m = rig({ hands: ['TS 6S', '5H 6H', 'TD 4D', 'TC 9C'], skills: ['quyNhap', 'hackNao', 'traHang', 'traHang'] });
+  say(m, 0, skill([1])), say(m, 0, stand), say(m, 0, pickMode('skill')), say(m, 0, pickSeat(2, 3));
+  say(m, 2, pickCard(cardId(m, 2, '4D'))), say(m, 3, pickCard(cardId(m, 3, '9C')));
+  const answer = think(m, 0);
+  expect([pickContract(cardId(m, 0, 'TS')), pickContract(cardId(m, 0, '6S'))]).toContainEqual(answer); // 16 and 5 are 21
+});
+
+it('a bot makes somebody use Giao Kèo when its own hand needs that, and a hit is better otherwise', () => {
+  const asked = (own: string, next = '') => {
+    const m = rig({ hands: [own, '5H 6H', 'TD 4D', 'TC 9C'], next, skills: ['quyNhap', 'hackNao', 'traHang', 'traHang'] });
+    if (next) say(m, 0, hit);
+    say(m, 0, skill([1])), say(m, 0, stand);
+    return think(m, 0);
+  };
+  expect(asked('TS 6S', '8S')).toEqual(pickMode('skill')); // 24
+  expect(asked('TS 9S')).toEqual(pickMode('hit'));
+});
+
+it('a bot erases what puts it over 21, or the best card of the host', () => {
+  const m = rig({ hands: ['TS 9S', '5H 6H', 'TD 4D', 'TC 9C'], next: '8S', skills: ['xoaSo', 'hackNao', 'traHang', 'traHang'] });
+  say(m, 0, skill('erase'));
+  expect(think(m, 0)).toEqual(pickCard(cardId(m, 3, 'TC')));
+  const bust = rig({ hands: ['TS 9S', '5H 6H', 'TD 4D', 'TC 9C'], next: '8S', skills: ['xoaSo', 'hackNao', 'traHang', 'traHang'] });
+  say(bust, 0, hit);
+  say(bust, 0, skill('erase'));
+  expect(think(bust, 0)).toEqual(pickCard(cardId(bust, 0, '8S')));
+});
+
+it('a bot does not pay for a swap that an erased card makes impossible', () => {
+  const m = rig({ hands: ['TS 9S', 'TH KH', 'TD 8D', 'TC 9C'], skills: ['xoaSo', 'chiemHuu', 'traHang', 'traHang'] });
+  say(m, 1, pickSeat(2));
+  erase(m, 0, cardId(m, 1, 'KH'));
+  say(m, 0, stand);
+  say(m, 1, skill('court'));
+  say(m, 1, swap([cardId(m, 1, 'TH')], [cardId(m, 2, '8D')]));
+  for (let i = 0; i < 20; i++) expect(think(m, 1)).not.toMatchObject({ do: 'skill' }); // it knows every card, and could only gain by giving the king
+});
 
 it('a bot takes from Lừa Đảo what makes its best hand, and gives up what it needs least', () => {
   const m = rig({ hands: ['6S 5S', '9H 6H', 'TD 4D', 'TC 9C'], skills: ['daoLua', ...skills.slice(1)] as typeof skills });

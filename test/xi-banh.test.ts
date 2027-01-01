@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { botAnswer, Match, SKILL_IDS, SKILLS, timeoutAnswer, unpaidOf, viewOf, type Seat, type SkillId, type TableEvent } from '../src/engine/index.ts';
 import { checkInvincible } from './invariants.ts';
-import { askFor, battle, cardId, events, gains, hand, hit, pass, pickCard, pickMode, pickSeat, points, rig, say, skill, stand, trade } from './helpers.ts';
+import { askFor, battle, cardId, erase, events, gains, hand, hit, pass, pickCard, pickMode, pickSeat, points, rig, say, skill, stand, trade } from './helpers.ts';
 import { dice, randomAnswer } from './simulate.ts';
 
 type Four = [SkillId, SkillId, SkillId, SkillId];
@@ -121,13 +121,13 @@ describe('a Xì bành that somebody gets later', () => {
     expect(points(m)).toEqual([0, 0, 6, 6]);
   });
 
-  it('does not come from a star, and a struck out ace is none', () => {
+  it('does not come from a star, and an erased ace is none', () => {
     const star = rig({ hands: ['AS 9S', '5H 6H', 'TD 7D', 'TC 9C'], skills: ['bienHinh', 'hackNao', 'choVay', 'traHang'] });
     say(star, 0, skill(cardId(star, 0, '9S')));
     expect(seatOf(star, 0).invincible).toBe(false);
     expect(unpaidOf(star.state, 0, 0)).toEqual({ hand: 'twoAces', why: 'star' });
     const struck = rig({ hands: ['TS 8S', '5H 6H', 'AS 9C', 'TD 8D'], next: 'AH', skills: ['xoaSo', 'traHang', 'latKeo', 'traHang'] });
-    say(struck, 0, skill(cardId(struck, 2, 'AS')));
+    erase(struck, 0, cardId(struck, 2, 'AS'));
     say(struck, 0, stand), say(struck, 1, hit);
     say(struck, 2, pickCard(cardId(struck, 2, '9C')));
     expect(hand(struck, 2)).toBe('AS AH');
@@ -158,11 +158,18 @@ describe('no skill gets near it', () => {
     return { m, seats: spec && 'seats' in spec ? spec.seats : [], cards: spec && 'cards' in spec ? spec.cards : [] };
   };
 
-  it.each(['hackNao', 'latKeo', 'gatGio', 'choVay', 'daoLua', 'quyNhap', 'xoaSo', 'bienHinh', 'suyLuan'] as const)('%s leaves it off the list', (id) => {
+  it.each(['hackNao', 'latKeo', 'gatGio', 'choVay', 'daoLua', 'quyNhap', 'bienHinh', 'suyLuan'] as const)('%s leaves it off the list', (id) => {
     const { m, seats, cards } = aims(id);
     expect([...seats, ...cards].length).toBeGreaterThan(0);
     expect(seats).not.toContain(1);
     for (const c of seatOf(m, 1).hand) expect(cards).not.toContain(c.id);
+  });
+
+  it('Xoá Sổ sees it, like everybody else, and cannot erase any of it', () => {
+    const { m } = aims('xoaSo');
+    say(m, 0, skill('erase'));
+    const ask = askFor(m, 0);
+    expect(ask.kind === 'pick' && ask.choices).toEqual({ kind: 'card', cards: [0, 2, 3].flatMap((seat) => seatOf(m, seat as Seat).hand.map((c) => c.id)) });
   });
 
   it('says so when there is nobody else left to choose', () => {
@@ -485,7 +492,7 @@ describe('the moment that one skill has made it, the next one comes too late', (
     // The other way round: it is sent to somebody who makes two of it.
     const sent = rig({ hands: ['TS 8S', '5H 6H', 'TC 9C', 'AS 8D'], next: 'AH', skills: ['hackNao', 'beLai', 'latKeo', 'traHang'] });
     while (sent.asks[0]!.kind === 'look') say(sent, sent.asks[0]!.seat, pass);
-    say(sent, 0, skill([0, 2])), say(sent, 0, pickCard(cardId(sent, 0, 'TS'))), say(sent, 2, pickCard(cardId(sent, 2, 'TC'))), say(sent, 0, pickCard(cardId(sent, 0, 'TS')));
+    say(sent, 0, skill([0, 2])), say(sent, 0, pickCard(cardId(sent, 0, 'TS'))), say(sent, 2, pickCard(cardId(sent, 2, 'TC')));
     say(sent, 0, stand), say(sent, 1, hit);
     say(sent, 1, pickSeat(3));
     expect(hand(sent, 3)).toBe('AS 8D AH'); // three cards, so Đoạt Mệnh may still have it

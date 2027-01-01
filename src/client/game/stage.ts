@@ -20,7 +20,7 @@ import { SKILL_COLOUR } from './art/icons.ts';
 import { C, hex } from './art/palette.ts';
 import { sunburst } from './art/light.ts';
 import { PORTRAIT, portraitTexture } from './art/portraits.ts';
-import { berth, link, talisman, wand } from './art/props.ts';
+import { berth, contract, link, talisman, wand } from './art/props.ts';
 import { CARD, RANK_TEXT } from './art/cards.ts';
 import { ANTU, CHEMIST, CIRCLES, CLOCK, EXPLOSION, GRAPPLER, GUN, KEEPER, MAID, OFFICER, reach, SEER, STRIKE, Walker, type Cast, type Way } from './art/figure.ts';
 import { EYE, MEMORY, ZODIAC } from './art/film.ts';
@@ -39,7 +39,7 @@ import { Gunslinger, lastShotBeats, singleBeats, volleyBeats, type Beats } from 
 import { CALM, comboBeats, Maid } from './maid.ts';
 import { ARREST, CUFFS, Police } from './police.ts';
 import { Reaper, reaperBeats, type Stand } from './reaper.ts';
-import { RAISED, SeatView } from './seatView.ts';
+import { FRAME, RAISED, SeatView } from './seatView.ts';
 import { Keeper, racing, TURN } from './keeper.ts';
 import { FOLD, Seer, VISION, type Cue } from './seer.ts';
 import { clamp } from './spring.ts';
@@ -73,6 +73,8 @@ export interface StageView {
   clocks: readonly { seat: Seat; ends: number; ms: number }[];
   /** You, while you choose a card for Đoạt Mệnh to steal. */
   tempted: Seat | null;
+  /** Xoá Sổ: you may look at every card there is right now, so they all lie open for you. */
+  sees: boolean;
   /** The minigame that hides the table, until its results have been shown. */
   contest: Contest | null;
 }
@@ -87,7 +89,7 @@ export interface StageHooks {
 }
 
 const NOTHING: StageView = {
-  table: null, you: null, seats: [], plain: false, goal: 0, cards: new Set(), targets: new Set(), chosenCards: [], chosenSeats: [], about: null, peek: null, swaps: null, clocks: [], tempted: null, contest: null,
+  table: null, you: null, seats: [], plain: false, goal: 0, cards: new Set(), targets: new Set(), chosenCards: [], chosenSeats: [], about: null, peek: null, swaps: null, clocks: [], tempted: null, sees: false, contest: null,
 };
 /** Biến Hình's colours. */
 const STARS = [C.gold, C.pink, C.cream, C.violet] as const;
@@ -95,9 +97,11 @@ const WARM: [number, number, number] = [1, 0.85, 0.35];
 const COOL: [number, number, number] = [0.35, 0.8, 1];
 /** Events that belong to a battle, or to cards held up for everyone, without ending it. */
 const DURING_BATTLE = new Set<TableEvent['t']>(['cardsRevealed', 'battleResolved', 'duelResolved', 'pointsGained', 'pointsLost', 'pointsMoved']);
-const DURING_SHOW = new Set<TableEvent['t']>(['cardsRevealed', 'cardBoosted', 'pointsLent', 'thinking']);
+const DURING_SHOW = new Set<TableEvent['t']>(['cardsRevealed', 'contractSigned', 'pointsLent', 'thinking']);
 /** What a card counts for, for somebody who can see its face. */
 const played = (c: TableCard): Played => ({ ...c, face: c.face! });
+/** Giao Kèo's hearts. */
+const HEARTS = ['#ff7fb6', C.white, '#ffd9ea', '#f0468e'] as const;
 /** In a minigame everyone is a cube in the colour of their place at the table. */
 const TEAM: Record<Place, Omit<Person, 'name' | 'portrait'>> = {
   me: { colour: C.gold, shade: C.amber, suit: 'D' },
@@ -247,6 +251,9 @@ export class Stage {
   readonly film = new Store(false);
   /** The card she is shooting at. It lies in the light alone, and does not count as a card of the deck before it has landed there. */
   #target: { cardId: number; returns: boolean } | null = null;
+  /** Giao Kèo: a contract on its way to whoever holds it now, or to a card, which looks the way it did before until then. */
+  #signing: Seat | null = null;
+  #sticking: TableCard | null = null;
   /** Tố Giác's girl, from the moment she comes for a portrait until she is gone, and whether its seat is empty. */
   #police: Police | null = null;
   #emptied = false;
@@ -341,6 +348,7 @@ export class Stage {
    */
   brace(e: TableEvent, stop: Stop | null = null, doubted = false): void {
     this.#endScene();
+    this.#signing = this.#sticking = null;
     this.#doubted = doubted;
     const { table, you } = this.#view;
     if (!table) return;
@@ -380,7 +388,9 @@ export class Stage {
       else this.#callKeeper(e.seat, 3 * B);
     }
     if (e.t === 'deckPeeked' && e.laid !== undefined) this.#foresee(e.viewer);
-    if (e.t === 'timeTurned') this.#turnBack(e.seat, table.seats[e.seat]!.hand);
+    if (e.t === 'timeTurned') this.#turnBack(e.seat, table.seats[e.seat]!.hand.filter((c) => !c.zero));
+    if (e.t === 'contractSigned' && !isCalm()) this.#signing = e.seat;
+    if (e.t === 'contractStuck' && !isCalm()) this.#sticking = { ...table.seats[e.seat]!.hand.find((c) => c.id === e.cardId)! };
     if (e.t === 'seatCuffed') this.#callPolice(e.seat, false);
     if (e.t === 'seatFreed') this.#police?.free();
     if (e.t === 'skillCancelled') this.#police?.arrest();
@@ -451,7 +461,7 @@ export class Stage {
 
   /** Has every card of this hand arrived? */
   landed(seat: Seat): boolean {
-    if (this.#held.size > 0) return false; // what the hand has become is still a secret
+    if (this.#held.size > 0 || this.#sticking) return false; // what the hand has become is still a secret
     if (this.#view.table?.seats[seat]?.hand.some((c) => this.#away(c.id))) return false;
     if (this.#view.swaps?.seat === seat && ![...this.#peeked, ...this.#settled].every((card) => card.landed)) return false;
     return this.#view.table?.seats[seat]?.hand.every((c) => this.#cards.get(c.id)?.landed) ?? true;
@@ -470,6 +480,7 @@ export class Stage {
     this.#dropPolice();
     this.#hired = false;
     this.#adrift = null;
+    this.#signing = this.#sticking = null;
     this.#blown.clear();
     for (const act of this.#acts.splice(0)) act.end();
     this.#endBattle();
@@ -513,9 +524,11 @@ export class Stage {
     const places = swaps ? this.#tradeSpots(swaps) : [];
     /** Where the cards lie that somebody is swapping, by their ids. */
     const moved = new Map(swaps?.slots.flatMap(({ zone, holds }, i) => (holds && 'card' in holds ? [[holds.card, { zone, ...places[i]! }] as const] : [])));
+    if (swaps) for (const { id, ...spot } of this.#fixedSpots(swaps)) moved.set(id, spot);
     const ownTrade = swaps !== null && swaps.seat === you;
     const secret = this.#battle?.secret === true && (this.#battle.host === you || this.#battle.foe === you);
-    const lay = (card: TableCard, spot: Spot, o: { own: boolean; focus: boolean; marked: boolean; z: number }): void => {
+    const lay = (now: TableCard, spot: Spot, o: { own: boolean; focus: boolean; marked: boolean; z: number }): void => {
+      const card = this.#drawn(now);
       alive.add(card.id);
       const view = this.#cards.get(card.id) ?? this.#deal(card.id);
       const chosen = chosenCards.includes(card.id);
@@ -596,7 +609,7 @@ export class Stage {
         const gone = ['top', 'bottom'].includes(moved.get(card.id)?.zone ?? '');
         const plain: TableCard = gone ? { id: card.id, face: card.face, bonus: 0, faceUp: card.faceUp, ...(card.fake && { fake: true }) } : card;
         const trades = swaps !== null && (seat === swaps.seat || seat === swaps.other);
-        const own = (seat === you || (fighting && secret) || (trades && ownTrade)) && mixed < 0;
+        const own = (seat === you || (fighting && secret) || (trades && ownTrade) || this.#view.sees) && mixed < 0;
         lay(plain, spot, { own, focus: fighting || lit || held >= 0 || trades, marked: !fighting || held >= 0, z: moved.get(card.id)?.z ?? i });
       });
       this.#seat(seat, place === 'me' ? 'right' : place === 'top' ? 'center' : place, fighting);
@@ -699,7 +712,8 @@ export class Stage {
     }
     this.#points[seat] ??= s.points;
     const open = !fighting && s.hand.length > 0 && s.hand.every((c) => c.faceUp); // in a battle the cards tell it
-    const flaw = open ? flawOf(s.hand.map(played), battleValue(s.hand.map(played), s.halved).value, leastOf(table!, seat)) : null;
+    const hand = s.hand.map((c) => played(this.#drawn(c)));
+    const flaw = open ? flawOf(hand, battleValue(hand, s.halved).value, leastOf(table!, seat)) : null;
     const { uses } = entrance?.mask ?? s;
     [view.detail, view.calm] = [this.scale, isCalm()];
     view.set({
@@ -716,11 +730,12 @@ export class Stage {
       battled: s.battled && table!.phase === 'host' && !entrance, // no tag over a face that everyone should see
       status: entrance ? 'waiting' : s.status,
       invincible: s.invincible && !entrance,
-      blackjack: open && !s.battled && !entrance && bonusHand(s.hand.map(played)) === 'blackjack',
+      blackjack: open && !s.battled && !entrance && bonusHand(hand) === 'blackjack',
       flaw,
       snapshot: s.snapshot !== null,
       talisman: s.talisman?.count ?? 0,
       crush: table!.seats.some((o) => o.crush?.seat === seat),
+      contracts: this.#signing === seat ? s.contracts.slice(0, -1) : s.contracts,
       state: this.#police?.seat === seat && this.#police.away ? 'taken' : s.wrecked && !entrance ? 'wrecked' : 'whole',
       side,
     });
@@ -735,9 +750,14 @@ export class Stage {
     view.slab.dim = targets.size > 0 && !targets.has(seat) ? 0.6 : 0;
   }
 
+  /** How a card looks for now: as before, until the contract that is flying to it has landed. */
+  #drawn(card: TableCard): TableCard {
+    return card.id === this.#sticking?.id ? this.#sticking : card;
+  }
+
   /** What is known of someone else's total, above their cards. */
   #total(seat: Seat, spots: readonly Point[], hide: boolean): void {
-    if (this.#held.size > 0) return; // the old one stays until the cards have moved
+    if (this.#held.size > 0 || this.#sticking) return; // the old one stays until the cards have moved
     const text = (this.#totals[seat] ??= this.#totalLayer.addChild(new PixelText('')));
     const { hand: all, halved, invincible } = this.#view.table!.seats[seat]!;
     const { swaps } = this.#view;
@@ -1026,18 +1046,18 @@ export class Stage {
         this.#arrange();
         sfx.play('flip');
         break;
-      case 'cardBoosted': {
-        const card = this.#cards.get(e.cardId);
+      case 'contractSigned':
+        this.#signed(e.seat, e.amount);
+        break;
+      case 'contractStuck':
+        this.#stick(e);
+        break;
+      case 'contractLost': {
         this.#arrange();
-        if (!card) break;
-        card.slab.juice(1.5);
-        card.slab.hit(WARM, 1);
-        const at = { x: card.slab.x.x, y: card.slab.y.x };
-        this.fx.say({ x: at.x, y: at.y - 60 }, vi.shouts.boosted(e.amount), { size: 2, colour: C.gold }, 1, 14);
-        this.fx.burst(at, [C.gold, C.pink, C.cream], 26, 150);
-        this.fx.rumble(0.3);
-        sfx.play('boost');
-        this.#after(4 * B - 0.05, () => this.#endShow()); // cards that were already face-up get no cardsHidden
+        const at = seatSpot(this.#place(e.seat), this.bounds);
+        if (!isCalm()) this.#shed({ x: at.x - FRAME.w / 2, y: at.y + 18 }, contract.big());
+        this.#about(e.seat, vi.shouts.scrapped, { colour: C.pink }, 1.2, 8);
+        sfx.play('card');
         break;
       }
       case 'pointsLent':
@@ -1101,7 +1121,7 @@ export class Stage {
         this.#shootAway(e.seat, [e.cardId], singleBeats(), EFFECTS.shot.leave);
         break;
       case 'handShot':
-        this.#shootAway(e.seat, table!.seats[e.seat]!.hand.map((c) => c.id), volleyBeats(), EFFECTS.volley.leave);
+        this.#shootAway(e.seat, table!.seats[e.seat]!.hand.filter((c) => !c.zero).map((c) => c.id), volleyBeats(), EFFECTS.volley.leave);
         break;
       case 'rematch':
         this.#arrange();
@@ -1166,8 +1186,17 @@ export class Stage {
           this.#after((i / 4) * B, () => (card?.glance(1), card?.slab.juice(0.6), sfx.play('flip', i)));
         });
         break;
+      case 'tablePeeked':
+        // The same for all of them. They stay open until their owner has chosen one.
+        this.#arrange();
+        e.cards.forEach(({ cardId }, i) => {
+          const card = this.#cards.get(cardId);
+          this.#after((i / 4) * B, () => (card?.glance(((e.cards.length - i) / 4 + 3) * B), card?.slab.juice(0.6), sfx.play('flip', i)));
+        });
+        break;
       case 'pointsMoved':
         this.#collect(e, seatAt(e.from), seatAt(e.to));
+        if (e.reason === 'contract') this.#about(e.from, vi.shouts.dues, { colour: C.pink }, 1.2, 8);
         break;
       case 'pointsLost':
         this.#points[e.seat] = e.points;
@@ -1390,9 +1419,9 @@ export class Stage {
     this.fx.say(at, text, { align: side === 0 ? 'center' : side > 0 ? 'left' : 'right', maxWidth: 170, ...look }, life, rise);
   }
 
-  /** The paper comes off and sails away. */
-  #shed(from: Point): void {
-    const paper = this.#signs.addChild(new Sprite({ texture: talisman(), anchor: 0.5 }));
+  /** The paper comes off and sails away. So does a contract that nobody wants. */
+  #shed(from: Point, texture = talisman()): void {
+    const paper = this.#signs.addChild(new Sprite({ texture, anchor: 0.5 }));
     this.#act(0.9, (t, age) => {
       paper.position.set(from.x + Math.sin(age * 6) * 14, from.y - 30 + t * t * 90);
       paper.rotation = Math.sin(age * 5) * 0.6;
@@ -1411,9 +1440,69 @@ export class Stage {
     };
     this.#paid = true;
     update(e.from, e.left, `-${e.amount}`, C.red, from, [1, 0.25, 0.3]);
-    this.#shower(e.amount, from, to);
+    if (e.reason === 'contract' && !isCalm()) this.#carry(from, to, B, () => this.fx.burst(to, HEARTS, 12, 100));
+    else this.#shower(e.amount, from, to);
     this.#after(B, () => update(e.to, e.points, `+${e.amount}`, C.gold, to, WARM));
     this.#after(3 * B, () => this.#endBattle());
+  }
+
+  /** Giao Kèo: a heart flies in an arc, and turns on its way. */
+  #carry(from: Point, to: Point, seconds: number, landed: () => void): void {
+    const heart = this.#signs.addChild(new Sprite({ texture: contract.big(), anchor: 0.5 }));
+    this.#act(seconds, (t) => {
+      const ease = t * t * (3 - 2 * t);
+      heart.position.set(from.x + (to.x - from.x) * ease, from.y + (to.y - from.y) * ease - Math.sin(t * Math.PI) * 40);
+      heart.rotation = Math.sin(t * Math.PI * 2) * 0.5;
+      heart.scale.set(1.2 + Math.sin(t * Math.PI) * 0.9);
+    }, () => (heart.destroy(), landed()));
+  }
+
+  /** What lies between the two cards that everybody is looking at becomes a contract, and goes to whoever holds it. */
+  #signed(seat: Seat, amount: number): void {
+    this.#arrange();
+    const from = { ...arena(this.bounds) };
+    const spot = seatSpot(this.#place(seat), this.bounds);
+    const to = { x: spot.x - FRAME.w / 2, y: spot.y - 12 };
+    for (const id of this.#showing) this.#cards.get(id)?.slab.hit([1, 0.5, 0.75], 0.8);
+    this.fx.say({ x: from.x, y: from.y + 78 }, vi.shouts.signed(amount), { size: 2, colour: C.pink, maxWidth: this.bounds.w - 190 }, 1.1, 8);
+    this.fx.burst(from, HEARTS, 22, 130);
+    sfx.play('boost');
+    const arrive = (): void => {
+      this.#signing = null;
+      this.#arrange();
+      this.#seats[seat]?.slab.juice(1);
+      this.#seats[seat]?.slab.hit([1, 0.5, 0.75], 0.7);
+      this.fx.burst(to, HEARTS, 10, 90);
+      sfx.play('tick', 7);
+    };
+    if (this.#signing !== null) this.#after(B, () => this.#signing === seat && this.#carry(from, to, 1.5 * B, () => this.#signing === seat && arrive()));
+    this.#after(4 * B - 0.05, () => this.#endShow()); // cards that were already face-up get no cardsHidden
+  }
+
+  /** It is slapped on a card, and only then is the card worth something else. */
+  #stick({ by, seat, cardId, amount }: EventOf<'contractStuck'>): void {
+    this.#arrange();
+    const waiting = this.#sticking;
+    const from = seatSpot(this.#place(by), this.bounds);
+    const land = (): void => {
+      const card = this.#cards.get(cardId);
+      if (waiting) this.#sticking = null;
+      this.#arrange();
+      if (!card) return;
+      const at = { x: card.slab.x.to, y: card.slab.y.to };
+      card.slap();
+      card.slab.juice(1.5);
+      card.slab.hit([1, 0.5, 0.75], 1);
+      this.fx.burst(at, HEARTS, 26, 150);
+      const mine = this.#place(seat) === 'me';
+      this.fx.say({ x: at.x, y: at.y - (mine ? 80 : 40) }, vi.shouts.stuck(amount), { size: 2, colour: amount < 0 ? C.red : amount > 0 ? C.gold : C.pink }, 1, 14);
+      this.fx.rumble(0.3);
+      sfx.play('boost');
+    };
+    const target = this.#cards.get(cardId)?.slab;
+    if (!waiting || !target) return land();
+    sfx.play('whoosh');
+    this.#carry({ x: from.x - FRAME.w / 2, y: from.y - 12 }, { x: target.x.to - 12, y: target.y.to }, 1.5 * B, () => this.#sticking === waiting && land());
   }
 
   /** A chain pulls the card to its new owner. */
@@ -2788,17 +2877,36 @@ export class Stage {
   }
 
   /** Every place there is for the cards that somebody swaps. */
-  #tradeSpots({ seat, slots }: Swaps): (Spot & { z: number })[] {
-    const size = (zone: Zone): number => slots.filter((s) => s.zone === zone).length;
-    const spots: Record<Zone, Spot[]> = {
-      hand: this.#handSpots(seat, size('hand'), this.#view.table!.seats[seat]!.hand.some((c) => c.faceUp)),
-      theirs: courtSpots(size('theirs'), this.bounds),
-      top: rowSpots('top', size('top'), this.bounds),
-      bottom: rowSpots('bottom', size('bottom'), this.bounds),
-    };
+  #tradeSpots(swaps: Swaps): (Spot & { z: number })[] {
+    const { slots } = swaps;
+    const spots = this.#zoneSpots(swaps);
     return slots.map(({ zone }, i) => {
       const z = slots.slice(0, i).filter((s) => s.zone === zone).length;
       return { ...spots[zone][z]!, z };
+    });
+  }
+
+  #zoneSpots({ seat, other, slots }: Swaps): Record<Zone, Spot[]> {
+    const size = (zone: Zone): number => slots.filter((s) => s.zone === zone).length;
+    return {
+      hand: this.#handSpots(seat, size('hand') + this.#fixed(seat).length, this.#view.table!.seats[seat]!.hand.some((c) => c.faceUp)),
+      theirs: courtSpots(size('theirs') + (other === null ? 0 : this.#fixed(other).length), this.bounds),
+      top: rowSpots('top', size('top'), this.bounds),
+      bottom: rowSpots('bottom', size('bottom'), this.bounds),
+    };
+  }
+
+  /** What Xoá Sổ has erased cannot be swapped. It lies next to the cards that can. */
+  #fixed(seat: Seat): TableCard[] {
+    return this.#view.table!.seats[seat]!.hand.filter((c) => c.zero);
+  }
+
+  #fixedSpots(swaps: Swaps): (Spot & { id: number; zone: Zone; z: number })[] {
+    const spots = this.#zoneSpots(swaps);
+    return ([['hand', swaps.seat], ['theirs', swaps.other]] as const).flatMap(([zone, seat]) => {
+      if (seat === null) return [];
+      const before = swaps.slots.filter((s) => s.zone === zone).length;
+      return this.#fixed(seat).map(({ id }, i) => ({ id, zone, ...spots[zone][before + i]!, z: before + i }));
     });
   }
 
@@ -2863,7 +2971,7 @@ export class Stage {
     if (this.#courtSign && other !== null) {
       const { table, seats } = this.#view;
       const cards = new Map(table!.seats.flatMap((s) => s.hand.map((c) => [c.id, c])));
-      const hand = slots.flatMap(({ zone, holds }) => (zone === 'theirs' && holds && 'card' in holds ? [cards.get(holds.card)!] : []));
+      const hand = [...slots.flatMap(({ zone, holds }) => (zone === 'theirs' && holds && 'card' in holds ? [cards.get(holds.card)!] : [])), ...this.#fixed(other)];
       const known = hand.every((c) => c?.face);
       const { value } = known ? battleValue(hand.map(played), table!.seats[other]!.halved) : { value: 0 };
       const flaw = known ? flawOf(hand.map(played), value, leastOf(table!, other)) : null;

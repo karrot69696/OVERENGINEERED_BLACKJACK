@@ -26,11 +26,13 @@ export interface TableCard {
   /** What skills added to the card, or took off it. Everyone sees this, even on a card lying face-down. */
   bonus: number;
   faceUp: boolean;
-  /** Xoá Sổ and Biến Hình, see `Played`. Everyone sees these too. */
+  /** Xoá Sổ and Biến Hình, see `Played`. Everyone sees these too. What is erased stays where it is, see `#reachable`. */
   zero?: true;
   fake?: true;
   /** Duyên, from Tiên Tri: whoever lets go of it gets another card of its kind. It stays on until the card is back in the deck. */
   fate?: true;
+  /** Giao Kèo: who has put a contract on it, once for each. When the card goes back into the deck, its last holder pays every one of them. */
+  deals?: Seat[];
   /** Lừa Đảo: it came back for the card its owner put in last time, so they have to put in another one next time. */
   pooled?: true;
 }
@@ -69,6 +71,8 @@ export interface TableSeat {
   snapshot: { ranks: Rank[] | null } | null;
   /** Who took this player's last loan. The next one has to go to somebody else. */
   lentTo: Seat | null;
+  /** Giao Kèo: the points of every contract they have yet to put on a card. Whatever is left when their turn is over is gone. */
+  contracts: number[];
   /** Suy Luận found this player's skill out: nothing it does by itself happens any more. */
   spoiled: boolean;
   /** Quỷ Nhập: who gets to decide for this player, and how many times: at the start of their turn or when their skill can answer something. */
@@ -137,7 +141,7 @@ export type PointReason = 'battle' | 'tie' | BonusHand | 'hostBlackjack' | 'host
 /** What becomes of a hand in a duel that somebody else is in: they only hear who won. */
 export type Secret<T> = T | null;
 /** Why points go from one player to another. */
-export type DebtReason = 'duel' | 'fold' | 'steal';
+export type DebtReason = 'duel' | 'fold' | 'steal' | 'contract';
 /** What Suy Luận can say about somebody: over 21, not over 21, or in disguise. */
 export type Guess = 'bust' | 'alive' | 'liar';
 export type Deed = 'hit' | 'skill';
@@ -226,17 +230,26 @@ export type TableEvent =
   | { t: 'handsTraded'; by: Seat; with: Seat; cards: TradedCard[] }
   | { t: 'cardsRevealed'; cards: CardRef[]; reason: RevealReason }
   | { t: 'cardsHidden'; cardIds: number[] }
-  | { t: 'cardBoosted'; seat: Seat; cardId: number; amount: number; bonus: number }
+  /** Giao Kèo: so many points lay between the two cards, and `seat` can put them on any card until their turn is over. */
+  | { t: 'contractSigned'; seat: Seat; amount: number }
+  /**
+   * It is on a card of `seat` now, for more points or for fewer, and `by` is paid when that goes back into the deck. `contract` is its number among those they
+   * held. `driver` has put it there for them, with Quỷ Nhập.
+   */
+  | { t: 'contractStuck'; by: Seat; contract: number; seat: Seat; cardId: number; amount: number; bonus: number; driver?: Seat }
+  /** Somebody else was to put it on a card for `seat`, and has not. */
+  | { t: 'contractLost'; seat: Seat; contract: number; amount: number }
   | { t: 'pointsLent'; from: Changed; to: Changed; amount: number }
   /** Face-down into the middle. Whoever asked for them, `by`, sees them all. */
   | { t: 'cardsPooled'; by: Seat; cards: CardRef[] }
   | { t: 'poolTaken'; seat: Seat; cardId: number; face: Face }
   /** The rest is shuffled and goes back out. The cards get new ids, so nobody can follow one. */
-  | { t: 'poolDealt'; cards: (CardRef & Pick<TableCard, 'bonus' | 'zero' | 'fake' | 'fate' | 'pooled'>)[] }
+  | { t: 'poolDealt'; cards: (CardRef & Pick<TableCard, 'bonus' | 'fake' | 'fate' | 'deals' | 'pooled'>)[] }
   /** Biến Hình: this card is an ace out of nowhere from now on, and whatever it was or carried is gone. */
   | { t: 'cardTransformed'; seat: Seat; cardId: number; face: Face }
   | { t: 'cardFated'; seat: Seat; cardId: number }
-  | { t: 'cardVoided'; seat: Seat; cardId: number }
+  /** Xoá Sổ: it counts as 0 and stays in this hand until the round is over. `by` chose it. */
+  | { t: 'cardVoided'; by: Seat; seat: Seat; cardId: number }
   | { t: 'fakeAdded'; seat: Seat; cardId: number; face: Face }
   /** Instead of going into the deck. `blast`: Giả Kim Thuật's chemist has hit it. */
   | { t: 'fakeBroken'; seat: Seat; cardId: number; blast?: true }
@@ -264,14 +277,14 @@ export type TableEvent =
   | { t: 'gunDrawn'; seat: Seat }
   /** She shoots the card they are getting rid of. It goes back into the deck right after this. */
   | { t: 'cardShot'; seat: Seat; cardId: number }
-  /** She shoots a lost hand to pieces, and that goes back into the deck as well. */
+  /** She shoots a lost hand to pieces, and that goes back into the deck as well. Not what is erased. */
   | { t: 'handShot'; seat: Seat }
   /** Beaten by the host, and back for another battle in which only half of the hand counts. */
   | { t: 'rematch'; seat: Seat }
   | { t: 'usesGained'; seat: Seat; amount: number; uses: number }
   // Vùng Ký Ức
   | { t: 'snapshotTaken'; seat: Seat; ranks: Rank[] | null }
-  /** Its girl turns back time for `seat`. All cards of the hand go into the deck after this. */
+  /** Its girl turns back time for `seat`. All cards of the hand go into the deck after this, except for what is erased. */
   | { t: 'timeTurned'; seat: Seat }
   /** Her clock stops, and the cards of the saved hand come out of the deck. */
   | { t: 'timeStopped'; seat: Seat }
@@ -319,6 +332,8 @@ export type TableEvent =
   | { t: 'cardPeeked'; viewer: Seat; seat: Seat; cardId: number; face: Face | null }
   /** A whole hand, for one player. */
   | { t: 'handPeeked'; viewer: Seat; seat: Seat; cards: CardRef[] }
+  /** Xoá Sổ: the cards of everybody else, for one player. */
+  | { t: 'tablePeeked'; viewer: Seat; cards: CardRef[] }
   /**
    * A null among the faces is a card that somebody in disguise only pretends to see. `laid`: Tiên Tri's girl has put so many cards on the table, and they
    * lie there until `viewer` has traded.
@@ -328,7 +343,7 @@ export type TableEvent =
   | { t: 'thinking'; seat: Seat; ms: number };
 
 /** Things to choose between that are neither cards nor players. Every one has a button. */
-export type Mode = 'snapshot' | 'rewind' | 'raise' | 'light' | 'court' | 'accept' | 'fold' | DeckEnd | Deed | Guess | MinigameId;
+export type Mode = 'snapshot' | 'rewind' | 'raise' | 'light' | 'court' | 'erase' | 'accept' | 'fold' | DeckEnd | Deed | Guess | MinigameId;
 export type EventOf<T extends TableEvent['t']> = Extract<TableEvent, { t: T }>;
 
 export function emptyTable(seatCount: number): Table {
@@ -364,6 +379,7 @@ export function emptyTable(seatCount: number): Table {
       halved: false,
       snapshot: null,
       lentTo: null,
+      contracts: [],
       spoiled: false,
       talisman: null,
       crush: null,
@@ -447,6 +463,7 @@ export function applyEvent(table: Table, e: TableEvent): void {
         s.halved = false;
         s.snapshot = null;
         s.lentTo = null;
+        s.contracts = [];
         s.spoiled = false;
         s.talisman = null;
         s.crush = null;
@@ -476,7 +493,7 @@ export function applyEvent(table: Table, e: TableEvent): void {
       table.seats[e.seat]!.status = 'acting';
       break;
     case 'stood':
-      table.seats[e.seat]!.status = 'stood';
+      Object.assign(table.seats[e.seat]!, { status: 'stood', contracts: [] });
       if (table.chemist === e.seat) table.chemist = null;
       dismiss();
       mend();
@@ -500,6 +517,7 @@ export function applyEvent(table: Table, e: TableEvent): void {
       table.phase = 'ended';
       table.turn = null;
       table.chemist = null;
+      for (const s of table.seats) s.contracts = [];
       dismiss();
       mend();
       break;
@@ -562,9 +580,19 @@ export function applyEvent(table: Table, e: TableEvent): void {
         if (found) found.card.faceUp = false;
       }
       break;
-    case 'cardBoosted':
-      worth(e);
+    case 'contractSigned':
+      table.seats[e.seat]!.contracts.push(e.amount);
       break;
+    case 'contractLost':
+      table.seats[e.seat]!.contracts.splice(e.contract, 1);
+      break;
+    case 'contractStuck': {
+      table.seats[e.by]!.contracts.splice(e.contract, 1);
+      worth(e);
+      const found = findCard(table, e.cardId);
+      if (found) found.card.deals = [...(found.card.deals ?? []), e.by];
+      break;
+    }
     case 'pointsLent':
       worth(e.from);
       worth(e.to);
@@ -581,9 +609,9 @@ export function applyEvent(table: Table, e: TableEvent): void {
       break;
     case 'poolDealt':
       table.pool = null;
-      for (const { seat, cardId, face, bonus, zero, fake, fate, pooled } of e.cards) {
+      for (const { seat, cardId, face, bonus, fake, fate, deals, pooled } of e.cards) {
         for (const card of hand(seat)) delete card.pooled;
-        hand(seat).push({ id: cardId, face, bonus, faceUp: false, ...(zero && { zero }), ...(fake && { fake }), ...(fate && { fate }), ...(pooled && { pooled }) });
+        hand(seat).push({ id: cardId, face, bonus, faceUp: false, ...(fake && { fake }), ...(fate && { fate }), ...(deals && { deals }), ...(pooled && { pooled }) });
       }
       break;
     case 'cardVoided': {
@@ -603,8 +631,8 @@ export function applyEvent(table: Table, e: TableEvent): void {
       const found = findCard(table, e.cardId);
       if (!found) break;
       Object.assign(found.card, { face: e.face, bonus: 0, fake: true });
-      delete found.card.zero;
       delete found.card.fate;
+      delete found.card.deals;
       break;
     }
     case 'fakeBroken':
@@ -705,6 +733,7 @@ export function applyEvent(table: Table, e: TableEvent): void {
       learn([e]);
       break;
     case 'handPeeked':
+    case 'tablePeeked':
       learn(e.cards);
       break;
     case 'minigameStarted':

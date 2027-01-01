@@ -5,6 +5,7 @@ import type { RoomView } from '../../protocol/messages.ts';
 import { sfx } from '../audio/sfx.ts';
 import { RANK_TEXT } from '../game/art/cards.ts';
 import { SKILL_COLOUR } from '../game/art/icons.ts';
+import { contractUrl } from '../game/art/props.ts';
 import type { Clock, Game, Snapshot } from '../game/game.ts';
 import { handZone } from '../game/layout.ts';
 import { noteOn } from '../game/log.ts';
@@ -130,7 +131,7 @@ export function Console({ game, view, coach }: { game: Game; view: Snapshot; coa
               chosen={b.chosen}
               {...(b.skill && { style: { '--tone': SKILL_COLOUR[b.skill] } as React.CSSProperties })}
             >
-              {b.skill && <Face id={b.skill} />}{b.label}{b.uses !== undefined && <sub>{b.uses}</sub>}
+              {b.heart ? <img className="sticker" src={contractUrl()} alt="" /> : b.skill && <Face id={b.skill} />}{b.label}{b.uses !== undefined && <sub>{b.uses}</sub>}
             </Btn>
           ))}
           {panel.canMute && (

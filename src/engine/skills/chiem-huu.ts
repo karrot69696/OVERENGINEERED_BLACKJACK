@@ -3,7 +3,7 @@ import type { Seat } from '../table.ts';
 
 const crushOf = (g: Ctx): Seat | null => g.table.seats[g.me]!.crush?.seat ?? null;
 /** Nobody misses a card once they have been battled. */
-const canSwap = (g: Ctx, crush: Seat | null): crush is Seat => crush !== null && !g.table.seats[crush]!.battled && g.hand().length > 0 && g.hand(crush).length > 0;
+const canSwap = (g: Ctx, crush: Seat | null): crush is Seat => crush !== null && !g.table.seats[crush]!.battled && g.loose().length > 0 && g.loose(crush).length > 0;
 
 const court = { kind: 'mode' as const, modes: ['court' as const] };
 /** Who can be one. The host cannot, because what a crush gets is what they get from the host. */
@@ -25,8 +25,8 @@ export const chiemHuu: Skill = {
     touches: bothHands,
     prey: (g) => (crushOf(g) === null ? lovable(g) : []), // nobody was left to pick
     choices: (g) => (canSwap(g, crushOf(g)) ? court : null),
-    /** A hand without cards or a Xì bành is there for all to see. */
-    unsaid: (g) => (g.table.seats[g.me]!.crush?.shown === false && g.hand().length > 0 ? court : null),
+    /** A hand without cards, or with nothing but an erased one, or a Xì bành is there for all to see. */
+    unsaid: (g) => (g.table.seats[g.me]!.crush?.shown === false && g.loose().length > 0 ? court : null),
     run: visit,
   },
   triggers: [

@@ -48,8 +48,12 @@ export function describe(e: TableEvent, name: (seat: Seat) => string): { text: s
       return line(vi.log.swapped(name(e.a.seat), name(e.b.seat)));
     case 'handsTraded':
       return line(vi.log.courted(name(e.by), name(e.with)));
-    case 'cardBoosted':
-      return line(vi.log.boosted(name(e.seat), e.amount));
+    case 'contractSigned':
+      return line(vi.log.signed(name(e.seat), e.amount));
+    case 'contractStuck':
+      return deed(vi.log.stuck(name(e.by), name(e.seat), e.amount), e.driver);
+    case 'contractLost':
+      return line(vi.log.scrapped(name(e.seat), e.amount));
     case 'pointsLent':
       return line(vi.log.lent(name(e.from.seat), name(e.to.seat), e.amount));
     case 'cardsPooled':
@@ -75,12 +79,14 @@ export function describe(e: TableEvent, name: (seat: Seat) => string): { text: s
       return e.left > 0 ? line(vi.log.lastLap(e.left), true) : null;
     case 'handPeeked':
       return line(vi.log.saw(name(e.seat)));
+    case 'tablePeeked':
+      return line(vi.log.sawAll);
     case 'bonusRefused':
       return line(vi.log.refused[e.hand](name(e.seat)));
     case 'deckPeeked':
       return line(vi.log.deck(name(e.viewer)));
     case 'pointsMoved':
-      return line(vi.log.paid(name(e.from), name(e.to), e.amount));
+      return line((e.reason === 'contract' ? vi.log.dues : vi.log.paid)(name(e.from), name(e.to), e.amount));
     case 'crushPicked':
       return line(vi.log.crushPicked(name(e.seat)));
     case 'crushShown':

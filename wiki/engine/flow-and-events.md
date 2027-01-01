@@ -55,6 +55,9 @@ So a card that is drawn, swapped and deflected in one go is **one** change to ea
 - [Duyên](../game/skills.md#duyên) is not a skill that listens. It belongs to the card, and the engine follows it wherever a card leaves
   a hand ([#fatesIn](../../src/engine/match.ts)), so it works whoever holds the card and whatever took it. A new way to lose a card has
   to be added there.
+- A [contract](../game/skills.md#giao-kèo) works the same way: who is paid stands on the card, and every way into the deck notes what is owed
+  ([#owes](../../src/engine/match.ts)). It is paid once whatever took the card there is done. Putting one on a card is an answer to the question what to do
+  in a turn, like hitting, and no use of a skill. Only if Quỷ Nhập forced the Giao Kèo is it a question halfway through that skill, for whoever did the forcing.
 - Two skills that keep setting each other off stop the match with an error after 500 steps, instead of hanging it.
 
 ## Saving a match
