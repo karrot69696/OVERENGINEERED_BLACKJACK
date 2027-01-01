@@ -175,6 +175,8 @@ export type TableEvent =
       foeValue: number;
       /** What the foe's cards add up to, when only half of it counts. */
       halfOf: number | null;
+      /** Whoever has too few points to count, see `flawOf`. */
+      young: Seat[];
       winner: Seat | null;
     }
   | { t: 'pointsGained'; seat: Seat; amount: number; points: number; reason: PointReason }
@@ -258,7 +260,7 @@ export type TableEvent =
   /** Who put what on whose hand, right before the two are compared. */
   | { t: 'handsTagged'; by: Seat; tags: Tag[] }
   | { t: 'duelStarted'; by: Seat; foe: Seat }
-  | { t: 'duelResolved'; by: Seat; foe: Seat; byValue: number; foeValue: number; winner: Seat | null }
+  | { t: 'duelResolved'; by: Seat; foe: Seat; byValue: number; foeValue: number; young: Seat[]; winner: Seat | null }
   // Án Tử
   | { t: 'scytheRaised'; seat: Seat }
   /** She passes everyone in `checked`, and then swings at whoever has a card in `cuts`. */

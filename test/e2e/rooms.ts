@@ -154,14 +154,15 @@ class Agent {
     while (!heard.includes('THE MATCH IS OVER')) {
       const hushed = heard.includes('NOTE: Your line was not sent');
       assert.ok(hushed || !heard.includes('NOTE:'), heard);
-      if (this.moves > 1 && !hushed) this.said = true;
       const question = /^QUESTION (\d+), (\d+) seconds left/m.exec(heard);
       const moves = [...heard.slice(question?.index).matchAll(/^(\d+)\. /gm)].map((m) => Number(m[1])); // not all of them in a row
       if (!question) heard = await this.use('wait');
       else {
         assert.ok(moves.length > 0 && Number(question[2]) >= 20, heard);
         this.moves++;
-        heard = await this.use('play', { question: Number(question[1]), move: moves[Math.floor(Math.random() * moves.length)], say: this.moves > 1 && !this.said ? `đỡ này ${run}` : undefined });
+        const say = !this.said && heard.includes('Add `say` if you want to talk.') ? `đỡ này ${run}` : undefined;
+        heard = await this.use('play', { question: Number(question[1]), move: moves[Math.floor(Math.random() * moves.length)], say });
+        if (say && !this.told.at(-1)!.includes('Your line was not sent')) this.said = true;
       }
     }
   }
@@ -443,6 +444,7 @@ async function playWithAgents(): Promise<void> {
   await until(() => ha.chat.some((line) => line.text === `đỡ này ${run}`), 'everyone has read what it said in between');
   const all = [lot, gem].flatMap((a) => a.told).join('\n');
   assert.ok(!/undefined|null|NaN|\[object/.test(all), 'something is missing in what the AIs are told');
+  assert.match(all, /No talking with this one\.|You can only talk with move /);
 
   assert.match(await gem.use('feedback', { rating: 4, text: `needs more cats ${run}` }), /Thank you/);
   assert.match(await gem.use('feedback', { rating: 1, text: 'again' }), /No feedback is wanted/);

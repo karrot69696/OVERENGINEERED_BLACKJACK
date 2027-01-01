@@ -106,11 +106,24 @@ describe('Quyết Đấu', () => {
   it('never costs the host a turn, nor gives them a second one', () => {
     const m = setup('5S 7S', { skills: ['liDon', 'hackNao', 'latKeo', 'traHang'] });
     lose(m);
-    expect(m.table.seats[3]).toMatchObject({ uses: 6, status: 'waiting' });
+    expect(m.table.seats[3]).toMatchObject({ uses: 5, status: 'waiting' });
     say(m, 0, stand);
-    expect(m.table.seats[3]).toMatchObject({ uses: 6, status: 'acting' }); // Giả Kim Thuật's three are for a new turn
+    expect(m.table.seats[3]).toMatchObject({ uses: 5, status: 'acting' }); // Giả Kim Thuật's two are for a new turn
     say(m, 3, hit);
     expect(asked(m)).toEqual([[2, 'react']]);
+  });
+
+  it.each([
+    ['KS QS', 'AS', 31, [0]],
+    ['AS AH', 'KS', 32, []],
+  ] as const)('needs 32 in the second battle, or it is non: %s %s', (two, third, halfOf, young) => {
+    const m = setup(`${two} ${third}`);
+    lose(m);
+    say(m, 0, hit);
+    say(m, 0, stand);
+    m.takeOutput();
+    fight(m);
+    expect(resolved(m)).toMatchObject({ foeValue: Math.floor(halfOf / 2), halfOf, young, winner: 3 });
   });
 
   describe('counts half of the hand', () => {

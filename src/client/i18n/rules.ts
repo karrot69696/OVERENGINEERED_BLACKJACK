@@ -1,9 +1,9 @@
 /** The rules screen. Kept apart from the rest because it is long. */
-import { BUST_OVER, DEFAULT_RULES } from '../../engine/index.ts';
+import { BUST_OVER, DEFAULT_RULES, HALF_LIMIT } from '../../engine/index.ts';
 import { MAX_TRAITS } from '../../protocol/agents.ts';
 import { TURN_LIMIT } from '../../protocol/pacing.ts';
 
-const { partyPoints, winPoints, battle, tie, blackjack, hostBlackjack, fiveCards, helpedBonuses, minigamePoints, draftMs, skillChoices, crushPoints, duelPoints, foldPoints, stealPoints, stakes, maxCards } = DEFAULT_RULES;
+const { partyPoints, winPoints, battle, tie, blackjack, hostBlackjack, fiveCards, helpedBonuses, minigamePoints, draftMs, skillChoices, crushPoints, duelPoints, foldPoints, stealPoints, stakes, maxCards, least } = DEFAULT_RULES;
 
 export const RULES: { title: string; lines: string[] }[] = [
   {
@@ -12,7 +12,11 @@ export const RULES: { title: string; lines: string[] }[] = [
   },
   {
     title: 'Tính nút',
-    lines: ['J Q K tính 10. A tính 11, 10 hoặc 1, cách nào lợi nhất thì tính cách đó.', `Quá ${BUST_OVER} nút là quắc. Quắc rồi vẫn được rút tiếp hoặc dùng kỹ năng để cứu.`],
+    lines: [
+      'J Q K tính 10. A tính 11, 10 hoặc 1, cách nào lợi nhất thì tính cách đó.',
+      `Quá ${BUST_OVER} nút là quắc. Quắc rồi vẫn được rút tiếp hoặc dùng kỹ năng để cứu.`,
+      `Dưới ${least.player} nút là non, riêng nhà cái thì dưới ${least.host} nút mới là non. Khi xét bài, bài non cũng bị xử như bài quắc. Bài ngũ linh không bao giờ bị tính là non.`,
+    ],
   },
   {
     title: 'Lượt chơi',
@@ -25,9 +29,10 @@ export const RULES: { title: string; lines: string[] }[] = [
   {
     title: 'Điểm thưởng',
     lines: [
-      `Sau khi xét bài: +${battle} điểm cho người thắng. +${tie} cho cả hai nếu hòa điểm. Cả hai cùng quắc thì vẫn tính là hòa.`,
+      `Sau khi xét bài: +${battle} điểm cho người thắng. +${tie} cho cả hai nếu hòa điểm. Cả hai cùng quắc, cùng non, hoặc người quắc người non thì vẫn tính là hòa.`,
       `Xì dách (2 lá ${BUST_OVER} nút): Thưởng ${blackjack} điểm. Ngũ linh (5 lá không quắc): Thưởng ${fiveCards} điểm. Khi được xì dách hoặc ngũ linh nhờ rút bài thông thường thì được thưởng vô số lần.`,
       `Khi có sự can thiệp của kỹ năng (thay đổi điểm, thêm bài, cướp bài, bài ánh sao, ...) thì mỗi ván chỉ được thưởng ${helpedBonuses} lần xì dách và ${helpedBonuses} lần ngũ linh.`,
+      `Khi Quyết Đấu bị xét bài lần hai, chỉ có số nút dùng để so bài là giảm nửa (từ ${2 * least.player} tới ${HALF_LIMIT} nút thì không non và không quắc). Xì dách và ngũ linh vẫn tính theo tổng số nút trước khi giảm: 5 lá tổng 36 nút không phải là ngũ linh, dù một nửa chỉ là 18.`,
       `Khi được chia xì dách ngay đầu ván bạn sẽ bị buộc lật bài và ăn điểm. Nếu nhà cái được chia xì dách, họ +${hostBlackjack} điểm và ván đó kết thúc.`,
       `Kỹ năng Vũ Hội có thể khiến cả bàn cùng tham gia 1 trò chơi nhỏ, thưởng điểm theo thứ hạng: nhất +${minigamePoints[0]}, nhì +${minigamePoints[1]}, ba +${minigamePoints[2]}, bằng nhau thì ăn điểm như nhau. Người dùng Vũ Hội luôn được +${partyPoints} điểm. Rớt mạng mà không kịp vô lại sẽ không được thưởng.`,
       `Trường hợp cướp điểm: thua khi thách đấu với người dùng kỹ năng Khô Máu: -${duelPoints}, từ chối thách đấu: -${foldPoints}, bị Suy Luận bắt quả tang: -${stealPoints}. Điểm không thể thấp hơn 0.`,

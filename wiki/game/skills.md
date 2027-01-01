@@ -39,7 +39,7 @@ The old names are in [REGISTRY.md](../../REGISTRY.md#skills), for whoever still 
 
 ## Giả Kim Thuật
 
-- One free extra use when your turn starts, three as the host. A player who is dealt a Xì dách has no turn, so gets none.
+- One free extra use when your turn starts, two as the host, who has five in all. A player who is dealt a Xì dách has no turn, so gets none.
 - The table sees that a card went back, not what it was. A small girl [blasts it there](../client/table-and-animation.md#giả-kim-thuật).
 - Hitting again right after it counts as [the help of a skill](rules.md#points), so it cannot collect one bonus after another.
 
@@ -132,8 +132,8 @@ The old names are in [REGISTRY.md](../../REGISTRY.md#skills), for whoever still 
 - The points of the first battle stay as they are, so after a tie you both keep yours. Your old hand goes to the bottom of the
   deck, and you get two new cards and a whole new turn. Then the host goes on, and has to battle you once more before the round
   can end.
-- In that battle [only half of your hand counts](rules.md#hand-value), and everyone sees both numbers. Xì dách and Ngũ linh
-  are still paid by the whole hand.
+- In that battle [only half of your hand counts](rules.md#hand-value), and everyone sees both numbers. Below 32 in all it is
+  [non](rules.md#too-few-points-non). Xì dách and Ngũ linh are still paid by the whole hand.
 - **Cuồng Nộ**, for free, at the start of every battle and duel of yours: you show who you are, and may put one of your cards at the
   bottom of the deck. That happens before any card turns up, and in the second battle as well.
 - Tố Giác can cancel the second battle, and then the use is lost for nothing. It cannot cancel Cuồng Nộ.
@@ -223,6 +223,7 @@ The old names are in [REGISTRY.md](../../REGISTRY.md#skills), for whoever still 
 
 - **Áp Chế**, for free, right before the two hands are compared: you have a tag of +3 and one of -3, and may put each of them on your
   hand or on theirs. One, both or none, and both on the same hand if you like. Everyone sees them.
+- A tag of −3 can make a hand [non](rules.md#too-few-points-non).
 - A tag is on the hand and not on a card. Whatever happens to the cards after that, it counts for the total at the very end, after
   a hand has been halved. A 21 with +3 is over 21, even with an ace in it.
 - Tags count for this one comparison only, and never for a Xì dách or a Ngũ linh.
@@ -243,7 +244,7 @@ The old names are in [REGISTRY.md](../../REGISTRY.md#skills), for whoever still 
 
 ## Suy Luận
 
-- Say about another player that they are over 21 (**quắc**), that they are not (**chưa quắc**), or that they are really a
+- Say about another player that they are over 21 (**quắc**), that they are not (**chưa quắc**, which a [non](rules.md#too-few-points-non) hand is, too), or that they are really a
   **Quyết Đấu**. Everyone hears what you say and whether it is right.
 - Right about over 21: you take 1 point from them. Right about not over 21: you put one of your cards at the bottom of the
   deck. Right about Quyết Đấu: they are unmasked, their use is gone, and so is Cuồng Nộ.
@@ -292,7 +293,8 @@ Whenever one of them pays a use, Tố Giác is asked before anything happens. Th
 
 ## Decisions
 
-- **Owner:** Giả Kim Thuật gains 1 use at the start of a turn and 3 as the host.
+- **Owner:** Giả Kim Thuật gains 1 use at the start of a turn, and a host never has more than five in a round. With six they could throw away whatever the
+  others did to their hand and still collect both bonuses.
 - **Owner:** Giao Kèo shows both cards to the whole table, then they turn back.
 - **Owner:** reactions are asked one by one in seat order, with a switch to skip them until the next turn.
 - **Owner:** Chí Mạng's owner gets time to look at the three cards, and a button to go on sooner.

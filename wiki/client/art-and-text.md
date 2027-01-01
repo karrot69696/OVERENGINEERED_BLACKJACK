@@ -38,7 +38,7 @@
   [rules.ts](../../src/client/i18n/rules.ts), and takes its numbers from the [rules](../game/rules.md) themselves, as the
   skill texts do. What the [tutorial](tutorial.md)'s coach says is in [lesson.ts](../../src/client/i18n/lesson.ts), where
   words in capitals are shown in gold.
-- For Xì dách, Ngũ linh, going over 21 and a new host, the shout is picked at random from a list of jokes.
+- For Xì dách, Ngũ linh, going over 21, non and a new host, the shout is picked at random from a list of jokes.
 - Shouts come up letter by letter. A long one is complete as soon as a short one, or it would be gone before it could be read.
 - Names of skills and their descriptions: `vi.skills`. Log lines: `vi.log`. Words on the table: `vi.table`. Minigames:
   `vi.minigames` for what is different in each, `vi.minigame` for the rest.

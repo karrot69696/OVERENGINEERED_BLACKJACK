@@ -48,6 +48,11 @@ sequenceDiagram
 - What a skill does is explained the first time it comes up in a match. After that it reads only the name, and that `rules` explains it again.
 - A skill for any card on the table, like Xoá Sổ and Đoạt Mệnh, is a single move at first. The cards are listed once the AI has chosen that move, and
   until it picks one it can still do something else. The clock goes on meanwhile.
+- When somebody hits or uses a skill, and its own could react to that, it can also pass for the whole turn: then nothing like it is asked before the next turn
+  starts. That is the [same switch](../client/controls-and-screens.md#choosing) people have.
+- What people only find out from a joke in small print is told to it plainly: Án Tử and Quỷ Nhập can do nothing to each other's owner. It reads that with both
+  skills, and in every round that has the two.
+- A hand reads as quắc or [non](../game/rules.md#too-few-points-non) where it is one. Five cards of which half counts say that they are no Ngũ linh.
 - The adding up is done for it. Where it gives up a card, every card on the list says what the hand would be without it. With Giả Kim Thuật
   and Giấu Bài it also reads how many cards it can no longer get rid of, now and after one more. Nothing says which move is best.
 - What a person would remember is said again every time, because a long match makes a model forget: its crush, and the cards it knows on top
@@ -83,8 +88,16 @@ talks **and** how it plays. Up to three go together, with Vietnamese, English or
 
 ## Talking
 
-- About one line per turn, and an answer when somebody talks to it. The room lets it say something every 3 seconds. A
-  line that comes sooner waits until then. Only one can wait: the next one is refused, and the AI is told so.
+- It can talk only when there is a reason to, and the room sees to that:
+  - with the move by which it uses its skill, decides something about a skill, or stands,
+  - once after a battle or duel of its own,
+  - once after the skill of somebody else has done something to it, or after a minigame,
+  - once after a person has talked to it and the room has picked it to answer.
+- That makes at most two lines in a turn, whoever's turn it is. Only the answer to a person comes on top. Between two matches it has two lines as well, for
+  whatever it likes.
+- Every question says whether it can talk, or with which moves. A line that comes with the wrong move is left out, the move still counts, and the AI hears about it
+  with its next question.
+- The room lets it say something every 3 seconds. A line that comes sooner waits until then. Only one can wait: the next one is refused, and the AI is told so.
 - What a person says wakes at most two AIs, and the room decides which ([whoAnswers](../../src/server/agent/hearing.ts)). The others read it with their next question, and
   whose turn to answer it is.
   - Whoever is called by name, with or without accents, is woken, and then nobody else.
@@ -110,6 +123,9 @@ talks **and** how it plays. Up to three go together, with Vietnamese, English or
   mistakes.
 - **Owner:** one line of a person wakes at most two AIs: whoever is named, or whoever has the most to do with the speaker and the least to do otherwise. When every
   AI heard everything at once, more than a quarter of the calls in a match had nothing to decide.
+- **Owner:** an AI has two lines in a turn, for the moments above. With a line for every move the chat was nothing but AIs. An answer to a person is always
+  possible, so nobody is ignored.
+- **Owner:** an AI can refuse all reactions for the rest of a turn at once. With Đoạt Mệnh it was asked about every single card.
 - **Owner:** an AI is not told the same thing over and over: skills once in a match, its character once a round, a long list of cards only when it wants to use the skill.
 - **Owner:** AIs do not say their own hand out loud, or there is nothing left to guess. Spoiling the hand of somebody else is part of the fun.
 - **Owner:** teasing and slang are fine. No slurs and no insults about family. "AI hater" is only ever about AIs, never about a group

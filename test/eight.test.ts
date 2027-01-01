@@ -770,6 +770,15 @@ describe('Áp Chế', () => {
     expect(result(m)).toMatchObject({ foeValue: 23, winner: 0 });
   });
 
+  it('can take so much off that too little is left', () => {
+    const m = duel(['TS 7S', 'TH 8H', 'TD 8D', 'TC 9C'], {});
+    say(m, 0, tag(0, 1));
+    expect(result(m)).toMatchObject({ byValue: 20, foeValue: 15, young: [1], winner: 0 });
+    const bad = duel(['TS 6S', 'TH 8H', 'TD 8D', 'TC 9C'], {});
+    say(bad, 0, tag(null, 0));
+    expect(result(bad)).toMatchObject({ byValue: 13, young: [0], winner: 1 });
+  });
+
   it('does not come off when they change their cards', () => {
     const m = duel(['TS 6S', 'TH 8H', 'TD 8D', 'TC 9C'], { next: '3S 2S 4S', skills: ['khoMau', 'tienTri', 'hackNao', 'hackNao'] });
     expect(m.asks).toMatchObject([{ seat: 0, step: 'tags' }]);

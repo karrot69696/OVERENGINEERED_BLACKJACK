@@ -112,7 +112,7 @@ export const vi = {
     },
     liDon: {
       name: 'Quyết Đấu',
-      use: `Tự kích hoạt khi bạn thua hoặc hòa nhà cái, giảm 1 lần dùng: bỏ hết bài cũ, nhận 2 lá mới, đi thêm 1 lượt, ván này nhà cái phải xét bài của bạn lần nữa. Lần đó chỉ tính một nửa số nút của bạn, làm tròn xuống (đến ${HALF_LIMIT} nút vẫn chưa quắc).`,
+      use: `Tự kích hoạt khi bạn thua hoặc hòa nhà cái, giảm 1 lần dùng: bỏ hết bài cũ, nhận 2 lá mới, đi thêm 1 lượt, ván này nhà cái phải xét bài của bạn lần nữa. Lần đó chỉ tính một nửa số nút của bạn, làm tròn xuống (đến ${HALF_LIMIT} nút vẫn chưa quắc). Xì dách và ngũ linh vẫn tính theo số nút trước khi giảm nửa.`,
       passive: 'Cuồng Nộ: mỗi khi bạn bắt đầu bị xét bài, bạn lộ mặt và được bỏ 1 lá trên tay xuống đáy chồng bài. Trước đó, bạn giả dạng kỹ năng mà bạn vừa từ chối.',
       shout: 'LẠI NÀO, CHƯA XONG ĐÂU!',
       ask: () => 'Kỹ năng này tự kích hoạt',
@@ -220,10 +220,11 @@ export const vi = {
     offline: 'RỚT MẠNG',
     blackjack: 'XÌ DÁCH',
     bust: 'QUẮC',
+    young: 'NON',
     battled: 'ĐÃ XÉT',
     stood: 'DẰN',
     round: (n: number) => `VÁN ${n}`,
-    points: (n: number | string) => `${n} nút`,
+    points: (n: number | string, young = false) => `${n} nút${young ? ' (non)' : ''}`,
     /** A hand of which only half counts. */
     half: (total: number, value: number) => `${total} → ${value}`,
     halved: 'GIẢM NỬA SỐ NÚT',
@@ -382,6 +383,7 @@ export const vi = {
     refused: { blackjack: 'XÌ DÁCH BỊ VÔ HIỆU!', fiveCards: 'NGŨ LINH BỊ VÔ HIỆU!' },
     refusedWhy: `Chỉ được ngũ linh và xì dách nhờ kỹ năng, mỗi loại ${helpedBonuses} lần 1 ván`,
     bust: () => any(['QUẮC! T_T', 'QUẮC! THAM THÌ THÂM', 'QUẮC! BIẾT THẾ KHÔNG RÚT', 'QUẮC! LẦN SAU GỠ LẠI']),
+    young: () => any(['NON! T_T', 'NON! CHƯA ĐỦ TUỔI CHƠI', 'NON! SAO KHÔNG RÚT THÊM', 'NON! VỀ UỐNG SỮA ĐI']),
     newHost: (name: string) =>
       any([
         `HÃY CHIÊM NGƯỠNG NHAN SẮC CỦA ${name}`, `${name} LÀM CÁI, RUN SỢ ĐI MẤY ĐỨA`, `QUYỀN LỰC NẰM TRONG TAY ${name} (cho tới khi bị dí)`,
@@ -449,7 +451,8 @@ export const vi = {
     cancelled: (who: string, skill: string, by: string) => `${by} tố giác, ${skill} của ${who} bị huỷ`,
     unmasked: (who: string, skill: string, was: string) => `${who} lộ mặt: ${skill} chứ không phải ${was}!`,
     rematch: (who: string) => `${who} nhận 2 lá mới, đánh lại với nhà cái`,
-    battle: (a: string, av: number, b: string, bv: number) => `${a} ${av} : ${bv} ${b}`,
+    battle: (a: string, av: string, b: string, bv: string) => `${a} ${av} : ${bv} ${b}`,
+    young: (n: number) => `${n} (non)`,
     half: (total: number) => `, chỉ tính 1 nửa của ${total}`,
     crushPicked: (who: string) => `${who} đã chọn crush`,
     crush: (who: string, crush: string) => `Crush của ${who} là ${crush}!`,
@@ -461,7 +464,7 @@ export const vi = {
     fakeGone: (who: string) => `Lá A ánh sao của ${who} tan biến`,
     duelOn: (who: string, by: string) => `${who} nhận kèo khô máu với ${by}`,
     duelOff: (who: string) => `${who} không dám khô máu`,
-    duel: (a: string, av: number, b: string, bv: number) => `Khô máu: ${a} ${av} : ${bv} ${b}`,
+    duel: (a: string, av: string, b: string, bv: string) => `Khô máu: ${a} ${av} : ${bv} ${b}`,
     paid: (from: string, to: string, n: number) => `${from} mất ${n} điểm cho ${to}`,
     scythe: (who: string) => `${who} giơ lưỡi hái lên`,
     cut: (who: string, card: string) => `${who} bị chém lá ${card}`,

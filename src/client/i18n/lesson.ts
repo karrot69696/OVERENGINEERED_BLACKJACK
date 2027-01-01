@@ -1,4 +1,8 @@
-/** What the coach says in the tutorial. The numbers are those of the stacked cards in game/lesson.ts. */
+import { DEFAULT_RULES } from '../../engine/index.ts';
+
+const { least } = DEFAULT_RULES;
+
+/** What the coach says in the tutorial. The other numbers are those of the stacked cards in game/lesson.ts. */
 export const LESSON = {
   title: 'HƯỚNG DẪN CHƠI',
   you: 'Bạn',
@@ -8,7 +12,7 @@ export const LESSON = {
 
   hello: 'Bạn đang chơi Last Deal, một trò xì dách kì lạ, nơi mỗi người sẽ có 1 kỹ năng có thể thay đổi cục diện ván bài như phá đám, thay đổi số nút, ép bạn làm theo ý họ, hoặc chọn bạn làm crush, và nhiều tình huống khó đỡ khác. Mục tiêu là có tổng số nút trên tay càng gần 21 càng tốt, nhiều hơn sẽ bị QUẮC, sau đó thắng trong những lần xét bài để thu thập điểm.',
   firstHit: 'Bạn đang có lá 5 và lá 4, tổng cộng 9 nút. Số nút này còn thấp. Bấm RÚT để lấy thêm 1 lá.',
-  secondHit: 'Bạn đang có 15 nút, vẫn chưa đủ cao. Bấm RÚT để lấy thêm 1 lá nữa.',
+  secondHit: `Bạn đang có 15 nút, vẫn còn NON. Khi xét bài, bài dưới ${least.player} nút cũng thua như bài quắc (riêng nhà cái thì dưới ${least.host}). Bấm RÚT để lấy thêm 1 lá nữa.`,
   stand: 'Bạn đã có 21 nút, số nút cao nhất mà không bị quắc. Bấm DẰN để kết thúc lượt.',
   battle: 'Tới lượt NHÀ CÁI. Nhà cái luôn đi cuối và phải XÉT BÀI từng người: hai bên cùng lật bài, ai gần 21 nút hơn thì thắng.',
   won: 'Nhà cái có 25 nút nên bị QUẮC! Bạn thắng lần xét bài này và được +2 điểm. Nếu hòa, mỗi bên được +1 điểm.',

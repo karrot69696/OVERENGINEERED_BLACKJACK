@@ -10,11 +10,11 @@
  * the start of the round plus every answer since. `restore` plays them back. All
  * randomness comes from the saved state, so the result is exactly the same.
  */
-import { battleValue, bonusHand, cardValue, faceKey, freshDeck, handValue, sameRanks, countRanks, BUST_OVER, type Face, type Rank } from './cards.ts';
+import { battleValue, bonusHand, cardValue, faceKey, flawOf, freshDeck, handValue, sameRanks, countRanks, BUST_OVER, type Face, type Flaw, type Rank } from './cards.ts';
 import { isLegal, type ActionAsk, type Answer, type Ask, type Choice, type ChoiceSpec, type ReactAsk } from './asks.ts';
 import { rewardsOf } from './minigames/index.ts';
 import { randomInt, seedRng, shuffle, type RngState } from './rng.ts';
-import { DEFAULT_RULES, type Rules } from './rules.ts';
+import { DEFAULT_RULES, leastOf, type Rules } from './rules.ts';
 import { cardIn, modeIn, seatsIn, type Ctx, type Flow, type KnownCard, type Question, type Signal, type Trigger, type Watched } from './skill.ts';
 import { onHand, SKILLS } from './skills/index.ts';
 import {
@@ -41,7 +41,7 @@ import {
 import { redact } from './view.ts';
 
 /** Bump when a change would make old answers replay differently. */
-export const ENGINE_VERSION = 11;
+export const ENGINE_VERSION = 12;
 
 /** Per-player counts for the end screen and saved statistics. */
 export interface Tally {
@@ -436,10 +436,11 @@ export class Match {
   }
 
   /** What a hand counts for once everything is on it. */
-  #final(seat: Seat): { value: number; total: number } {
-    const { value, total } = battleValue(this.#hand(seat), this.table.seats[seat]!.halved);
+  #final(seat: Seat): Final {
+    const { value: plain, total } = battleValue(this.#hand(seat), this.table.seats[seat]!.halved);
     const extra = this.table.tags.reduce((sum, tag) => sum + (tag.seat === seat ? tag.amount : 0), 0);
-    return { value: Math.max(0, value + extra), total };
+    const value = Math.max(0, plain + extra);
+    return { seat, value, total, flaw: flawOf(this.#hand(seat), value, leastOf(this.table, seat, this.state.rules)) };
   }
 
   /** Whoever wears a talisman does one thing that somebody else decides, and is free after that. */
@@ -525,9 +526,9 @@ export class Match {
     yield* this.#signal({ t: 'battleNext', a: by, b: foe });
     this.#emit({ t: 'duelStarted', by, foe });
     this.#reveal([...this.#hand(by), ...this.#hand(foe)].map((c) => c.id), 'battle');
-    const [byValue, foeValue] = [by, foe].map((s) => this.#final(s).value) as [number, number];
-    const winner = better(byValue, foeValue, by, foe);
-    this.#emit({ t: 'duelResolved', by, foe, byValue, foeValue, winner });
+    const [mine, theirs] = [this.#final(by), this.#final(foe)];
+    const winner = better(mine, theirs);
+    this.#emit({ t: 'duelResolved', by, foe, byValue: mine.value, foeValue: theirs.value, young: youngOf(mine, theirs), winner });
     if (winner !== null) this.#owe(winner === by ? foe : by, winner, this.state.rules.duelPoints, 'duel');
     yield* this.#settle();
   }
@@ -553,10 +554,9 @@ export class Match {
     const { halved } = seats[foe]!;
     this.#emit({ t: 'battleStarted', host, foe });
     this.#reveal([...this.#hand(host), ...this.#hand(foe)].map((c) => c.id), 'battle');
-    const { value: hostValue } = this.#final(host);
-    const { value: foeValue, total } = this.#final(foe);
-    const winner = better(hostValue, foeValue, host, foe);
-    this.#emit({ t: 'battleResolved', host, foe, hostValue, foeValue, halfOf: halved ? total : null, winner });
+    const [mine, theirs] = [this.#final(host), this.#final(foe)];
+    const winner = better(mine, theirs);
+    this.#emit({ t: 'battleResolved', host, foe, hostValue: mine.value, foeValue: theirs.value, halfOf: halved ? theirs.total : null, young: youngOf(mine, theirs), winner });
     if (winner === null) {
       this.#gain(host, rules.tie * stakes, 'tie');
       this.#gain(foe, rules.tie * stakes, 'tie');
@@ -1226,11 +1226,22 @@ function isEmpty(spec: ChoiceSpec): boolean {
   }
 }
 
-/** Who has the better of two hands. One over 21 is worth less than any other, and two of those tie. */
-function better(a: number, b: number, first: Seat, second: Seat): Seat | null {
-  const score = (value: number): number => (value > BUST_OVER ? 0 : value);
-  return score(a) === score(b) ? null : score(a) > score(b) ? first : second;
+/** A hand as it is compared with another. */
+interface Final {
+  seat: Seat;
+  value: number;
+  /** Before it was halved. */
+  total: number;
+  flaw: Flaw | null;
 }
+
+/** Who has the better of two hands. One with a flaw is worth less than any other, and two of those tie. */
+function better(a: Final, b: Final): Seat | null {
+  const score = ({ value, flaw }: Final): number => (flaw ? 0 : value);
+  return score(a) === score(b) ? null : score(a) > score(b) ? a.seat : b.seat;
+}
+
+const youngOf = (...hands: Final[]): Seat[] => hands.flatMap(({ seat, flaw }) => (flaw === 'young' ? [seat] : []));
 
 /** What a disguise can really do. It never pays, so that is only what costs nothing. */
 function forFree(spec: ChoiceSpec, cost: (choice: Choice) => number = () => 1): ChoiceSpec {

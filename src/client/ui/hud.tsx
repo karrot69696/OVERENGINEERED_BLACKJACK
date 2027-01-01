@@ -1,6 +1,6 @@
 /** Everything around the table while a match is on. */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { battleValue, BUST_OVER, type Seat } from '../../engine/index.ts';
+import { battleValue, flawOf, leastOf, type Flaw, type Seat } from '../../engine/index.ts';
 import type { RoomView } from '../../protocol/messages.ts';
 import { sfx } from '../audio/sfx.ts';
 import { RANK_TEXT } from '../game/art/cards.ts';
@@ -94,7 +94,9 @@ export function Console({ game, view, coach }: { game: Game; view: Snapshot; coa
   const you = view.room!.you;
   const { hand: mine, halved } = you === null ? { hand: [], halved: false } : view.table!.seats[you]!;
   const hand = view.swapped ?? mine;
-  const sum = hand.length > 0 && hand.every((c) => c.face) ? battleValue(hand.map((c) => ({ ...c, face: c.face! })), halved) : null;
+  const known = hand.flatMap((c) => (c.face ? [{ ...c, face: c.face }] : []));
+  const sum = you !== null && known.length > 0 && known.length === hand.length ? battleValue(known, halved) : null;
+  const flaw = sum && flawOf(known, sum.value, leastOf(view.table!, you!));
   // One Quyết Đấu a round at most, so if you have it, the hand being shot at is yours.
   const shot = view.showing === 'handShot' && you !== null && view.table!.seats[you]!.skill === 'liDon';
   const hint = panel ? (
@@ -133,7 +135,7 @@ export function Console({ game, view, coach }: { game: Game; view: Snapshot; coa
         </div>
       )}
       <div className="fuse-row">
-        {sum && !onStage(view) && !shot && <Total text={vi.table.points(halved ? vi.table.half(sum.total, sum.value) : sum.value)} bust={sum.value > BUST_OVER} landed={game.myCardsLanded} />}
+        {sum && !onStage(view) && !shot && <Total text={vi.table.points(halved ? vi.table.half(sum.total, sum.value) : sum.value, flaw === 'young')} flaw={flaw} landed={game.myCardsLanded} />}
         <Fuse clock={view.clock} />
       </div>
     </section>
@@ -178,17 +180,17 @@ export function Skills({ game, view, inspected }: { game: Game; view: Snapshot; 
 }
 
 /** Your total. It changes once the cards have landed, however slow the device, so the number never gives a card away. */
-function Total({ text, bust, landed }: { text: string; bust: boolean; landed: () => boolean }) {
-  const [shown, setShown] = useState<{ text: string; bust: boolean } | null>(null);
+function Total({ text, flaw, landed }: { text: string; flaw: Flaw | null; landed: () => boolean }) {
+  const [shown, setShown] = useState<{ text: string; flaw: Flaw | null } | null>(null);
   useEffect(() => {
     let timer = setTimeout(function look() {
-      if (landed()) setShown({ text, bust });
+      if (landed()) setShown({ text, flaw });
       else timer = setTimeout(look, 30);
     }, 260);
     return () => clearTimeout(timer);
-  }, [text, bust, landed]);
+  }, [text, flaw, landed]);
   if (shown === null) return null;
-  return <b key={shown.text} className={shown.bust ? 'total bust' : 'total'} data-id="total">{shown.text}</b>;
+  return <b key={shown.text} className={`total ${shown.flaw ?? ''}`} data-id="total">{shown.text}</b>;
 }
 
 /** Your time, burning down. The last five seconds tick, unless there never were any more. */

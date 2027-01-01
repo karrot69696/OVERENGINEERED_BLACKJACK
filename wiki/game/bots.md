@@ -12,7 +12,9 @@
 - **Enemies:** for a player, only the host. For the host, everyone not battled yet. Skills are never aimed at anyone else
   on purpose.
 - **Hitting:** always below 17, and up to 18 with four cards, for Ngũ linh. From 17 it is a gamble that gets rarer as the
-  risk grows.
+  risk grows. With five cards they stop, because that is a Ngũ linh, and with six they go on as long as the hand is
+  [non](rules.md#too-few-points-non).
+- **Non:** once they have stood, a hand with too few points is worth as little to them as one over 21, so they give a card away for one that lifts it to 16.
 - **As the host:** the player with the most cards is battled first, because a long hand has most likely gone over 21.
 - **Skills:** they use one when it improves their own hand or hurts an enemy, with some chance involved.
 - **Giấu Bài** throws away what is in the way, like Giả Kim Thuật. **Nợ Máu** saves a hand that is just over 21, or pushes an

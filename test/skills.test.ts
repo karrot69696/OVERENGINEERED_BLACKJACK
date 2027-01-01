@@ -60,10 +60,10 @@ describe('Giả Kim Thuật', () => {
     expect([hand(m, 0), m.table.chemist]).toEqual(['TS 8S', 0]);
   });
 
-  it('gains 3 as host, and runs out', () => {
+  it('gains 2 as host, which makes five in all, and runs out', () => {
     const m = rig({ hands: ['TS 8S', 'TH 6H', 'TD KD', 'TC 9C'], skills: ['beLai', 'hackNao', 'latKeo', 'traHang'] });
     for (const s of [0, 1, 2]) say(m, s, stand);
-    expect(uses(m, 3)).toBe(6);
+    expect(uses(m, 3)).toBe(5);
     say(m, 3, skill(cardId(m, 3, 'TC')));
     say(m, 3, skill(cardId(m, 3, '9C')));
     expect(askFor(m, 3)).toMatchObject({ skill: { blocked: 'noTarget' } });
@@ -866,7 +866,7 @@ describe('Tố Giác', () => {
 
   it('as host, ends the round only with a xì dách in the first two cards', () => {
     const dealt = setup('2D', { hands: ['TS 8S', 'KH 3H', 'AD KD', 'TC 9C'], host: 2, skills });
-    expect(gains(dealt)).toEqual([0, 0, 9, 0]);
+    expect(gains(dealt)).toEqual([0, 0, 6, 0]);
 
     const chosen = setup('AD', { host: 2 });
     chosen.takeOutput();

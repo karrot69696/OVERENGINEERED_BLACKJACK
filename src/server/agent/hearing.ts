@@ -1,4 +1,4 @@
-/** Which AIs a person's words are for. The others read them later, or all of them would answer everything. */
+/** Which AIs a person's words are for, and what gives an AI something to talk about. Without that, all of them would talk all the time. */
 import type { Seat, TableEvent } from '../../engine/index.ts';
 
 /** At most so many answer one line. */
@@ -47,6 +47,18 @@ export function remember(deeds: readonly Deed[], event: TableEvent): Deed[] {
   if (deed.length === 0) return [...deeds];
   // Of what somebody did on their own, only the very last matters.
   return [...deeds.filter((d) => d.length > 1), deed].slice(-DEEDS_KEPT);
+}
+
+/** Whether something has happened to this player that is worth a line: a battle of theirs, or what somebody else's skill did to them. */
+export function stirs(events: readonly TableEvent[], seat: Seat): boolean {
+  let doer: Seat | undefined;
+  return events.some((e) => {
+    if (e.t === 'minigameEnded') return true;
+    const deed = deedOf(e, doer);
+    doer = deed?.[0] ?? doer;
+    const fought = e.t === 'battleResolved' || e.t === 'battleFolded' || e.t === 'duelResolved';
+    return deed !== null && deed.includes(seat) && (fought || deed[0] !== seat);
+  });
 }
 
 export interface Ear {

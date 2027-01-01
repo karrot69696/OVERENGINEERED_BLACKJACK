@@ -57,8 +57,8 @@ import {
 import { durationOf, NETWORK_GRACE, TURN_LIMIT, TURN_REST } from '../protocol/pacing.ts';
 import { PORTRAIT_IDS } from '../protocol/portraits.ts';
 import { blurts } from './agent/blurts.ts';
-import { remember, whoAnswers, type Deed } from './agent/hearing.ts';
-import { movesFor, topicsOf, type Move, type Topic } from './agent/moves.ts';
+import { remember, stirs, whoAnswers, type Deed } from './agent/hearing.ts';
+import { isLoud, movesFor, topicsOf, type Move, type Topic } from './agent/moves.ts';
 
 /** A dropped player gets this long to come back before a bot plays for them. */
 export const AWAY_GRACE = 7_000;
@@ -79,6 +79,8 @@ export const AGENT_LOBBY_GRACE = 10 * 60_000;
 const AGENT_NOTED = 30_000;
 /** AIs would fill the screen if they were let. */
 export const AGENT_CHAT_GAP = 3_000;
+/** So many lines each of them has in a turn of the game, whoever's turn it is. Answers to people come on top. */
+export const AGENT_LINES = 2;
 /** So much news waits for an AI. The oldest goes first. */
 const NEWS_KEPT = 200;
 /** Steps a cube may be ahead of our clock: a browser's runs a little differently. */
@@ -101,7 +103,9 @@ export type News =
   /** It took too long, and a bot has answered for it. */
   | { t: 'late' }
   /** It has told the table what it is holding. */
-  | { t: 'blurted' };
+  | { t: 'blurted' }
+  /** It wanted to say something with its move when it was not its time to talk. */
+  | { t: 'muted' };
 
 /** What the room keeps for an AI, which only hears something when it calls. */
 interface Desk {
@@ -114,6 +118,8 @@ interface Desk {
   read?: { round: number; topics: Topic[] };
   /** The question in which it has said that it will use its skill, see `movesFor`. */
   aiming?: number;
+  /** How many lines it has said in this turn. `cue`: something has happened to it since the last one. `owed`: a person is waiting for its answer. */
+  talk?: { said: number; cue: boolean; owed: boolean };
 }
 
 interface Member extends Person {
@@ -144,7 +150,7 @@ export interface AgentCall {
 }
 
 /** Why something it wanted did not happen. */
-export type Snag = 'tooLate' | 'illegal' | 'hushed' | 'noFeedback' | 'notLeader';
+export type Snag = 'tooLate' | 'illegal' | 'hushed' | 'muted' | 'noFeedback' | 'notLeader';
 
 /** All an AI needs to know to go on. */
 export interface Briefing {
@@ -167,6 +173,8 @@ export interface Briefing {
   fresh: Topic[];
   /** Whether it is time to remind it of who it is. */
   remind: boolean;
+  /** Whether it may say something, or with which of its moves it may, counted from 0. */
+  talk: boolean | number[];
 }
 
 interface Look {
@@ -413,18 +421,23 @@ export class RoomCore {
       changed = true;
       if (member.awaySince !== null) this.#present(member, now);
     }
-    if (say !== undefined) {
+    const ask = play ? this.#questionFor(member) : null;
+    const move = play && ask?.id === play.ask ? this.#meant(member, ask, play.answer) : null;
+    if (say !== undefined && !this.#mayTalk(member, move !== null && isLoud(ask!, move))) {
+      if (play) this.#note(member, [{ t: 'muted' }]); // it hears that with its next question, which is soon enough
+      else attempt(false, 'muted');
+    } else if (say !== undefined) {
       const said = this.#say(member, say, now);
       attempt(said, 'hushed');
+      if (said) desk.talk = { said: this.#talkOf(desk).said + 1, cue: false, owed: false };
       if (said && this.#blurts(member, say)) this.#note(member, [{ t: 'blurted' }]);
     }
     if (feedback) attempt(this.#judge(member, feedback, now), 'noFeedback');
     if (start) attempt(this.#leader() === member && !this.state.match && (this.#start(now), true), 'notLeader');
     if (play) {
-      const ask = this.#questionFor(member);
-      const move = ask?.id === play.ask ? this.#meant(member, ask, play.answer) : null;
+      if (move?.do === 'mute') member.autoPass = true; // the same as the switch that people have
       if (move?.do === 'aim') [desk.aiming, changed] = [play.ask, true];
-      else attempt(move !== null && this.#answer(ask!, move, now), ask?.id === play.ask ? 'illegal' : 'tooLate');
+      else attempt(move !== null && this.#answer(ask!, move.do === 'mute' ? { do: 'pass' } : move, now), ask?.id === play.ask ? 'illegal' : 'tooLate');
     }
     if (leave) {
       if (member.later !== undefined) this.#utter(member, member.later, now); // there is no later
@@ -439,6 +452,16 @@ export class RoomCore {
 
   #movesFor({ desk }: Member, ask: NonNullable<Briefing['ask']>): Move[] {
     return movesFor(ask, this.#match!.table.seats[ask.seat]!.hand, desk!.aiming === ask.id);
+  }
+
+  #talkOf({ talk }: Desk): NonNullable<Desk['talk']> {
+    return talk ?? { said: 0, cue: false, owed: false };
+  }
+
+  /** Between matches there is nothing to wait for. `loud`: what it does right now is worth a line. */
+  #mayTalk({ desk }: Member, loud: boolean): boolean {
+    const { said, cue, owed } = this.#talkOf(desk!);
+    return owed || (said < AGENT_LINES && (loud || cue || !this.#match));
   }
 
   /** Which move an AI means. The rules still have to allow it. */
@@ -471,6 +494,13 @@ export class RoomCore {
     const moves = ask ? this.#movesFor(member, ask) : [];
     const topics = [...news.flatMap((n) => (n.t === 'event' && n.event.t === 'skillsDealt' ? n.event.skills : [])), ...topicsOf(moves)];
     const fresh = [...new Set(topics)].filter((topic) => !read.topics.includes(topic));
+    const talk = this.#talkOf(desk);
+    desk.talk = {
+      said: talk.said,
+      cue: talk.cue || (member.seat !== null && stirs(news.flatMap((n) => (n.t === 'event' ? n.event : [])), member.seat)),
+      owed: talk.owed || news.some((n) => n.t === 'chat' && n.to?.includes(member.name) === true),
+    };
+    const loud = ask ? [...moves.keys()].filter((i) => isLoud(ask, moves[i]!)) : [];
     const round = this.#match?.table.round ?? read.round;
     desk.read = { round, topics: [...read.topics, ...fresh] };
     return {
@@ -486,6 +516,7 @@ export class RoomCore {
       ahead: this.#match && member.seat !== null ? foreseen(this.#match.state, member.seat) : [],
       fresh,
       remind: round !== read.round,
+      talk: this.#mayTalk(member, false) || (loud.length > 0 && this.#mayTalk(member, true) && (loud.length === moves.length || loud)),
     };
   }
 
@@ -847,7 +878,7 @@ export class RoomCore {
     [state.results, state.last, state.feedback] = [null, null, []];
     state.busyUntil = now;
     [state.deadlines, state.cuts, state.thought, state.deeds] = [{}, {}, 0, []];
-    for (const { desk } of state.members) if (desk) [desk.read, desk.aiming] = [undefined, undefined];
+    for (const { desk } of state.members) if (desk) [desk.read, desk.aiming, desk.talk] = [undefined, undefined, undefined];
     this.#rollCall(now); // an AI that has fallen asleep in the lobby
     this.#sendRoom();
     this.#broadcast({ t: 'sync', table: emptyTable(SEATS), waiting: { asks: [], clocks: [], autoPass: false } });
@@ -878,7 +909,9 @@ export class RoomCore {
         const seen = views[SEATS]; // by everybody
         if (seen) state.deeds = remember(state.deeds, seen);
         if (event.t === 'skillsDealt') event.skills.forEach((skill, seat) => state.match!.skills?.[seat]?.push(skill));
-        if (event.t !== 'turnStarted' && event.t !== 'turnResumed') continue;
+        if (event.t !== 'turnStarted' && event.t !== 'turnResumed' && event.t !== 'roundStarted') continue;
+        for (const { desk } of state.members) if (desk?.talk) desk.talk.said = 0;
+        if (event.t === 'roundStarted') continue;
         for (const m of state.members) m.autoPass = false;
         state.thought = 0;
       }
@@ -992,7 +1025,7 @@ export class RoomCore {
     [state.decoys, state.cuts] = [{}, {}];
     [state.runs, state.turns] = [{}, {}];
     state.members = state.members.filter((m) => m.awaySince === null || now < m.awaySince + AWAY_GRACE);
-    for (const m of state.members) if (m.desk) m.desk.urgent = true;
+    for (const { desk } of state.members) if (desk) [desk.urgent, desk.talk] = [true, undefined];
     this.#fillSeats();
     this.#noteIdle(now);
     this.#sendRoom();

@@ -20,6 +20,8 @@ export interface Rules {
   helpedBonuses: number;
 
   // ---- cards
+  /** A hand with fewer points than this counts for nothing in a battle or duel, like one over 21. */
+  least: { player: number; host: number };
   /** Nobody can hit with this many real cards in their hand. More than these never fit into 21. Skills can still add cards. */
   maxCards: number;
 
@@ -91,10 +93,11 @@ export const DEFAULT_RULES: Rules = {
   battle: 2,
   tie: 1,
   blackjack: 3,
-  hostBlackjack: 9,
+  hostBlackjack: 6,
   fiveCards: 5,
   helpedBonuses: 1,
 
+  least: { player: 16, host: 15 },
   maxCards: 11,
 
   shuffleSkills: true,
@@ -103,7 +106,7 @@ export const DEFAULT_RULES: Rules = {
     traHang: 3, hackNao: 2, latKeo: 3, quayXe: 3, beLai: 3, gatGio: 3, choVay: 3, daoLua: 3, batBai: 3, liDon: 1, anhEm: 1,
     chiemHuu: 2, quyNhap: 3, xoaSo: 1, bienHinh: 2, khoMau: 1, chemDau: 1, suyLuan: 3, tienTri: 2,
   },
-  restock: { player: 1, host: 3 },
+  restock: { player: 1, host: 2 }, // so a host has five uses in all
   foresight: 3,
   loan: 3,
   crushPoints: 1,
@@ -134,3 +137,6 @@ export const DEFAULT_RULES: Rules = {
   rigged: null,
   gifts: null,
 };
+
+/** What a hand in this seat needs in a battle. */
+export const leastOf = (table: { host: Seat }, seat: Seat, { least }: Rules = DEFAULT_RULES): number => least[seat === table.host ? 'host' : 'player'];

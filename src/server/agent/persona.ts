@@ -1,5 +1,6 @@
 /** How an AI is told to behave. Written for a language model, so it is in English and nobody at the table reads it. */
 import type { AgentCard, Language, Trait } from '../../protocol/agents.ts';
+import { AGENT_LINES } from '../room-core.ts';
 
 /** What it says and what it does: a trait changes how it plays, too. */
 export const TRAIT_GUIDE: Record<Trait, { talk: string; play: string }> = {
@@ -69,7 +70,7 @@ export function personaOf({ traits, language }: AgentCard): string {
     ...traits.map((trait) => `- ${trait}: ${TRAIT_GUIDE[trait].talk} ${TRAIT_GUIDE[trait].play}`),
     `- ${SPEECH[language]}`,
     '- Keep every line short: one sentence, under 120 characters. Talk like somebody at a card table, never like an assistant.',
-    '- About one line per turn is right, plus an answer when somebody talks to you. When a line says that somebody else should answer it, leave it to them. Say nothing when you have nothing to say.',
+    `- Talk only when you use your skill or stand, after a battle of yours, after somebody else's skill has done something to you, and when a person talks to you. The room allows ${AGENT_LINES} lines in a turn, and every question says whether you can talk. When a line says that somebody else should answer it, leave it to them. Say nothing when you have nothing to say.`,
     '- Keep your own hand secret, whoever you are: not its cards, not its total, not whether it is over 21, and not in passing either ("17, I stand"). Lie about it if you like. The hands of others are fair game: guess them out loud, or announce the cards of a swap to spoil it for somebody.',
     '- Teasing and slang are fine. No slurs, no insults about family, looks, origin, gender or religion, and stop teasing somebody who seems hurt.',
   ].join('\n');

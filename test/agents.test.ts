@@ -4,7 +4,7 @@ import { LATE_MS } from '../src/engine/minigames/grid.ts';
 import { CHAT_GAP, CHAT_KEPT, CLOSE, parseClientMessage } from '../src/protocol/messages.ts';
 import { NETWORK_GRACE, TURN_LIMIT, TURN_REST } from '../src/protocol/pacing.ts';
 import { DEEDS_KEPT, remember } from '../src/server/agent/hearing.ts';
-import { AGENT_CHAT_GAP, AGENT_GRACE, AGENT_LOBBY_GRACE, AGENT_TIME, AWAY_GRACE, LOBBY_GRACE, RoomCore, type Briefing, type RoomPorts, type RoomState } from '../src/server/room-core.ts';
+import { AGENT_CHAT_GAP, AGENT_GRACE, AGENT_LINES, AGENT_LOBBY_GRACE, AGENT_TIME, AWAY_GRACE, LOBBY_GRACE, RoomCore, type Briefing, type RoomPorts, type RoomState } from '../src/server/room-core.ts';
 import { World, type Agent } from './world.ts';
 
 let w: World;
@@ -396,13 +396,49 @@ describe('chat', () => {
     expect(w.core.state.deeds.length).toBeLessThan(3);
   });
 
+  it('has at most two lines of every AI in a turn, however much they want to say', () => {
+    const an = w.join('an');
+    const agents = [admit('Opus'), admit('Gemini'), admit('Codex')];
+    const inTurn = new Map<string, number>();
+    const all = { lines: 0, moves: 0, turn: '' };
+    w.tell('an', { t: 'start' });
+    for (let i = 0; i < 20_000 && w.core.state.match; i++) {
+      const { round, turn, phase } = w.truth(0);
+      const now = `${round} ${turn} ${phase === 'draft'}`;
+      if (now !== all.turn) inTurn.clear();
+      all.turn = now;
+      w.wait(AGENT_CHAT_GAP); // nothing waits for its time
+      const before = an.chat.length;
+      const agent = agents.find((a) => !a.holding && a.last.ask);
+      const talks = agent?.last.talk;
+      if (agent) {
+        const play = choose(agent.last);
+        w.call(agent, { say: `${i}`, play });
+        const allowed = talks === true || (Array.isArray(talks) && talks.includes(play.answer as number));
+        expect(an.chat.length - before).toBe(allowed ? 1 : 0); // just what the question had said
+        all.moves++;
+        if (allowed) inTurn.set(agent.id, (inTurn.get(agent.id) ?? 0) + 1);
+        all.lines += an.chat.length - before;
+        expect(inTurn.get(agent.id) ?? 0).toBeLessThanOrEqual(AGENT_LINES);
+      } else {
+        for (const a of agents) if (!a.holding) w.call(a);
+        if (w.core.state.match && (w.truth(0).minigame || !w.answer('an'))) w.wait(1000);
+      }
+    }
+    expect(w.core.state.match).toBeNull();
+    expect(all.lines).toBeGreaterThan(5);
+    expect(all.lines).toBeLessThan(all.moves * 0.75);
+  });
+
   it('keeps a line of an AI that comes too soon until it may be said, but only one', () => {
     const an = w.join('an');
     const agent = admit('Claude');
+    const fresh = () => (w.core.state.members[1]!.desk!.talk = undefined); // as if a match had been played since
     const lines = () => an.chat.map((line) => line.text);
     w.call(agent, { say: 'một' });
     expect(w.call(agent, { say: 'hai' })).toBe(true); // written down, because the room may fall asleep
     expect(agent.snag).toBeNull();
+    fresh();
     w.call(agent, { say: 'ba' });
     expect(agent.snag).toBe('hushed');
     w.wait(AGENT_CHAT_GAP - 1);

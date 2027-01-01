@@ -85,6 +85,15 @@ export function bonusHand(cards: readonly Played[]): 'blackjack' | 'fiveCards' |
   return real.length === 5 ? 'fiveCards' : null;
 }
 
+/** Why a hand counts for nothing in a battle: over 21 (quắc), or too few points (non). */
+export type Flaw = 'bust' | 'young';
+
+/** `value` is what the hand counts for in the end, and `least` what it needs. Five cards are a good hand, however little they add up to. */
+export function flawOf(cards: readonly Played[], value: number, least: number): Flaw | null {
+  if (value > BUST_OVER) return 'bust';
+  return value < least && bonusHand(cards) !== 'fiveCards' ? 'young' : null;
+}
+
 /** Counts per rank, for comparing and searching hands regardless of order or suit. */
 export function countRanks(ranks: readonly Rank[]): Map<Rank, number> {
   const counts = new Map<Rank, number>();

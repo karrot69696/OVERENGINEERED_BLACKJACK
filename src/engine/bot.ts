@@ -6,11 +6,11 @@
  * looks like the false one to it.
  */
 import { randomChoice, type ActionAsk, type Answer, type Ask, type Choice, type ChoiceSpec, type PickAsk, type ReactAsk } from './asks.ts';
-import { battleValue, BUST_OVER, HALF_LIMIT, handValue, strengthOf, type Played, type Rank } from './cards.ts';
+import { battleValue, bonusHand, BUST_OVER, HALF_LIMIT, handValue, strengthOf, type Played, type Rank } from './cards.ts';
 import { finalScores } from './minigames/arena.ts';
 import { isRace, type Minigame } from './minigames/index.ts';
 import { botMetres } from './minigames/pilot.ts';
-import { DEFAULT_RULES } from './rules.ts';
+import { DEFAULT_RULES, leastOf } from './rules.ts';
 import type { Mode, Seat, Table, TableCard, TableSeat } from './table.ts';
 
 type SeatSpec = Extract<ChoiceSpec, { kind: 'seats' }>;
@@ -54,6 +54,8 @@ class Mind {
   readonly #seat: TableSeat;
   readonly #hand: TableCard[];
   readonly #value: number;
+  /** What our hand needs in a battle, or it is worth nothing. */
+  readonly #least: number;
 
   constructor(me: Seat, table: Table, random: () => number) {
     this.#me = me;
@@ -62,6 +64,7 @@ class Mind {
     this.#seat = table.seats[me]!;
     this.#hand = this.#seat.hand;
     this.#value = this.#worth(this.#hand.map(known));
+    this.#least = bonusHand(this.#hand.map(known)) === 'fiveCards' ? 0 : leastOf(table, me);
   }
 
   act(ask: ActionAsk): Answer {
@@ -109,8 +112,8 @@ class Mind {
     }
     if (choices.kind === 'tags') return pick(this.#tag(choices, ask.target!));
     if (step === 'rage' && choices.kind === 'card') {
-      const best = choices.cards.reduce((x, y) => (score(this.#without(y)) > score(this.#without(x)) ? y : x));
-      return score(this.#without(best)) > score(this.#value) ? pick(card(best)) : { do: 'pass' };
+      const best = choices.cards.reduce((x, y) => (this.#score(this.#without(y)) > this.#score(this.#without(x)) ? y : x));
+      return this.#score(this.#without(best)) > this.#score(this.#value) ? pick(card(best)) : { do: 'pass' };
     }
     if (step === 'claim' || step === 'give') {
       const trade = this.#trade();
@@ -121,7 +124,7 @@ class Mind {
     const best = (rate: (id: number) => number): Answer => pick(card(choices.cards.reduce((x, y) => (rate(y) > rate(x) ? y : x))));
     const changed = (id: number, by: number): number => {
       const total = this.#worth(this.#hand.map((c) => ({ ...known(c), bonus: c.bonus + (c.id === id ? by : 0) })));
-      return score(total) + (this.#find(id)!.faceUp ? 0.5 : 0); // all the same? Then show one they have seen
+      return this.#score(total) + (this.#find(id)!.faceUp ? 0.5 : 0); // all the same? Then show one they have seen
     };
     switch (step) {
       case 'reveal': {
@@ -134,7 +137,7 @@ class Mind {
         const amount = Math.abs(strength(a) - strength(b));
         return best((id) => {
           const owner = this.#table.seats.findIndex((s) => s.hand.some((c) => c.id === id));
-          if (owner === this.#me) return score(this.#value + amount) - score(this.#value);
+          if (owner === this.#me) return this.#score(this.#value + amount) - this.#score(this.#value);
           const before = this.#guess(owner);
           return this.#isEnemy(owner) ? score(before) - score(before + amount) : 0;
         });
@@ -156,7 +159,7 @@ class Mind {
           return total > BUST_OVER ? -total : total;
         });
       case 'toss':
-        return best((id) => score(this.#without(id)));
+        return best((id) => this.#score(this.#without(id)));
       case 'expose': // the one that says the least
         return best((id) => -Math.abs(strength(this.#find(id)!) - UNSEEN_CARD));
       case 'drop':
@@ -172,6 +175,11 @@ class Mind {
 
   // ------------------------------------------------------------ judgement
 
+  /** How good a total of ours is. As long as we can still draw, too few points are no harm. */
+  #score(value: number): number {
+    return score(value, this.#seat.status === 'stood' ? this.#least : 0);
+  }
+
   #wantsCard(): boolean {
     if (this.#seat.halved) {
       // The host's cards lie open by now, so we know what there is to beat.
@@ -179,7 +187,7 @@ class Mind {
       return total + 10 <= HALF_LIMIT || this.#value < score(this.#guess(this.#table.host));
     }
     if (this.#value >= BUST_OVER) return false;
-    if (this.#hand.length >= 5) return false;
+    if (this.#hand.length >= 5) return this.#value < this.#least; // too few points are as bad as too many
     if (this.#hand.length === 4) return this.#value <= 18; // Ngũ linh pays 5
     if (this.#value < 17) return true;
     const risk = 1 - (BUST_OVER - this.#value) / 13;
@@ -190,7 +198,7 @@ class Mind {
     if (choices.kind === 'exchange' || choices.kind === 'tags') return null; // never the first thing a skill asks
     if (choices.kind === 'mode') {
       if (choices.modes.includes('raise')) return mode('raise'); // it never hits the one who raised it
-      if (choices.modes.includes('light')) return score(this.#value) < 18 ? mode('light') : null;
+      if (choices.modes.includes('light')) return this.#score(this.#value) < 18 ? mode('light') : null;
       if (this.#seat.skill === 'anhEm') return mode(this.#any(choices.modes)!); // points to win, and nothing to lose
       const travel = this.#timeTravel(choices.modes);
       return travel && mode(travel);
@@ -204,14 +212,14 @@ class Mind {
       const kept = choices.cards.map((id) => ({ id, left: this.#without(id) }));
       // Bust: keep the best legal total. Stiff hand: throw the card that leaves a 10 or an ace.
       const best = kept.reduce((a, b) =>
-        (bust ? score(b.left) > score(a.left) : openness(b.left) > openness(a.left)) ? b : a,
+        (bust ? this.#score(b.left) > this.#score(a.left) : openness(b.left) > openness(a.left)) ? b : a,
       );
       return card(best.id);
     }
     if (this.#seat.skill === 'choVay') return this.#lend(choices);
     if (this.#seat.skill === 'daoLua') return this.#dig(choices);
     if (this.#seat.skill === 'bienHinh') {
-      const better = score(this.#worth([...this.#hand.map(known), FAKE])) - score(this.#value);
+      const better = this.#score(this.#worth([...this.#hand.map(known), FAKE])) - this.#score(this.#value);
       return better >= 3 || (better > 0 && !this.#wantsCard()) ? seat(this.#me) : null; // one point more is worth it for somebody who is done
     }
     if (this.#seat.skill === 'khoMau') {
@@ -253,7 +261,7 @@ class Mind {
   /** Xoá Sổ: whatever puts us over 21, or else a card of somebody we have to beat. */
   #strikeOut(cards: readonly number[]): Choice | null {
     if (this.#value > BUST_OVER) {
-      const left = (id: number): number => score(this.#without(id));
+      const left = (id: number): number => this.#score(this.#without(id));
       const mine = this.#hand.map((c) => c.id).filter((id) => cards.includes(id));
       return mine.length > 0 ? card(mine.reduce((a, b) => (left(b) > left(a) ? b : a))) : null;
     }
@@ -276,11 +284,11 @@ class Mind {
   /** Tiên Tri: of all the ways to trade, the one that leaves the best hand. The fewer cards the better, when it makes no difference. */
   #exchange(cards: readonly number[], faces: readonly (Played['face'] | null)[]): Choice | null {
     if (faces.some((f) => f === null)) return { kind: 'exchange', give: [this.#any(cards)!], take: [0] }; // for somebody else, and unseen
-    let best = { choice: null as Choice | null, score: score(this.#value) };
+    let best = { choice: null as Choice | null, score: this.#score(this.#value) };
     for (const give of subsets(cards)) {
       const kept = this.#hand.filter((c) => !give.includes(c.id)).map(known);
       for (const take of subsets([...faces.keys()]).filter((t) => t.length === give.length && t.length > 0)) {
-        const total = score(this.#worth([...kept, ...take.map((i) => ({ face: faces[i]!, bonus: 0 }))]));
+        const total = this.#score(this.#worth([...kept, ...take.map((i) => ({ face: faces[i]!, bonus: 0 }))]));
         if (total > best.score + 0.5 * take.length) best = { choice: { kind: 'exchange', give, take }, score: total };
       }
     }
@@ -291,11 +299,12 @@ class Mind {
   #tag({ seats, amount }: Extract<ChoiceSpec, { kind: 'tags' }>, foe: Seat): Choice {
     const [mine, theirs] = [this.#value, this.#guess(foe)];
     const spots = [null, ...seats];
-    let best = { plus: null as Seat | null, minus: null as Seat | null, lead: score(mine) - score(theirs) };
+    const need = leastOf(this.#table, foe);
+    let best = { plus: null as Seat | null, minus: null as Seat | null, lead: score(mine, this.#least) - score(theirs, need) };
     for (const plus of spots) {
       for (const minus of spots) {
         const on = (seat: Seat): number => (plus === seat ? amount : 0) - (minus === seat ? amount : 0);
-        const lead = score(mine + on(this.#me)) - score(theirs + on(foe));
+        const lead = score(mine + on(this.#me), this.#least) - score(theirs + on(foe), need);
         if (lead > best.lead) best = { plus, minus, lead };
       }
     }
@@ -306,7 +315,7 @@ class Mind {
   #rob(cards: readonly number[]): Choice | null {
     if (this.#value > 11 || this.#random() < 0.2) return null;
     const theirs = this.#table.seats.flatMap((s, i) => (this.#isEnemy(i) ? s.hand : [])).filter((c) => cards.includes(c.id));
-    const fits = (c: TableCard): number => score(this.#value + Math.min(strength(c), 10));
+    const fits = (c: TableCard): number => this.#score(this.#value + Math.min(strength(c), 10));
     return theirs.length === 0 ? null : card(theirs.reduce((x, y) => (fits(y) > fits(x) ? y : x)).id);
   }
 
@@ -317,7 +326,7 @@ class Mind {
   }
 
   #gainsBy({ taken, given }: { taken: number; given: number }): number {
-    return score(this.#without(given, known(this.#find(taken)!))) - score(this.#value);
+    return this.#score(this.#without(given, known(this.#find(taken)!))) - this.#score(this.#value);
   }
 
   /** As many players as asked for: the target, then ourselves if allowed, then anyone. */
@@ -348,8 +357,8 @@ class Mind {
 
   /** Tố Giác: worth a card if that card was in the way, or if it stops somebody we have to beat. */
   #counter(cards: readonly number[], user: Seat): Choice | null {
-    const best = cards.reduce((a, b) => (score(this.#without(b)) > score(this.#without(a)) ? b : a));
-    const change = score(this.#without(best)) - score(this.#value);
+    const best = cards.reduce((a, b) => (this.#score(this.#without(b)) > this.#score(this.#without(a)) ? b : a));
+    const change = this.#score(this.#without(best)) - this.#score(this.#value);
     // Quyết Đấu has been battled already, and only the host has anything to fear from another one.
     const threat = this.#isEnemy(user) || (this.#me === this.#table.host && this.#table.seats[user]!.skill === 'liDon');
     return change > 0 || (threat && change >= -LOAN && this.#random() < 0.6) ? card(best) : null;
@@ -357,16 +366,16 @@ class Mind {
 
   /** Give one of our cards for the one just drawn, if that leaves a better hand. */
   #swap(cards: readonly number[], drawn: Played): Choice | null {
-    const swaps = cards.map((id) => ({ id, score: score(this.#without(id, drawn)) }));
+    const swaps = cards.map((id) => ({ id, score: this.#score(this.#without(id, drawn)) }));
     const best = swaps.reduce((a, b) => (b.score > a.score ? b : a));
-    return best.score > score(this.#value) ? card(best.id) : null;
+    return best.score > this.#score(this.#value) ? card(best.id) : null;
   }
 
   #timeTravel(modes: readonly Mode[]): 'snapshot' | 'rewind' | null {
     const saved = this.#table.seats[this.#me]!.snapshot?.ranks;
-    const savedScore = saved ? score(rankValue(saved)) : 0;
-    if (modes.includes('rewind') && savedScore > score(this.#value)) return 'rewind';
-    if (modes.includes('snapshot') && score(this.#value) > savedScore) return 'snapshot';
+    const savedScore = saved ? this.#score(rankValue(saved)) : 0;
+    if (modes.includes('rewind') && savedScore > this.#score(this.#value)) return 'rewind';
+    if (modes.includes('snapshot') && this.#score(this.#value) > savedScore) return 'snapshot';
     return null;
   }
 
@@ -426,8 +435,8 @@ const known = (c: TableCard): Played => {
   return { ...c, face: c.face };
 };
 const strength = (c: TableCard): number => (c.face ? strengthOf(known(c)) : c.zero ? 0 : UNSEEN_CARD + c.bonus);
-/** A bust hand is worth nothing. */
-const score = (value: number): number => (value > BUST_OVER ? 0 : value);
+/** A bust hand is worth nothing, and neither is one with fewer points than it needs. */
+const score = (value: number, least = 0): number => (value > BUST_OVER || value < least ? 0 : value);
 /** How good a total is to draw to: 10 and 11 are one card from 21, a small total is safe. */
 const openness = (value: number): number => (value === 11 || value === 10 ? 20 : 12 - value);
 const rankValue = (ranks: readonly Rank[]): number =>

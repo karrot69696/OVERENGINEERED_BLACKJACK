@@ -4,6 +4,7 @@ import { vi } from '../i18n/vi.ts';
 
 export function describe(e: TableEvent, name: (seat: Seat) => string): { text: string; strong: boolean } | null {
   const line = (text: string, strong = false) => ({ text, strong });
+  const value = (seat: Seat, n: number): string => ('young' in e && e.young.includes(seat) ? vi.log.young(n) : String(n));
   switch (e.t) {
     case 'roundStarted':
       return line(vi.log.round(e.round, name(e.host)), true);
@@ -47,7 +48,7 @@ export function describe(e: TableEvent, name: (seat: Seat) => string): { text: s
       if (e.reason === 'blackjack') return line(vi.log.blackjack(name(e.cards[0]!.seat)), true);
       return e.reason === 'fiveCards' ? line(vi.log.fiveCards(name(e.cards[0]!.seat)), true) : null;
     case 'battleResolved':
-      return line(vi.log.battle(name(e.host), e.hostValue, name(e.foe), e.foeValue) + (e.halfOf === null ? '' : vi.log.half(e.halfOf)), true);
+      return line(vi.log.battle(name(e.host), value(e.host, e.hostValue), name(e.foe), value(e.foe, e.foeValue)) + (e.halfOf === null ? '' : vi.log.half(e.halfOf)), true);
     case 'pointsGained':
       return line(vi.log.points(name(e.seat), e.amount));
     case 'bonusRefused':
@@ -75,7 +76,7 @@ export function describe(e: TableEvent, name: (seat: Seat) => string): { text: s
     case 'battleFolded':
       return line(vi.log.duelOff(name(e.foe)));
     case 'duelResolved':
-      return line(vi.log.duel(name(e.by), e.byValue, name(e.foe), e.foeValue), true);
+      return line(vi.log.duel(name(e.by), value(e.by, e.byValue), name(e.foe), value(e.foe, e.foeValue)), true);
     case 'scytheRaised':
       return line(vi.log.scythe(name(e.seat)), true);
     case 'scytheSwung':

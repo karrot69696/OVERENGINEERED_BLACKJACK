@@ -90,3 +90,21 @@ it('a bot in disguise passes, and never chooses what a disguise cannot do', () =
     expect(think(m, 0)).toEqual(pass);
   }
 });
+
+it('a bot knows when a hand has too few points, and that five cards never have', () => {
+  const m = rig({ hands: ['2S 2H', '5H 6H', 'TD 4D', 'TC 9C'], next: '2D 2C 3S 3H' });
+  for (let i = 0; i < 3; i++) say(m, 0, hit);
+  expect(think(m, 0)).toEqual(stand); // 11, and a Ngũ linh
+  say(m, 0, hit);
+  expect(think(m, 0)).toEqual(hit); // 14 with six cards is worth no more than a bust
+  const swapping = (drawn: string) => {
+    const n = rig({ hands: ['TS 4S', '5H 6H', 'TD 4D', 'TC 9C'], next: drawn, skills: ['latKeo', ...skills.slice(1)] as typeof skills });
+    say(n, 0, stand);
+    say(n, 1, hit);
+    return [think(n, 0), pickCard(cardId(n, 0, '4S'))];
+  };
+  const [no] = swapping('5S');
+  expect(no).toEqual(pass); // 15 is still too little
+  const [yes, four] = swapping('6S');
+  expect(yes).toEqual(four);
+});

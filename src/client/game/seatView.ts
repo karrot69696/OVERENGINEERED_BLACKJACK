@@ -6,7 +6,7 @@
  * the painting of whoever plays.
  */
 import { CanvasSource, Container, Sprite, Texture } from 'pixi.js';
-import type { SeatStatus, SkillId } from '../../engine/index.ts';
+import type { Flaw, SeatStatus, SkillId } from '../../engine/index.ts';
 import { SKILL_COLOUR } from './art/icons.ts';
 import { pixels } from './art/light.ts';
 import { ember, puff } from './art/figure.ts';
@@ -49,7 +49,8 @@ export interface SeatLook {
   acting: boolean;
   battled: boolean;
   status: SeatStatus;
-  bust: boolean;
+  /** Of a hand that everybody can see. */
+  flaw: Flaw | null;
   snapshot: boolean;
   /** Quỷ Nhập's paper on their forehead, a crush that you know of, and a duel to come. */
   talisman: boolean;
@@ -326,8 +327,8 @@ export class SeatView {
       ? [vi.table.offline, C.ash, C.ink]
       : look.status === 'out'
         ? [vi.table.blackjack, C.gold, C.wine]
-        : look.bust
-          ? [vi.table.bust, C.red, C.cream]
+        : look.flaw
+          ? look.flaw === 'bust' ? [vi.table.bust, C.red, C.cream] : [vi.table.young, C.ash, C.ink]
           : look.battled
             ? [vi.table.battled, C.mauve, C.cream]
             : look.status === 'stood'

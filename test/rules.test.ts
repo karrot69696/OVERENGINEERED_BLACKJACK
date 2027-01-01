@@ -43,11 +43,11 @@ describe('dealing', () => {
     expect(askFor(m, 3)).toMatchObject({ battle: [1, 2], stand: false });
   });
 
-  it('pays the host 9 for a dealt blackjack and ends the round, and still pays the others', () => {
+  it('pays the host 6 for a dealt blackjack and ends the round, and still pays the others', () => {
     const m = rig({ hands: ['AS KS', '5S 6S', '7S 8S', 'AD KD'] });
     expect(m.table.round).toBe(2);
     expect(m.table.host).toBe(0);
-    expect(gains(m)).toEqual([3, 0, 0, 9]);
+    expect(gains(m)).toEqual([3, 0, 0, 6]);
   });
 
   it('skips the host turn when every player was dealt a blackjack', () => {
@@ -88,8 +88,37 @@ describe('turns', () => {
     say(m, 3, hit); // 29
     say(m, 3, battle(1));
     expect(points(m)).toEqual([1, 1, 0, 2]);
-    say(m, 3, battle(2)); // 5 beats a bust
-    expect(gains(m)).toEqual([1, 1, 2, 2]);
+    say(m, 3, battle(2)); // 5 is not worth more than a bust
+    expect(gains(m)).toEqual([1, 1, 1, 3]);
+  });
+
+  /** One battle, of which the values are known. */
+  const fight = (mine: string, hosts: string, next = '', hits = 0) => {
+    const m = rig({ hands: [mine, 'TH 8H', 'TD 8D', hosts], next });
+    for (let i = 0; i < hits; i++) say(m, 0, hit);
+    for (const seat of [0, 1, 2]) say(m, seat, stand);
+    m.takeOutput();
+    say(m, 3, battle(0));
+    return events(m).find((e) => e.t === 'battleResolved')!;
+  };
+
+  it.each([
+    ['a player needs 16', 'TS 5S', '9C 5C', [3, 0], null], // 15 against 14
+    ['and the host 15', 'TS 5S', 'TC 5C', [0], 3],
+    ['16 is enough', 'TS 6S', '9C 5C', [3], 0],
+    ['too few points still lose to a good hand', '2S 3S', 'TC 9C', [0], 3],
+  ] as const)('a hand with too few points counts like a bust: %s', (_, mine, hosts, young, winner) => {
+    expect(fight(mine, hosts)).toMatchObject({ young, winner });
+  });
+
+  it('has too few points and too many tie, too', () => {
+    expect(fight('TS 9S', '9C 5C', '4H', 1)).toMatchObject({ foeValue: 23, young: [3], winner: null });
+  });
+
+  it('five cards are never too few points', () => {
+    expect(fight('2S 3S', '9C 5C', '2H 3H 2D', 3)).toMatchObject({ foeValue: 12, hostValue: 14, young: [3], winner: 0 });
+    expect(fight('2S 3S', 'TC 5C', '2H 3H 2D', 3)).toMatchObject({ foeValue: 12, hostValue: 15, young: [], winner: 3 });
+    expect(fight('2S 3S', '9C 5C', '2H 3H', 2)).toMatchObject({ foeValue: 10, young: [3, 0], winner: null });
   });
 
   it('lets a player keep hitting after going bust', () => {

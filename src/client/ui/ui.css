@@ -968,6 +968,9 @@ dd {
   background: var(--red);
   color: #fff;
 }
+.total.young {
+  background: var(--ash);
+}
 
 /* ------------------------------------------------------ picking a skill */
 

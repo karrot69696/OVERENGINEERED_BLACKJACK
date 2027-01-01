@@ -5,7 +5,7 @@
  */
 import { Application, Container, Sprite, Texture } from 'pixi.js';
 import {
-  battleValue, BUST_OVER, DEFAULT_RULES, HALF_LIMIT, handValue, type Disguise, type EventOf, type Face, type Played, type Seat, type SkillId, type Table, type TableCard, type TableEvent, type Tag,
+  battleValue, BUST_OVER, DEFAULT_RULES, flawOf, HALF_LIMIT, handValue, leastOf, type Disguise, type EventOf, type Face, type Played, type Seat, type SkillId, type Table, type TableCard, type TableEvent, type Tag,
 } from '../../engine/index.ts';
 import type { SeatView as SeatInfo } from '../../protocol/messages.ts';
 import { countPace } from '../audio/melody.ts';
@@ -671,7 +671,7 @@ export class Stage {
       acting: table!.turn === seat,
       battled: s.battled && table!.phase === 'host' && !entrance, // no tag over a face that everyone should see
       status: entrance ? 'waiting' : s.status,
-      bust: open && battleValue(s.hand.map(played), s.halved).value > BUST_OVER,
+      flaw: open ? flawOf(s.hand.map(played), battleValue(s.hand.map(played), s.halved).value, leastOf(table!, seat)) : null,
       snapshot: s.snapshot !== null,
       talisman: s.talisman !== null,
       crush: table!.seats.some((o) => o.crush?.seat === seat),
@@ -704,7 +704,10 @@ export class Stage {
     const { value, total } = battleValue(seen, halved);
     if (seen.length === 0) text.set(vi.table.halved, SKILL_COLOUR.liDon);
     else if (seen.length < hand.length) text.set(`${total}+?`, C.ash);
-    else text.set(halved ? vi.table.half(total, value) : vi.table.points(value), value > BUST_OVER ? C.red : C.gold);
+    else {
+      const flaw = flawOf(seen, value, leastOf(this.#view.table!, seat));
+      text.set(halved ? vi.table.half(total, value) : vi.table.points(value, flaw === 'young'), flaw === 'bust' ? C.red : flaw ? C.ash : C.gold);
+    }
     const [first, last] = [spots[0]!, spots.at(-1)!];
     const raised = hand.some((c) => c.id === this.#view.about) ? 11 : 0;
     const [middle, reach] = [(first.x + last.x) / 2, (text.wide - CARD.small.w) / 2];
@@ -1185,7 +1188,7 @@ export class Stage {
         sfx.play('khoMau');
         break;
       case 'duelResolved':
-        this.#fight({ host: e.by, foe: e.foe, hostValue: e.byValue, foeValue: e.foeValue, halfOf: null, winner: e.winner });
+        this.#fight({ host: e.by, foe: e.foe, hostValue: e.byValue, foeValue: e.foeValue, halfOf: null, young: e.young, winner: e.winner });
         break;
       case 'scytheRaised':
         this.#arrange();
@@ -2429,8 +2432,8 @@ export class Stage {
         const won = e.winner === seat;
         const tie = e.winner === null;
         const at = battleTitle(this.#side(seat), this.bounds);
-        this.#scores[seat]?.set(half === null ? String(final) : vi.table.half(half, final), final > BUST_OVER ? C.red : won ? C.gold : C.cream);
-        const verdict = final > BUST_OVER ? vi.shouts.bust() : tie ? vi.table.tie : won ? vi.table.win : vi.table.lose;
+        this.#scores[seat]?.set(half === null ? String(final) : vi.table.half(half, final), final > BUST_OVER ? C.red : won ? C.gold : e.young.includes(seat) ? C.ash : C.cream);
+        const verdict = final > BUST_OVER ? vi.shouts.bust() : e.young.includes(seat) ? vi.shouts.young() : tie ? vi.table.tie : won ? vi.table.win : vi.table.lose;
         this.fx.say({ x: at.x, y: at.y + 122 }, verdict, { size: 2, colour: won ? C.gold : tie ? C.sky : C.ash, wave: won ? 2 : 0, maxWidth: 230 }, 1.7, 6);
         for (const card of hand) {
           const view = this.#cards.get(card.id);

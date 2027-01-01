@@ -7,7 +7,7 @@ Xì Dách, the Vietnamese blackjack, for four players. A match is a series of ro
 ```mermaid
 flowchart TD
   pick["New host. Everyone picks one of two skills"] --> deal["Deal two cards each"] --> bj{"Host dealt 21?"}
-  bj -- yes --> nine["Host gets 9"] --> over
+  bj -- yes --> nine["Host gets 6"] --> over
   bj -- no --> players["Each player in turn: skill or hit as often as they like, then stand"]
   players --> host["Host: skill, hit or battle, until everyone has been battled"]
   host --> over["Round over"]
@@ -42,11 +42,13 @@ flowchart TD
 - A card that [Xoá Sổ](skills.md#xoá-sổ) struck out is worth 0. A [fake ace](skills.md#biến-hình) is worth what an ace is.
 - The +3 and −3 of [Áp Chế](skills.md#khô-máu) are added to the total itself, after everything else, and only in that battle or duel.
 - In the second battle of a Quyết Đấu only half of the hand counts, rounded down, and an ace is worth whatever gives the
-  best half. So 42 and 43 are 21, and 44 is over. Everything else goes by the whole hand.
+  best half. So 42 and 43 are 21, and 44 is over. Everything else goes by the whole hand, Xì dách and Ngũ linh too: five cards that make 36
+  are worth 18 in that battle, and are no Ngũ linh.
 
 ## Battles
 
-- Both hands turn face-up and the higher total wins. A hand over 21 counts as nothing, so two of them tie.
+- Both hands turn face-up and the higher total wins. A hand over 21 counts as nothing, and so does one that is [non](#too-few-points-non). Two of
+  those tie, whichever of the two they are.
 - Right before the cards turn up, some skills get a last chance: first [Áp Chế](skills.md#khô-máu), then
   [Tiên Tri](skills.md#tiên-tri) and [Cuồng Nộ](skills.md#quyết-đấu). The same goes for a duel.
 - The host's cards stay face-up. Cards the host draws after that are hidden until the next battle.
@@ -59,7 +61,7 @@ flowchart TD
 | A tie | 1 for both |
 | Xì dách: 21 with exactly two cards | 3 |
 | Ngũ linh: exactly five cards, 21 or less | 5 |
-| A host who is dealt a Xì dách | 9, and the round ends there |
+| A host who is dealt a Xì dách | 6, and the round ends there |
 | The best three in a [minigame](minigames.md#true-for-all-of-them) | 3, 2 and 1 |
 | Giving that party with [Vũ Hội](skills.md#vũ-hội) | 1 |
 | Your [crush](skills.md#chiếm-hữu) beats the host | 1 |
@@ -95,6 +97,16 @@ Some points go from one player to another, and never more than that player has:
 - It is a secret, so there is no event for it. The player sees their own total turn red. The table finds out in the
   battle, or once all of that player's cards are face-up. A sound or effect for everyone at any earlier moment would give
   the hand away.
+
+## Too few points (non)
+
+- A player with fewer than 16 points is **non**, and a host with fewer than 15. In a battle or a duel that hand counts as nothing.
+- What counts is the number that is compared: after the hand was halved, and with the tags of [Áp Chế](skills.md#khô-máu). So in the second battle of a
+  Quyết Đấu a hand needs 32, and a tag of −3 makes 18 non.
+- A Ngũ linh is never non, however little it adds up to. It wins against a hand that counts as nothing, and still loses to a better one.
+- It only matters when hands are compared. Nobody has to hit, [Suy Luận](skills.md#suy-luận) does not call it quắc, and
+  [Án Tử](skills.md#án-tử) can strike such a hand if it is the best there is.
+- Everyone sees it on their own total, written as "(non)" on grey. The others find out when the cards are face-up.
 
 ## Winning
 
@@ -137,7 +149,9 @@ questions and minigames stay as they are. On screen the setting goes by the leng
   player could empty the deck, block everyone after them and, with Vùng Ký Ức, take it all back. Every hit also costs
   [messages and a write](../server/hosting.md#what-the-free-plan-allows).
 - **Owner:** the host picks one player at a time, and each battle is shown and settled before the next.
-- **Owner:** a host dealt a Xì dách gets 9 and the round ends.
+- **Owner:** a host dealt a Xì dách gets 6 and the round ends. It was 9, which was too much for luck alone.
+- **Owner:** too few points are judged like too many. 16 for a player and 15 for the host, as in the game people know, and never for a Ngũ linh. So
+  standing on a small hand and hoping for the host to go over 21 is worth no more than a tie.
 - **Owner:** every new Xì dách or Ngũ linh that was dealt or hit pays, not only the first. With the help of a skill each of the
   two pays once per player, because a host with Giả Kim Thuật could collect a whole match of bonuses in one round: 41 % of the time,
   when playing for nothing else. Now that is 3 %.
