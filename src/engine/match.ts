@@ -443,6 +443,11 @@ export class Match {
     if (tags.length > 0) this.#emit({ t: 'handsTagged', by, tags });
   }
 
+  #tagged(): { tags?: Tag[] } {
+    const { tags } = this.table;
+    return tags.length > 0 ? { tags } : {};
+  }
+
   /** What a hand counts for once everything is on it. */
   #final(seat: Seat): Final {
     const { value: plain, total } = battleValue(this.#hand(seat), this.table.seats[seat]!.halved);
@@ -550,7 +555,7 @@ export class Match {
     this.#emit({ t: 'duelStarted', by, foe, cards: both });
     const [mine, theirs] = [this.#final(by), this.#final(foe)];
     const winner = better(mine, theirs);
-    this.#emit({ t: 'duelResolved', by, foe, byValue: mine.value, foeValue: theirs.value, young: youngOf(mine, theirs), winner });
+    this.#emit({ t: 'duelResolved', by, foe, byValue: mine.value, foeValue: theirs.value, young: youngOf(mine, theirs), ...this.#tagged(), winner });
     if (winner !== null) this.#owe(winner === by ? foe : by, winner, this.state.rules.duelPoints, 'duel');
     yield* this.#settle();
   }
@@ -579,7 +584,7 @@ export class Match {
     this.#reveal([...this.#hand(host), ...this.#hand(foe)].map((c) => c.id), 'battle');
     const [mine, theirs] = [this.#final(host), this.#final(foe)];
     const winner = better(mine, theirs);
-    this.#emit({ t: 'battleResolved', host, foe, hostValue: mine.value, foeValue: theirs.value, halfOf: halved ? theirs.total : null, young: youngOf(mine, theirs), winner });
+    this.#emit({ t: 'battleResolved', host, foe, hostValue: mine.value, foeValue: theirs.value, halfOf: halved ? theirs.total : null, young: youngOf(mine, theirs), ...this.#tagged(), winner });
     if (winner === null) {
       this.#gain(host, rules.tie * stakes, 'tie');
       this.#gain(foe, rules.tie * stakes, 'tie');

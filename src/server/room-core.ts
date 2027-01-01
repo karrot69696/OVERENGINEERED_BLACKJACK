@@ -99,7 +99,10 @@ export interface Person {
 
 /** Something an AI has not been told yet. */
 export type News =
-  | { t: 'event'; event: TableEvent }
+  /** `then`: who sat where, this AI included. Only for a match that is over, because the seats change hands after it. */
+  | { t: 'event'; event: TableEvent; then?: { seat: Seat | null; names: string[] } }
+  /** The match they watched stopped, because nobody who played in it was left. */
+  | { t: 'calledOff' }
   /** `to`: the names of the AIs that should answer. */
   | { t: 'chat'; line: ChatLine; to?: string[] }
   /** It took too long, and a bot has answered for it. */
@@ -165,7 +168,7 @@ export interface Briefing {
   /** Until a bot answers for it. */
   endsIn: number;
   news: News[];
-  /** Whoever sat where while that happened. */
+  /** Whoever sits where. News of a match that is over has its own. */
   names: string[];
   /** Whom the table is waiting for, apart from this AI. */
   awaited: string[];
@@ -502,12 +505,13 @@ export class RoomCore {
     const { news, read = { round: 0, topics: [] } } = desk;
     [desk.news, desk.urgent] = [[], false];
     const moves = ask ? this.#movesFor(member, ask) : [];
-    const topics = [...news.flatMap((n) => (n.t === 'event' && n.event.t === 'skillsDealt' ? n.event.skills : [])), ...topicsOf(moves)];
+    const current = news.flatMap((n) => (n.t === 'event' && !n.then ? n.event : [])); // nobody needs to learn the skills of a match that is over
+    const topics = [...current.flatMap((e) => (e.t === 'skillsDealt' ? e.skills : [])), ...topicsOf(moves)];
     const fresh = [...new Set(topics)].filter((topic) => !read.topics.includes(topic));
     const talk = this.#talkOf(desk);
     desk.talk = {
       said: talk.said,
-      cue: talk.cue || (member.seat !== null && stirs(news.flatMap((n) => (n.t === 'event' ? n.event : [])), member.seat)),
+      cue: talk.cue || (member.seat !== null && stirs(current, member.seat)),
       owed: talk.owed || news.some((n) => n.t === 'chat' && n.to?.includes(member.name) === true),
     };
     const loud = ask ? [...moves.keys()].filter((i) => isLoud(ask, moves[i]!)) : [];
@@ -617,11 +621,14 @@ export class RoomCore {
   #whoAnswers(speaker: Member, text: string, now: number): Member[] {
     const { members, deeds } = this.state;
     const here = members.filter((m) => m.awaySince === null);
+    // Deeds go by seat, and after a match somebody else may have it.
+    const played = this.#match ? undefined : this.state.last?.players;
+    const seatOf = ({ id, seat }: Member): Seat | null => (played ? played.findIndex((p) => p?.id === id) : seat);
     const ears = here.filter((m) => m.desk).map((m) => ({
       member: m,
       named: plain(text).includes(plain(m.name)),
-      dealt: deeds.filter((deed) => [speaker, m].every(({ seat }) => seat !== null && deed.includes(seat))).length,
-      moved: deeds.at(-1)?.[0] === m.seat,
+      dealt: deeds.filter((deed) => [speaker, m].map(seatOf).every((seat) => seat !== null && deed.includes(seat))).length,
+      moved: deeds.at(-1)?.[0] === seatOf(m),
       quiet: now - (m.spoke ?? -Infinity),
       busy: !this.#ports.holding(m.id),
     }));
@@ -749,7 +756,7 @@ export class RoomCore {
     this.#rollCall(now);
     if (!this.#match) this.#freeAbandonedSeats(now - LOBBY_GRACE);
     else if (!this.#paused()) this.#timeUp(this.#match, now);
-    else if (this.#online() && now >= this.state.idleSince! + ABANDONED_TTL) this.#endMatch(now);
+    else if (this.#online() && now >= this.state.idleSince! + ABANDONED_TTL) this.#callOff(now);
     this.#ring(now);
   }
 
@@ -1026,9 +1033,18 @@ export class RoomCore {
     this.#endMatch(now);
   }
 
+  /** Only spectators are left. How far the match had come is of no use to an AI any more. */
+  #callOff(now: number): void {
+    for (const { desk } of this.state.members) if (desk) desk.news = [...desk.news.filter((n) => n.t !== 'event' || n.then), { t: 'calledOff' }];
+    this.state.deeds = [];
+    this.#endMatch(now);
+  }
+
   /** Back to the lobby. Players keep their seats and spectators take the free ones. */
   #endMatch(now: number): void {
     const { state } = this;
+    const names = this.#names();
+    for (const { desk, seat } of state.members) if (desk) desk.news = desk.news.map((n) => (n.t === 'event' && !n.then ? { ...n, then: { seat, names } } : n));
     this.#match = null;
     state.match = null;
     state.deadlines = {};

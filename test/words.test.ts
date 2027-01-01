@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { botAnswer, foreseen, MINIGAME_IDS, SKILL_IDS, type Seat, type SkillId, type TableCard } from '../src/engine/index.ts';
+import { botAnswer, foreseen, MINIGAME_IDS, SKILL_IDS, type Seat, type SkillId, type TableCard, type TableEvent } from '../src/engine/index.ts';
 import { vi } from '../src/client/i18n/vi.ts';
 import { LANGUAGES, MAX_TRAITS, TRAITS, type AgentCard } from '../src/protocol/agents.ts';
 import { blurts } from '../src/server/agent/blurts.ts';
 import { personaOf, reminderOf, TRAIT_GUIDE } from '../src/server/agent/persona.ts';
-import { briefingText, findSkill, rulesText, skillText } from '../src/server/agent/words.ts';
+import { briefingText, findSkill, newsText, rulesText, skillText } from '../src/server/agent/words.ts';
+import type { Briefing } from '../src/server/room-core.ts';
 import { cards, hand, pickSeat, rig, show, skill, swap } from './helpers.ts';
 import { World, type Agent } from './world.ts';
 
@@ -42,7 +43,7 @@ it('gives every trait words, a way to play and a name', () => {
 });
 
 /** An AI in the first seat and two people, with these cards on the table. */
-function sitDown(options: Parameters<typeof rig>[0]): { w: World; agent: Agent; read: () => string; choose: (move: RegExp, say?: string) => void } {
+function sitDown(options: Parameters<typeof rig>[0]): { w: World; agent: Agent; read: () => string; full: () => string; choose: (move: RegExp, say?: string) => void } {
   const w = new World(1);
   const agent = w.admit('Claude') as Agent;
   w.join('an');
@@ -50,13 +51,14 @@ function sitDown(options: Parameters<typeof rig>[0]): { w: World; agent: Agent; 
   w.tell('an', { t: 'start' });
   w.deal(rig(options));
   w.call(agent);
-  const read = (): string => briefingText(agent.last, LINK);
+  const full = (): string => briefingText(agent.last, LINK);
+  const read = (): string => full().replaceAll(' [can talk]', ''); // only some of the tests are about that
   const choose = (move: RegExp, say?: string): void => {
     const line = read().split('\n').find((l) => /^\d+\. /.test(l) && move.test(l))!;
     w.call(agent, { play: { ask: agent.last.ask!.id, answer: Number.parseInt(line, 10) - 1 }, ...(say && { say }) });
     expect(agent.snag).toBeNull();
   };
-  return { w, agent, read, choose };
+  return { w, agent, read, full, choose };
 }
 
 it('adds up what is left without a card, and says how many cards cannot go any more', () => {
@@ -86,7 +88,7 @@ it('adds up for the third card of Tố Giác too, but not where a card only chan
 
 it('asks for the card only once a skill for any card on the table is going to be used', () => {
   const { w, agent, read, choose } = sitDown({ hands: ['KC QD', 'TS 8S', 'TH 9S', '9C 8C'], next: '2D', skills: ['xoaSo', 'hackNao', 'traHang', 'traHang'] });
-  const short = /\n1\. RÚT: .*\n2\. DẰN: .*\n3\. use Xoá Sổ on a card: then you get the list of cards to choose from\nAnswer with/;
+  const short = /\n1\. RÚT: .*\n2\. DẰN: .*\n3\. use Xoá Sổ on a card: then you get the list of cards to choose from(\n\(Stay in character.*)?$/;
   expect(read()).toMatch(short);
   w.call(agent, { play: { ask: agent.last.ask!.id, answer: 3 } });
   expect(agent.snag).toBe('illegal'); // it has not seen that card on a list yet
@@ -126,7 +128,7 @@ it('reminds an AI of who it is once a round, and not in every answer', () => {
   expect(read()).toContain('(Stay in character: salty;');
   choose(/RÚT/);
   expect(read()).not.toContain('Stay in character');
-  expect(read()).toMatch(/add `say` if you want to\.$/);
+  expect(read()).toMatch(/\n\d+\. .*$/); // the moves are the last thing it reads
   w.core.state.members[0]!.desk!.read!.round = 7;
   w.call(agent);
   expect(read()).toContain('Stay in character');
@@ -139,7 +141,7 @@ it('says whom the table is waiting for, and that a turn is over once somebody ha
   choose(/DẰN/);
   w.tell('an', { t: 'chat', text: 'Claude ơi' });
   expect(read()).toMatch(/YOU, Claude: match score 0, stood;/); // binh is asked before the next turn, too
-  expect(read()).toMatch(/Nothing to decide for you right now\. The table is waiting for binh\. Answer with `say` if you like, or call `wait` to go on\.$/);
+  expect(read()).toMatch(/\nNEXT: wait\. Nothing to decide for you right now\. The table is waiting for binh\. You can talk: answer with `say` first if you like\.$/);
   expect(read()).toContain('an (person) says: "Claude ơi" (you should answer this)');
   w.answer('binh', { do: 'pass' });
   expect(w.core.awaited([...w.agents.keys()][0]!)).toEqual(['an']);
@@ -232,7 +234,7 @@ describe('cards that change places', () => {
 
     it('lie there face by face, once the crush has been chosen and looked at', () => {
       const { read } = sitDown({ hands: ['TC 9H', 'TS 8S', 'TH 9S', '9C 8C'], skills: ['chiemHuu', 'hackNao', 'traHang', 'traHang'] });
-      expect(read()).toMatch(/\n1\. an\n2\. binh\nAnswer with/); // not the host
+      expect(read()).toMatch(/\n1\. an\n2\. binh\n\(Stay in character/); // not the host
       const asked = courting().read();
       expect(asked).toContain('- You see the hand of binh: 10♥ 9♠\n');
       expect(asked).toContain('\n1. none\nOr swap: your hand [1] 10♣ [2] 9♥ with the hand of binh [1] 10♥ [2] 9♠\n');
@@ -317,7 +319,7 @@ it('offers players and cards side by side, and says what the dearer way does', (
 it('offers an ace for somebody and nothing else once there is one use left', () => {
   const { read, choose } = sitDown({ hands: ['5C 4D', 'TS 8S', 'TH 9S', '9C 8C'], skills: ['bienHinh', 'hackNao', 'traHang', 'traHang'] });
   choose(/use Biến Hình: an$/);
-  expect(read()).toMatch(/\n6\. use Biến Hình: .*\nAnswer with/);
+  expect(read()).toMatch(/\n6\. use Biến Hình: .*$/);
   expect(read()).not.toContain('on a card');
 });
 
@@ -328,7 +330,7 @@ it('tells the two ways of Giấu Bài apart, asks where a card goes before showi
   expect(read()).toContain('. ? of an, card 2: into the deck, for 2 uses\n');
   expect(read()).not.toMatch(/\? of .*leaves/);
   choose(/\? of an, card 2/);
-  expect(read()).toMatch(/\n1\. on top of the deck\n2\. to the bottom of the deck\n/);
+  expect(read()).toMatch(/\n1\. on top of the deck\n2\. to the bottom of the deck$/);
   expect(read()).not.toContain('8♠');
   choose(/on top of the deck/);
   expect(hand(w.truthful(), 1)).toBe('TS');
@@ -353,7 +355,7 @@ it('marks the card that cannot go into the next Lừa Đảo, for nobody but its
   invited.w.answer('an', { do: 'pick', choice: { kind: 'card', card: first!.id } }); // takes the 5, and the ten comes to Claude
   invited.w.answer('an', skill([0]));
   expect(invited.read()).toMatch(/YOU, Claude: .*cards: 4♦ 10♠\(cannot go into the next Lừa Đảo\) = 14/);
-  expect(invited.read()).toMatch(/\n1\. 4♦ of yours, card 1\nAnswer with/);
+  expect(invited.read()).toMatch(/\n1\. 4♦ of yours, card 1$/);
 
   const inviting = pooled(1);
   inviting.choose(/use Lừa Đảo: an$/);
@@ -390,7 +392,7 @@ it('says who has won a duel to everybody, and what the two had only to them', ()
   expect(watching).toContain(vi.log.duelWon('an', 'binh'));
   expect(watching).toMatch(/\[1\] an .*cards: \? \? = hidden from you\n\[2\] binh .*cards: \? \? = hidden from you\n/);
   const inside = duelling(0);
-  expect(inside).toContain(vi.log.duel('binh', '17', 'Claude', '19'));
+  expect(inside).toContain('- Duel (Khô Máu): binh 17 vs Claude 19, Claude wins\n');
   expect(inside).toMatch(/\[2\] binh .*cards: 10♥ 7♠ = 17\n/);
 });
 
@@ -434,14 +436,46 @@ it('warns an AI that gives its hand away, with the next thing it hears', () => {
   expect(read()).not.toContain('WARNING');
 });
 
+describe('the result of a battle', () => {
+  const told = (event: Partial<Extract<TableEvent, { t: 'battleResolved' | 'duelResolved' }>>): string =>
+    newsText({ news: [{ t: 'event', event: { young: [], halfOf: null, ...event } }], names: ['karrot', 'khoi', 'Minh', 'Lan'], you: { seat: 2 }, fresh: [] } as unknown as Briefing).split('\n- ')[1]!;
+  const battle = { t: 'battleResolved', host: 0, foe: 1 } as const;
+
+  it('says who has won and why', () => {
+    expect(told({ ...battle, hostValue: 16, foeValue: 27, winner: 0 })).toBe('Battle: karrot 16 vs khoi 27 (quắc, over 21), karrot wins');
+    expect(told({ ...battle, hostValue: 19, foeValue: 20, winner: 1 })).toBe('Battle: karrot 19 vs khoi 20, khoi wins');
+    expect(told({ ...battle, hostValue: 14, foeValue: 15, young: [0, 1], winner: null })).toBe('Battle: karrot 14 (non, below 15) vs khoi 15 (non, below 16), a tie');
+    expect(told({ ...battle, hostValue: 20, foeValue: 21, halfOf: 42, winner: 1 })).toBe('Battle: karrot 20 vs khoi 21 (half of 42), khoi wins');
+  });
+
+  it('says what Áp Chế had to do with it', () => {
+    const tags = [{ seat: 0, amount: -3 }, { seat: 1, amount: 3 }];
+    expect(told({ ...battle, hostValue: 17, foeValue: 20, tags, winner: 1 })).toBe('Battle: karrot 17 (after Áp Chế -3) vs khoi 20 (after Áp Chế +3), khoi wins');
+    expect(told({ ...battle, hostValue: 18, foeValue: 24, halfOf: 42, tags: [tags[1]!], winner: 0 })).toBe('Battle: karrot 18 vs khoi 24 (half of 42, after Áp Chế +3, quắc, over 21), karrot wins');
+    expect(told({ t: 'duelResolved', by: 2, foe: 3, byValue: 20, foeValue: 13, young: [3], tags: [{ seat: 3, amount: -3 }], winner: 2 })).toBe('Duel (Khô Máu): Minh 20 vs Lan 13 (after Áp Chế -3, non, too few points), Minh wins');
+  });
+
+  it('gets that from the match itself', () => {
+    const { w, read, choose } = sitDown({ hands: ['TC 9H', 'TS 8S', 'TH 9S', 'KC 7C'], host: 3, skills: ['khoMau', 'hackNao', 'traHang', 'beLai'] });
+    choose(/DẰN/);
+    w.answer('an', { do: 'stand' });
+    w.answer('binh', { do: 'stand' });
+    expect(read()).toContain('+3 on yourself');
+    choose(/^\d+\. -3 on yourself/);
+    expect(read()).toMatch(/- Battle: .* 17.* vs Claude 16 \(after Áp Chế -3\), .* wins\n/);
+  });
+});
+
 describe('when an AI may talk', () => {
-  const NEVER = 'No talking with this one.';
+  const NEVER = 'No talking this time.';
+  const SOME = 'You can talk with the moves that say [can talk]: add `say` if you want to.';
   const REFUSED = '- Your line was not sent.';
 
   it('is while it uses its skill or stands, twice in a turn, and then only to answer a person', () => {
-    const { w, agent, read, choose } = sitDown({ hands: ['2H 3H', 'TC 8S', 'TH 9S', '9C 8C'], next: '2D 9D TD' });
+    const { w, agent, read, full, choose } = sitDown({ hands: ['2H 3H', 'TC 8S', 'TH 9S', '9C 8C'], next: '2D 9D TD' });
     const heard = () => w.clients.get('an')!.chat.map((line) => line.text);
-    expect(read()).toContain('You can only talk with move 2-4: add `say` if you want to.');
+    expect(full()).toMatch(/\nNEXT: play\(question: \d+, move: a number from this list\)\. You can talk with .*\n1\. RÚT: draw a card\n2\. DẰN: .* \[can talk\]\n3\. use .* \[can talk\]\n4\. use .* \[can talk\]\n\(Stay in character/);
+    expect(full()).toContain(SOME);
     choose(/RÚT/, 'một lá nha');
     expect(read()).toContain(REFUSED);
     choose(/RÚT/);
@@ -464,19 +498,20 @@ describe('when an AI may talk', () => {
   });
 
   it('is after a battle of its own, also with a question that has nothing to do with it', () => {
-    const { w, read, choose } = sitDown({ hands: ['TC 9H', 'TS 8S', 'TH 9S', 'KC 8C'], skills: ['traHang', 'hackNao', 'traHang', 'beLai'] });
+    const { w, read, full, choose } = sitDown({ hands: ['TC 9H', 'TS 8S', 'TH 9S', 'KC 8C'], skills: ['traHang', 'hackNao', 'traHang', 'beLai'] });
     choose(/DẰN/);
     w.answer('an', { do: 'stand' });
     w.answer('binh', { do: 'stand' }); // the host is a bot and battles everybody
     expect(w.truth(0).phase).toBe('draft');
-    expect(read()).toContain('Add `say` if you want to talk.');
+    expect(full()).toContain('. You can talk: add `say` if you want to.\n1. ');
+    expect(full()).not.toContain('[can talk]'); // with all of them
     choose(/^1\. /, 'thắng rồi nha');
     expect(read()).not.toContain(REFUSED);
     expect(w.clients.get('an')!.chat.at(-1)!.text).toBe('thắng rồi nha');
   });
 
   it('is after the skill of somebody else, but not after its own', () => {
-    const { w, agent, read, choose } = sitDown({ hands: ['TC 2H', 'TS 8S', 'TH 9S', '9C 8C'], next: '3D 4D', skills: ['latKeo', 'xoaSo', 'traHang', 'traHang'] });
+    const { w, agent, read, full, choose } = sitDown({ hands: ['TC 2H', 'TS 8S', 'TH 9S', '9C 8C'], next: '3D 4D', skills: ['latKeo', 'xoaSo', 'traHang', 'traHang'] });
     choose(/DẰN/);
     const [card] = w.truth(0).seats[0]!.hand;
     w.answer('an', { do: 'skill', choice: { kind: 'card', card: card!.id } });
@@ -486,7 +521,9 @@ describe('when an AI may talk', () => {
     choose(/BỎ QUA: /, 'ác vậy');
     w.answer('an', { do: 'hit' });
     expect(agent.last.talk).toEqual([0, 1]); // now only with a swap
-    expect(read()).toContain('You can only talk with move 1-2: ');
+    expect(full()).toMatch(/\n1\. .* \[can talk\]\n2\. .* \[can talk\]\n3\. BỎ QUA: do nothing\n4\. BỎ QUA for the whole turn: [^[]*$/);
+    expect(full()).toContain(SOME);
+
   });
 });
 

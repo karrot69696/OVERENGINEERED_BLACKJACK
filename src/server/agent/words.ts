@@ -4,7 +4,7 @@
  * The frame is English, because every model understands it. The game's own words are the ones people see, from the same texts, so an AI talks about
  * "Nợ Máu" and "quắc" like everybody else at the table.
  */
-import { battleValue, BUST_OVER, DEFAULT_RULES, flawOf, leastOf, onHand, RANK_TEXT, SKILL_IDS, SKILLS, type Choice, type Face, type MinigameId, type Mode, type Seat, type SkillId, type Table, type TableCard, type TableSeat } from '../../engine/index.ts';
+import { battleValue, BUST_OVER, DEFAULT_RULES, flawOf, leastOf, onHand, RANK_TEXT, SKILL_IDS, SKILLS, type Choice, type Face, type MinigameId, type Mode, type Seat, type SkillId, type Table, type TableCard, type TableEvent, type TableSeat } from '../../engine/index.ts';
 import { Controls } from '../../client/game/controls.ts';
 import { describe } from '../../client/game/log.ts';
 import { RULES } from '../../client/i18n/rules.ts';
@@ -194,14 +194,15 @@ function limitText(ask: Question, table: Table): string {
   return `(You can still get rid of ${uses} of your ${hand.length} cards, so you keep at least ${least}, or at least ${least + 1} if you draw again.)`;
 }
 
-function movesText({ ask, moves, fresh }: Briefing, table: Table, names: Names): string[] {
+function movesText({ ask, moves, fresh, talk }: Briefing, table: Table, names: Names): string[] {
+  const loud = (i: number): string => (talk !== true && talk !== false && talk.includes(i) ? ` ${TALKS}` : '');
   const aims = moves.some((move) => move.do === 'aim');
   return moves.map((move, i) => {
     if (move.do === 'aim') {
       const { name } = vi.skills[onHand(table.seats[ask!.seat]!).skill];
-      return i < moves.length - 1 ? `Or use ${name} on one of these:` : `${i + 1}. use ${name} on a card: then you get the list of cards to choose from`;
+      return i < moves.length - 1 ? `Or use ${name} on one of these:` : `${i + 1}. use ${name} on a card: then you get the list of cards to choose from${loud(i)}`;
     }
-    return `${i + 1}. ${aims && move.do === 'skill' && move.choice.kind === 'card' ? choiceText(move.choice, table, ask!.seat, names, fresh) + dearText(move.choice, ask!.seat, table) + leftText(move.choice, ask!, table) : moveText(move, ask!, table, names, fresh)}`;
+    return `${i + 1}. ${aims && move.do === 'skill' && move.choice.kind === 'card' ? choiceText(move.choice, table, ask!.seat, names, fresh) + dearText(move.choice, ask!.seat, table) + leftText(move.choice, ask!, table) : moveText(move, ask!, table, names, fresh)}${loud(i)}`;
   });
 }
 
@@ -230,20 +231,13 @@ function moveText(answer: Exclude<Move, { do: 'aim' }>, ask: Question, table: Ta
   }
 }
 
-/** 1, 2, 3 and 7 as "1-3 or 7". */
-function listed(numbers: readonly number[]): string {
-  const runs: number[][] = [];
-  for (const n of numbers) {
-    if (runs.at(-1)?.at(-1) === n - 1) runs.at(-1)!.push(n);
-    else runs.push([n]);
-  }
-  return runs.map((run) => (run.length > 1 ? `${run[0]}-${run.at(-1)}` : `${run[0]}`)).join(' or ');
-}
+/** Stands at a move with which it may say something, if it may not with all of them. */
+const TALKS = '[can talk]';
 
-/** Said with every question, because a line that is refused was written for nothing. */
-function talkText({ talk }: Briefing): string {
-  if (talk === true) return 'Add `say` if you want to talk.';
-  return talk ? `You can only talk with move ${listed(talk.map((i) => i + 1))}: add \`say\` if you want to.` : 'No talking with this one.';
+/** Right above the moves, because at the end of it all nobody reads it. */
+function nextText({ ask, talk }: Briefing): string {
+  const may = talk === true ? 'You can talk: add `say` if you want to.' : talk ? `You can talk with the moves that say ${TALKS}: add \`say\` if you want to.` : 'No talking this time.';
+  return `NEXT: play(question: ${ask!.id}, move: a number from this list). ${may}`;
 }
 
 function questionText(briefing: Briefing): string {
@@ -279,16 +273,37 @@ function questionText(briefing: Briefing): string {
   if (ask.kind === 'action' && 'blocked' in ask.skill) lines.push(`(Your ${vi.skills[onHand(table.seats[ask.seat]!).skill].name} cannot be used now: ${vi.blocked[ask.skill.blocked]})`);
   return [
     `QUESTION ${ask.id}, ${seconds} seconds left. "${hint}"${about}`,
+    nextText(briefing),
     ...lines,
-    `Answer with play(question: ${ask.id}, move: a number from the list). ${talkText(briefing)}${remind ? ` ${reminderOf(you.card)}` : ''}`,
+    ...(remind ? [reminderOf(you.card)] : []),
   ].join('\n');
 }
 
 // ---------------------------------------------------------------------- news
 
+type Fought = Extract<TableEvent, { t: 'battleResolved' | 'duelResolved' }>;
+
+/**
+ * "an 16 vs binh 27 (quắc, over 21), an wins". The number is what counts in the end, and what stands behind it is how it came about: with "17 (-3)" it would be
+ * easy to take the 3 off once more.
+ */
+function foughtText(e: Fought, sides: readonly { seat: Seat; value: number; half?: number | null; least?: number }[], name: Names): string {
+  const hands = sides.map(({ seat, value, half = null, least }) => {
+    const tags = (e.tags ?? []).filter((tag) => tag.seat === seat).map(({ amount }) => (amount > 0 ? `+${amount}` : `${amount}`));
+    const notes = [
+      half !== null && `half of ${half}`,
+      tags.length > 0 && `after Áp Chế ${tags.join(' and ')}`,
+      value > BUST_OVER && `quắc, over ${BUST_OVER}`,
+      e.young.includes(seat) && `non, ${least ? `below ${least}` : 'too few points'}`,
+    ].filter(Boolean);
+    return `${name(seat)} ${value}${notes.length > 0 ? ` (${notes.join(', ')})` : ''}`;
+  });
+  return `${hands.join(' vs ')}, ${e.winner === null ? 'a tie' : `${name(e.winner)} wins`}`;
+}
+
 /** Things only this player gets to know are missing from the log that everyone reads. */
 function eventText(news: Extract<News, { t: 'event' }>, name: Names, you: Seat | null, fresh: readonly Topic[]): string | null {
-  const { event: e } = news;
+  const { event: e, then } = news;
   switch (e.t) {
     case 'deckPeeked':
       if (e.viewer === you && e.faces) return `You see the next cards of the deck, the next one first: ${e.faces.map(faceText).join(' ')}`;
@@ -306,10 +321,17 @@ function eventText(news: Extract<News, { t: 'event' }>, name: Names, you: Seat |
     case 'skillsDealt':
       return [
         'The skills of this round are known:',
-        ...e.skills.map((id, seat) => `  ${seat === you ? 'YOU' : name(seat)}: ${skillOnce(id, fresh)}`),
-        ...harmlessIn(e.skills),
-        ...(e.skills.every((id) => fresh.includes(id)) ? [] : [`  ${AGAIN}`]),
+        ...e.skills.map((id, seat) => `  ${seat === you ? 'YOU' : name(seat)}: ${skillOnce(id, then ? [] : fresh)}`),
+        ...(then ? [] : harmlessIn(e.skills)),
+        ...(then || e.skills.every((id) => fresh.includes(id)) ? [] : [`  ${AGAIN}`]),
       ].join('\n');
+    case 'battleResolved': {
+      const { least } = DEFAULT_RULES;
+      return `Battle: ${foughtText(e, [{ seat: e.host, value: e.hostValue, least: least.host }, { seat: e.foe, value: e.foeValue, half: e.halfOf, least: least.player }], name)}`;
+    }
+    case 'duelResolved':
+      if (e.byValue === null || e.foeValue === null) break; // the two keep that to themselves
+      return `Duel (Khô Máu): ${foughtText(e, [{ seat: e.by, value: e.byValue }, { seat: e.foe, value: e.foeValue }], name)}`;
     case 'matchEnded':
       return `${name(e.winner)} wins the match.`;
   }
@@ -317,13 +339,14 @@ function eventText(news: Extract<News, { t: 'event' }>, name: Names, you: Seat |
 }
 
 export function newsText({ news, names, you, fresh }: Briefing): string {
-  const name: Names = (seat) => names[seat] ?? '';
   const lines = news.flatMap((n) => {
+    if (n.t === 'calledOff') return ['The match you watched was called off, because nobody who played in it was left.'];
     if (n.t === 'late') return ['You took too long, so a bot has answered for you.'];
     if (n.t === 'muted') return [SNAGS.muted];
     if (n.t === 'blurted') return ['WARNING: you have just said your own total or your own cards out loud, and now everybody can use them against you. Keep them to yourself from now on: bluff, or talk about the hands of others. If you meant something else, never mind.'];
     if (n.t === 'chat') return [`${n.line.name} (${n.line.ai ? 'AI' : 'person'}) says: ${JSON.stringify(n.line.text)}${n.to ? ` (${n.to.map((one) => (one === you.name ? 'you' : one)).join(' and ')} should answer this)` : ''}`];
-    const text = eventText(n, name, you.seat, fresh);
+    const { seat, names: seated } = n.then ?? { seat: you.seat, names };
+    const text = eventText(n, (at) => seated[at] ?? '', seat, fresh);
     return text ? [text] : [];
   });
   return lines.length > 0 ? `SINCE YOU LAST LOOKED\n${lines.map((l) => `- ${l}`).join('\n')}` : '';
@@ -345,15 +368,16 @@ export const awaitedText = (names: string[]): string => (names.length > 0 ? `The
 
 function lobbyText({ room, news, you }: Briefing, link: string): string {
   const { results, seats, leader } = room;
-  const over = news.some((n) => n.t === 'event' && n.event.t === 'matchEnded');
-  const score = over && results ? ['THE MATCH IS OVER', ...results.map((r, i) => `${i + 1}. ${r.name}${r.seat === you.seat ? ' (you)' : ''}: ${r.points} points`)] : [];
+  const over = news.findLast((n) => n.t === 'event' && n.event.t === 'matchEnded');
+  const mine = over?.t === 'event' && over.then ? over.then.seat : you.seat; // somebody else may have that seat by now
+  const score = over && results ? ['THE MATCH IS OVER', ...results.map((r, i) => `${i + 1}. ${r.name}${r.seat === mine ? ' (you)' : ''}: ${r.points} points`)] : [];
   const here = seats.flatMap((s) => (s.kind === 'empty' || s.kind === 'bot' ? [] : [`${s.name} (${s.kind === 'ai' ? 'AI' : 'person'})`]));
   return [
     ...score,
     room.asksFeedback ? 'Tell the people who make the game what you think of it, with `feedback`: 1 to 5 stars and a sentence or two about the game itself.' : '',
     `ROOM ${room.code}, no match is going on. Here: ${here.join(', ') || 'nobody'}. Bots take the empty seats. People can join at ${link}`,
     you.seat === null ? 'You have no seat right now and watch. You get one as soon as there is one.' : '',
-    leader === you.seat && leader !== null ? 'You lead this room: call `start` when everybody is here, or `wait`.' : `${seats[leader ?? 0]?.name || 'The leader'} starts the match. Call \`wait\` until then.`,
+    leader === you.seat && leader !== null ? 'NEXT: start when everybody is here, or wait. You lead this room.' : `NEXT: wait. ${seats[leader ?? 0]?.name || 'The leader'} starts the match.`,
   ].filter(Boolean).join('\n');
 }
 
@@ -365,7 +389,7 @@ export function briefingText(briefing: Briefing, link: string): string {
     parts.push(tableText(briefing), questionText(briefing));
     if (!ask) {
       const idle = you.seat === null ? 'You are watching this match and get a free seat after it.' : 'Nothing to decide for you right now.';
-      parts.push([idle, awaitedText(awaited), talk === true ? 'Answer with `say` if you like, or call `wait` to go on.' : 'Call `wait` to go on.', remind && reminderOf(you.card)].filter(Boolean).join(' '));
+      parts.push([`NEXT: wait. ${idle}`, awaitedText(awaited), talk === true && 'You can talk: answer with `say` first if you like.', remind && reminderOf(you.card)].filter(Boolean).join(' '));
     }
   }
   return parts.filter(Boolean).join('\n\n');

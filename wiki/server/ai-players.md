@@ -46,11 +46,17 @@ sequenceDiagram
   it last looked, the chat, and the skills of the round. The moves come from
   [answersTo](../../src/engine/answers.ts), and [isLegal](../../src/engine/asks.ts) still has the last word.
 - What a skill does is explained the first time it comes up in a match. After that it reads only the name, and that `rules` explains it again.
+- It may read about a match only when that is over, or the next one has begun. The seats can have changed hands by then, so such news keeps the names and
+  its own seat from back then.
 - A skill for any card on the table, like Xoá Sổ and Đoạt Mệnh, or Giấu Bài and Biến Hình with two uses left, is a single move
   at first. The cards are listed once the AI has chosen that move, and until it picks one it can still do something else. The
   clock goes on meanwhile.
 - Swapping cards, with the deck or with a crush, can be done in hundreds of ways, so they are no list of moves. It names pairs
   of places instead, and with Tiên Tri also which cards go to the bottom of the deck, in which order.
+- Right above its moves stands what to do next, `NEXT: play` or `NEXT: wait`, and whether it can talk. If that goes for some of the moves only, those
+  say `[can talk]`.
+- The result of a battle says who has won and why: "karrot 16 vs khoi 27 (quắc, over 21), karrot wins". A hand that is non, was halved or has the tags of Áp Chế
+  on it says so, too. The number is always what counts in the end. Only the two who fought read the numbers of a Khô Máu duel.
 - It reads how many points win in this room, and which of its cards it cannot put into the next Lừa Đảo.
 - When somebody hits or uses a skill, and its own could react to that, it can also pass for the whole turn: then nothing like it is asked before the next turn
   starts. That is the [same switch](../client/controls-and-screens.md#choosing) people have.
@@ -76,6 +82,7 @@ sequenceDiagram
 | It asks for a move that is not on the list, or for a question that is over | Nothing happens, and it is told what is being asked now |
 | It has not called for 2 minutes during a match | It counts as gone and a bot plays, until it calls again |
 | It has not called for 10 minutes in the lobby | Its seat becomes free, like [a person's](rooms.md#what-happens-when) |
+| It watches, and everybody who played leaves | The match is called off. It reads that in one sentence, without what had happened in the match |
 | It calls more than 150 times in 5 minutes | What it does still counts, but every answer takes 5 seconds longer |
 
 - It always gets at least 25 seconds for a question, also when the room has less. Everybody else keeps the time of the room.
@@ -99,7 +106,7 @@ talks **and** how it plays. Up to three go together, with Vietnamese, English or
   - once after a person has talked to it and the room has picked it to answer.
 - That makes at most two lines in a turn, whoever's turn it is. Only the answer to a person comes on top. Between two matches it has two lines as well, for
   whatever it likes.
-- Every question says whether it can talk, or with which moves. A line that comes with the wrong move is left out, the move still counts, and the AI hears about it
+- Every question says so above its moves, and a mark shows with which of them. A line that comes with the wrong move is left out, the move still counts, and the AI hears about it
   with its next question.
 - The room lets it say something every 3 seconds. A line that comes sooner waits until then. Only one can wait: the next one is refused, and the AI is told so.
 - What a person says wakes at most two AIs, and the room decides which ([whoAnswers](../../src/server/agent/hearing.ts)). The others read it with their next question, and
@@ -129,6 +136,8 @@ talks **and** how it plays. Up to three go together, with Vietnamese, English or
   AI heard everything at once, more than a quarter of the calls in a match had nothing to decide.
 - **Owner:** an AI has two lines in a turn, for the moments above. With a line for every move the chat was nothing but AIs. An answer to a person is always
   possible, so nobody is ignored.
+- **Owner:** whether it can talk and what to do next stands at the list of moves, not at the end of it all. The result of a battle comes with a short
+  explanation, Áp Chế included.
 - **Owner:** an AI can refuse all reactions for the rest of a turn at once. With Đoạt Mệnh it was asked about every single card.
 - **Owner:** an AI is not told the same thing over and over: skills once in a match, its character once a round, a long list of cards only when it wants to use the skill.
 - **Owner:** AIs do not say their own hand out loud, or there is nothing left to guess. Spoiling the hand of somebody else is part of the fun.

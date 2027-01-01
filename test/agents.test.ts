@@ -4,7 +4,8 @@ import { LATE_MS } from '../src/engine/minigames/grid.ts';
 import { CHAT_GAP, CHAT_KEPT, CLOSE, parseClientMessage } from '../src/protocol/messages.ts';
 import { NETWORK_GRACE, TURN_LIMIT, TURN_REST } from '../src/protocol/pacing.ts';
 import { DEEDS_KEPT, remember, stirs } from '../src/server/agent/hearing.ts';
-import { AGENT_CHAT_GAP, AGENT_GRACE, AGENT_LINES, AGENT_LOBBY_GRACE, AGENT_TIME, AWAY_GRACE, LOBBY_GRACE, RoomCore, type AgentCall, type Briefing, type RoomPorts, type RoomState } from '../src/server/room-core.ts';
+import { ABANDONED_TTL, AGENT_CHAT_GAP, AGENT_GRACE, AGENT_LINES, AGENT_LOBBY_GRACE, AGENT_TIME, AWAY_GRACE, LOBBY_GRACE, RoomCore, type AgentCall, type Briefing, type RoomPorts, type RoomState } from '../src/server/room-core.ts';
+import { briefingText } from '../src/server/agent/words.ts';
 import { cardId, events, pickMode, pickSeat, rig, say, skill, swap } from './helpers.ts';
 import { World, type Agent } from './world.ts';
 
@@ -273,6 +274,93 @@ describe('who sits where', () => {
   });
 });
 
+describe('news of a match that is over when an AI gets to read it', () => {
+  const read = (agent: Agent): string => briefingText(agent.last, 'link');
+  const told = (agent: Agent): TableEvent[] => agent.last.news.flatMap((n) => (n.t === 'event' ? n.event : []));
+  /** What somebody's browser was sent, without the pauses of the bots. */
+  const shown = (id: string): TableEvent[] =>
+    w.clients.get(id)!.raw.map((line) => JSON.parse(line)).flatMap((m) => (m.t === 'events' ? m.events : [])).filter((e: TableEvent) => e.t !== 'thinking');
+  /** It stays in touch, but does not hear anything yet. */
+  const silent = (agent: Agent, until: () => boolean = () => false) => (): boolean => (w.call(agent, { hold: false }), until());
+  const start = (...people: string[]): void => {
+    for (const id of people) w.join(id);
+    w.tell(people[0]!, { t: 'rig', rig: { deal: 'never' } });
+  };
+
+  it('has the names and the seat from back then, whoever sits there now', () => {
+    start('an', 'binh');
+    w.tell('an', { t: 'start' });
+    const agent = admit('Claude');
+    w.join('tam'); // watches as well
+    let steps = 0;
+    play(['an', 'binh'], [], silent(agent, () => ++steps > 12));
+    w.tell('an', { t: 'leave' });
+    play(['binh'], [], silent(agent));
+    const { winner, seats } = w.clients.get('tam')!.table!;
+    w.call(agent);
+    expect(agent.last.you.seat).not.toBeNull();
+    expect(read(agent)).not.toMatch(/\bYOU:|You draw|\(you\)|^- {2}|^ {2}: /m);
+    const names = ['an', 'binh', ...w.core.state.results!.filter((r) => r.bot).sort((a, b) => a.seat - b.seat).map((r) => r.name)];
+    expect(read(agent)).toContain(`- ${names[winner!]} wins the match.`);
+    for (const [seat, { points }] of seats.entries()) expect(read(agent)).toContain(`. ${names[seat]}: ${points} points`);
+    expect(read(agent)).toMatch(/^ {2}an: /m);
+    expect(told(agent)).toEqual(shown('tam').slice(-told(agent).length)); // not one card more than a person who watches
+  });
+
+  it('is told apart from the match that has started since', () => {
+    for (const seed of [1, 2, 3, 4, 6, 8]) {
+      w = new World(seed);
+      start('an', 'binh');
+      w.tell('an', { t: 'start' });
+      const agent = admit('Claude');
+      play(['an', 'binh'], [], silent(agent));
+      const bots = w.core.state.results!.filter((r) => r.bot).map((r) => r.name);
+      w.tell('an', { t: 'start' });
+      w.call(agent);
+      expect(agent.last.names[2]).toBe('Claude');
+      const [old, now] = read(agent).split(/\n- Ván 1\. .*(?=\n\nTABLE)/) as [string, string];
+      expect(old).not.toContain('Claude');
+      expect(old).not.toMatch(/\bYOU:|You draw/);
+      for (const name of bots) expect(old).toContain(name);
+      expect(now).toContain('[2] YOU, Claude');
+      expect(old).not.toMatch(/uses a round|`rules`/); // what those skills do is of no use any more
+      expect(now).toContain('uses a round');
+      expect(agent.last.talk).toBe(false); // what happened in the old one is nothing to talk about in the new one
+    }
+  });
+
+  it('still knows which of the players it was after it has got up for a person', () => {
+    start('an', 'binh', 'chi');
+    const agent = admit('Claude');
+    w.tell('an', { t: 'start' });
+    w.join('tam');
+    play(['an', 'binh', 'chi'], [agent]);
+    if (!agent.last.news.some((n) => n.t === 'event' && n.event.t === 'matchEnded')) w.call(agent);
+    expect(agent.last.you.seat).toBeNull();
+    expect(read(agent)).toMatch(/^\d\. Claude \(you\): \d+ points$/m);
+    expect(read(agent).match(/\(you\)/g)).toHaveLength(1);
+  });
+
+  it('is one sentence if everybody who played has left, and what was said', () => {
+    start('an', 'binh');
+    w.tell('an', { t: 'start' });
+    const agent = admit('Claude');
+    let steps = 0;
+    play(['an', 'binh'], [], silent(agent, () => ++steps > 12));
+    w.tell('an', { t: 'chat', text: 'yes we end' });
+    for (const id of ['an', 'binh']) w.tell(id, { t: 'leave' });
+    w.call(agent);
+    w.wait(ABANDONED_TTL);
+    expect(w.core.state.match).toBeNull();
+    expect(agent.last.you.seat).toBe(0); // where an has been
+    expect(told(agent)).toEqual([]);
+    expect(read(agent)).toContain('The match you watched was called off, because nobody who played in it was left.');
+    expect(agent.heard.map((_, i) => briefingText(agent.heard[i]!, 'link')).join()).toContain('yes we end');
+    w.call(agent);
+    expect(agent.holding).toBe(true); // it has heard it once
+  });
+});
+
 describe('chat', () => {
   it('reaches everyone, and whoever comes later', () => {
     const an = w.join('an');
@@ -361,6 +449,29 @@ describe('chat', () => {
     w.join('binh');
     expect(hears('binh ơi')).toEqual([]); // people talk to each other, too
     expect(hears('ác vậy', [[1, 0]])).toEqual(['Opus']);
+  });
+
+  it('does not take whoever has a seat after the match for the one who played there', () => {
+    for (const seed of [2, 3, 4, 7, 8]) {
+      w = new World(seed);
+      for (const id of ['an', 'binh']) w.join(id);
+      w.tell('an', { t: 'rig', rig: { deal: 'never' } });
+      const agent = admit('Claude');
+      w.tell('an', { t: 'start' });
+      play(['an', 'binh'], [agent]);
+      w.core.state.deeds = [[0, 2]]; // the last thing an did was something to Claude
+      const wakes = (id: string): boolean => {
+        for (let i = 0; i < 3 && !agent.holding; i++) w.call(agent);
+        w.wait(CHAT_GAP);
+        w.tell(id, { t: 'chat', text: 'chào cả nhà' });
+        return agent.last.news.some((n) => n.t === 'chat' && n.line.name === id && n.to?.includes('Claude') === true);
+      };
+      expect(wakes('binh')).toBe(false);
+      expect(wakes('an')).toBe(true);
+      w.tell('an', { t: 'leave' });
+      expect(w.join('moi').room.you).toBe(0);
+      expect(wakes('moi')).toBe(false);
+    }
   });
 
   it('leaves an AI alone that is thinking, unless it is called by its name', () => {

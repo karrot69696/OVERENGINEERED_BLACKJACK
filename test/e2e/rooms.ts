@@ -160,7 +160,7 @@ class Agent {
       else {
         assert.ok(moves.length > 0 && Number(question[2]) >= 20, heard);
         this.moves++;
-        const say = !this.said && heard.includes('Add `say` if you want to talk.') ? `đỡ này ${run}` : undefined;
+        const say = !this.said && heard.includes('You can talk: add `say`') ? `đỡ này ${run}` : undefined;
         heard = await this.use('play', { question: Number(question[1]), move: moves[Math.floor(Math.random() * moves.length)], say });
         if (say && !this.told.at(-1)!.includes('Your line was not sent')) this.said = true;
       }
@@ -444,7 +444,7 @@ async function playWithAgents(): Promise<void> {
   await until(() => ha.chat.some((line) => line.text === `đỡ này ${run}`), 'everyone has read what it said in between');
   const all = [lot, gem].flatMap((a) => a.told).join('\n');
   assert.ok(!/undefined|null|NaN|\[object/.test(all), 'something is missing in what the AIs are told');
-  assert.match(all, /No talking with this one\.|You can only talk with move /);
+  assert.match(all, /No talking this time\.|\[can talk\]/);
 
   assert.match(await gem.use('feedback', { rating: 4, text: `needs more cats ${run}` }), /Thank you/);
   assert.match(await gem.use('feedback', { rating: 1, text: 'again' }), /No feedback is wanted/);
@@ -473,7 +473,7 @@ async function keepWaiting(): Promise<void> {
   const question = /^QUESTION (\d+)/m.exec(await agent.use('wait'))![1];
   const from = Date.now();
   const heard = await agent.use('play', { question: Number(question), move: 1 }); // Tám does not choose a skill
-  assert.match(heard, /^Done\. Nothing needs you right now\. .*The table is waiting for Tám\.$/);
+  assert.match(heard, /^NEXT: wait\. That is done, and nothing needs you right now\. The table is waiting for Tám\.$/);
   assert.ok(Date.now() - from > 40_000 && Date.now() - from < 55_000, `it took ${Date.now() - from} ms`);
   tam.disconnect();
   step('an AI that has waited for too long hears whom the table is waiting for');

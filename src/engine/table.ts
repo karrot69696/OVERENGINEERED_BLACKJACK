@@ -187,6 +187,8 @@ export type TableEvent =
       halfOf: number | null;
       /** Whoever has too few points to count, see `flawOf`. */
       young: Seat[];
+      /** What Áp Chế has put on the two. It is in the values already. */
+      tags?: Tag[];
       winner: Seat | null;
     }
   | { t: 'pointsGained'; seat: Seat; amount: number; points: number; reason: PointReason }
@@ -280,7 +282,7 @@ export type TableEvent =
   | { t: 'handsTagged'; by: Seat; tags: Tag[] }
   /** The two show each other their cards, and nobody else. */
   | { t: 'duelStarted'; by: Seat; foe: Seat; cards: CardRef[] }
-  | { t: 'duelResolved'; by: Seat; foe: Seat; byValue: Secret<number>; foeValue: Secret<number>; young: Seat[]; winner: Seat | null }
+  | { t: 'duelResolved'; by: Seat; foe: Seat; byValue: Secret<number>; foeValue: Secret<number>; young: Seat[]; tags?: Tag[]; winner: Seat | null }
   // Án Tử
   | { t: 'scytheRaised'; seat: Seat }
   /** She passes everyone in `checked`, and then swings at whoever has a card in `cuts`. */
