@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { botAnswer, foreseen, MINIGAME_IDS, SKILL_IDS, type Seat, type SkillId, type TableCard, type TableEvent } from '../src/engine/index.ts';
+import { noteOn } from '../src/client/game/log.ts';
+import { RULES } from '../src/client/i18n/rules.ts';
 import { vi } from '../src/client/i18n/vi.ts';
 import { LANGUAGES, MAX_TRAITS, TRAITS, type AgentCard } from '../src/protocol/agents.ts';
 import { blurts } from '../src/server/agent/blurts.ts';
@@ -105,6 +107,21 @@ it('says when a hand only looks as if it pays, and why, to whoever may know', ()
   star.choose(/8♠ of yours/);
   expect(star.w.truth(0).seats[0]!.hand[1]).toMatchObject({ id: mine, fake: true });
   expect(star.read()).toMatch(/YOU, Claude: .*10♠ A♥\(fake ace\) = 21\. This is no Xì dách and pays nothing: a fake ace does not count as a card for that\n/);
+});
+
+it('reminds whoever holds a Ngũ linh that it can still lose, in the words of the rules', () => {
+  const note = 'Ngũ linh vẫn có thể thua bài có điểm cao hơn.';
+  expect(RULES.flatMap((r) => r.lines).filter((l) => l.includes(note))).toHaveLength(1);
+  const { w, read, choose } = sitDown({ hands: ['2S 3S', 'TH 6H', 'TD 8D', 'TC 9C'], next: '4S 2C 5C', skills: ['hackNao', 'traHang', 'daoLua', 'khoMau'] });
+  choose(/RÚT/), choose(/RÚT/);
+  expect(read()).not.toContain(note);
+  choose(/RÚT/);
+  expect(read()).toMatch(new RegExp(`YOU, Claude: .* = 16\\. ${note}\n`));
+  expect(noteOn(w.truth(0).seats[0]!)).toBe(note); // above the cards, for people
+  // Everybody can see a hand that has paid.
+  expect(noteOn(w.truth(1).seats[0]!)).toBe(note);
+  expect(noteOn({ hand: w.truth(1).seats[0]!.hand.map((c) => ({ ...c, face: null })), battled: false })).toBeNull();
+  expect(noteOn({ ...w.truth(0).seats[0]!, battled: true })).toBeNull();
 });
 
 it('asks for the card only once a skill for any card on the table is going to be used', () => {

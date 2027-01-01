@@ -3,6 +3,7 @@ import { BUST_OVER, DEFAULT_RULES, HALF_LIMIT } from '../../engine/index.ts';
 import { MAX_TRAITS } from '../../protocol/agents.ts';
 import { WIN_POINTS } from '../../protocol/messages.ts';
 import { TURN_LIMIT } from '../../protocol/pacing.ts';
+import { vi } from './vi.ts';
 
 const { partyPoints, winPoints, battle, tie, blackjack, hostBlackjack, fiveCards, helpedBonuses, minigamePoints, draftMs, skillChoices, heartbreak, duelPoints, foldPoints, stealPoints, stakes, maxCards, least } = DEFAULT_RULES;
 
@@ -21,7 +22,7 @@ export const RULES: { title: string; lines: string[] }[] = [
     lines: [
       'J Q K tính 10. A tính 11, 10 hoặc 1, cách nào lợi nhất thì tính cách đó.',
       `Quá ${BUST_OVER} nút là quắc. Quắc rồi vẫn được rút tiếp hoặc dùng kỹ năng để cứu.`,
-      `Dưới ${least.player} nút là non, riêng nhà cái thì dưới ${least.host} nút mới là non. Khi xét bài, bài non cũng bị xử như bài quắc. Bài ngũ linh không bao giờ bị tính là non.`,
+      `Dưới ${least.player} nút là non, riêng nhà cái thì dưới ${least.host} nút mới là non. Khi xét bài, bài non cũng bị xử như bài quắc. Bài ngũ linh không bao giờ bị tính là non. ${vi.hints.fiveCards}`,
     ],
   },
   {

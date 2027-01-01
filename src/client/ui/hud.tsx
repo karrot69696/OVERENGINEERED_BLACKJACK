@@ -7,6 +7,7 @@ import { RANK_TEXT } from '../game/art/cards.ts';
 import { SKILL_COLOUR } from '../game/art/icons.ts';
 import type { Clock, Game, Snapshot } from '../game/game.ts';
 import { handZone } from '../game/layout.ts';
+import { noteOn } from '../game/log.ts';
 import { vi } from '../i18n/vi.ts';
 import { useStore, type Store } from '../store.ts';
 import { viewport } from '../viewport.ts';
@@ -92,13 +93,19 @@ export function Console({ game, view, coach }: { game: Game; view: Snapshot; coa
   const zone = handZone(bounds);
   const { panel } = view;
   const you = view.room!.you;
-  const { hand: mine, halved } = you === null ? { hand: [], halved: false } : view.table!.seats[you]!;
+  const me = you === null ? null : view.table!.seats[you]!;
+  const { hand: mine, halved } = me ?? { hand: [], halved: false };
   const hand = view.swapped ?? mine;
   const known = hand.flatMap((c) => (c.face ? [{ ...c, face: c.face }] : []));
   const sum = you !== null && known.length > 0 && known.length === hand.length ? battleValue(known, halved) : null;
   const flaw = sum && flawOf(known, sum.value, leastOf(view.table!, you!));
   // One Quyết Đấu a round at most, so if you have it, the hand being shot at is yours.
   const shot = view.showing === 'handShot' && you !== null && view.table!.seats[you]!.skill === 'liDon';
+  const held = useLanded(sum && !onStage(view) && !shot ? {
+    total: vi.table.points(halved ? vi.table.half(sum.total, sum.value) : sum.value, flaw === 'young'),
+    flaw,
+    note: noteOn({ ...me!, hand }),
+  } : null, game.myCardsLanded);
   const hint = panel ? (
     <p className={view.table!.seer?.held ? 'hint beside' : 'hint'}>{panel.hint}</p>
   ) : (
@@ -134,8 +141,9 @@ export function Console({ game, view, coach }: { game: Game; view: Snapshot; coa
           )}
         </div>
       )}
+      {held?.note && <p className="hint note" data-id="note">{held.note}</p>}
       <div className="fuse-row">
-        {sum && !onStage(view) && !shot && <Total text={vi.table.points(halved ? vi.table.half(sum.total, sum.value) : sum.value, flaw === 'young')} flaw={flaw} landed={game.myCardsLanded} />}
+        {held && <b key={held.total} className={`total ${held.flaw ?? ''}`} data-id="total">{held.total}</b>}
         <Fuse clock={view.clock} />
       </div>
     </section>
@@ -179,18 +187,26 @@ export function Skills({ game, view, inspected }: { game: Game; view: Snapshot; 
   );
 }
 
-/** Your total. It changes once the cards have landed, however slow the device, so the number never gives a card away. */
-function Total({ text, flaw, landed }: { text: string; flaw: Flaw | null; landed: () => boolean }) {
-  const [shown, setShown] = useState<{ text: string; flaw: Flaw | null } | null>(null);
+/** What your hand amounts to, and what there is to say about it. */
+interface Held {
+  total: string;
+  flaw: Flaw | null;
+  note: string | null;
+}
+
+/** It changes once the cards have landed, however slow the device, so the number never gives a card away. What is over goes at once. */
+function useLanded(now: Held | null, landed: () => boolean): Held | null {
+  const [shown, setShown] = useState<Held | null>(null);
+  const key = now && JSON.stringify(now);
   useEffect(() => {
+    if (key === null) return setShown(null);
     let timer = setTimeout(function look() {
-      if (landed()) setShown({ text, flaw });
+      if (landed()) setShown(JSON.parse(key) as Held);
       else timer = setTimeout(look, 30);
     }, 260);
     return () => clearTimeout(timer);
-  }, [text, flaw, landed]);
-  if (shown === null) return null;
-  return <b key={shown.text} className={`total ${shown.flaw ?? ''}`} data-id="total">{shown.text}</b>;
+  }, [key, landed]);
+  return now && shown;
 }
 
 /** Your time, burning down. The last five seconds tick, unless there never were any more. */

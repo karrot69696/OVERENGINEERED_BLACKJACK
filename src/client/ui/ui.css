@@ -916,6 +916,12 @@ dd {
 .hint.waiting {
   color: var(--ash);
 }
+/* Right above your cards. */
+.hint.note {
+  margin-bottom: 2px;
+  color: var(--gold);
+  line-height: 15px;
+}
 .mute {
   display: flex;
   align-items: center;

@@ -6,7 +6,7 @@
  */
 import { battleValue, BUST_OVER, DEFAULT_RULES, flawOf, leastOf, onHand, RANK_TEXT, SKILL_IDS, SKILLS, type BonusHand, type Choice, type Face, type MinigameId, type Mode, type Seat, type SkillId, type Table, type TableCard, type TableEvent, type TableSeat, type Unpaid } from '../../engine/index.ts';
 import { Controls } from '../../client/game/controls.ts';
-import { describe } from '../../client/game/log.ts';
+import { describe, noteOn } from '../../client/game/log.ts';
 import { RULES } from '../../client/i18n/rules.ts';
 import { vi, type SkillText } from '../../client/i18n/vi.ts';
 import { NETWORK_GRACE } from '../../protocol/pacing.ts';
@@ -93,7 +93,8 @@ function seatText(table: Table, seat: Seat, you: Seat | null, names: readonly st
     snapshot && (snapshot.ranks ? `saved hand: ${snapshot.ranks.map((r) => RANK_TEXT[r]).join(' ')}` : 'has saved a hand'),
   ].filter(Boolean);
   const skill = table.round === 0 || table.phase === 'draft' ? '' : `; skill ${vi.skills[s.skill].name}, ${s.uses} uses left${disguise ? ` (the others believe it is ${vi.skills[disguise.skill].name})` : ''}`;
-  const hand = s.hand.length === 0 ? 'no cards yet' : `cards: ${s.hand.map((c) => cardText(c, mine)).join(' ')} = ${totalOf(table, seat, s.hand)}${wholeText(s)}${unpaid ? unpaidText(unpaid, mine ? 'you have' : `${name} has`) : ''}`;
+  const note = noteOn(s);
+  const hand = s.hand.length === 0 ? 'no cards yet' : `cards: ${s.hand.map((c) => cardText(c, mine)).join(' ')} = ${totalOf(table, seat, s.hand)}${wholeText(s)}${unpaid ? unpaidText(unpaid, mine ? 'you have' : `${name} has`) : ''}${note ? `. ${note}` : ''}`;
   return `[${seat}] ${mine ? `YOU, ${name}` : `${name} (${kind})`}: ${facts.join(', ')}${skill}; ${hand}`;
 }
 

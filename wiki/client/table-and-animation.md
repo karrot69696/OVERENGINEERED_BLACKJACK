@@ -32,6 +32,7 @@ flowchart LR
 | ĐANG CÓ LƯỢT, floating slowly over someone and pointing at them | It is their turn. A chance to react is not a turn. |
 | A bar under a name, burning from green to red | They are being asked something, and this is their time. A bot's bar is only for show: it answers at once. |
 | A twisted gold frame with a crown and rubies | The host |
+| A golden line above your own cards | What to know about the hand you hold: a [Ngũ linh can still lose](../game/rules.md#points). It is gone once the hand has been battled |
 | The number on a player card | Their points. The closer to [what wins](../game/rules.md#winning), the harder it glows and beats and the more sparks it throws. From there on it is red. The beads on the card count up to the same number. |
 | +3 or −3 in the lower left corner of a card | Points a skill added or took. That corner is never covered by the next card. A card that gained shimmers as well. |
 | A red cross and a 0 on a card | [Xoá Sổ](../game/skills.md#xoá-sổ) struck it out |

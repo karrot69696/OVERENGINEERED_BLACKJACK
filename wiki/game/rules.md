@@ -101,6 +101,9 @@ One point can be lost to nobody: when your crush loses to the host, you lose 1, 
 - **The log names the reason for all points that somebody gets**, in the same line or in the one before. So a hand that pays is called out
   every time, also when its cards have been lying open.
 
+- **A Ngũ linh can still lose** to a hand with more points. Whoever holds one and has not been battled yet reads that above their cards, and an
+  AI with every look at the table.
+
 ## Going over 21 (quắc)
 
 - It does not end the turn. You can still hit, up to eleven cards, or use a skill to save yourself.
@@ -184,6 +187,7 @@ questions and minigames stay as they are. On screen the setting goes by the leng
   of them.
 - **Owner:** the times of the five newer skills, and what happens when they run out. The waiting time also stretches Lừa Đảo
   's 6 seconds, to anything from 3 to 18, but never the 3 to 5 seconds of a false question.
+- **Owner:** a note reminds whoever holds a Ngũ linh that it can still lose.
 - **Owner:** the same cards never pay twice, so neither going back in time nor changing a card's points can farm a bonus.
 - **Owner:** a Xì dách made by choosing out of three cards pays the normal 3, for a host too, and does not spare anyone the
   battle.

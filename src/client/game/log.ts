@@ -1,6 +1,12 @@
 /** One line of history per event worth remembering. */
-import { RANK_TEXT, type Seat, type TableEvent } from '../../engine/index.ts';
+import { bonusHand, RANK_TEXT, type Seat, type TableCard, type TableEvent } from '../../engine/index.ts';
 import { vi } from '../i18n/vi.ts';
+
+/** What stands next to a hand for as long as somebody holds it and has not been battled. Nobody can tell about cards they cannot see. */
+export function noteOn({ hand, battled }: { hand: readonly TableCard[]; battled: boolean }): string | null {
+  const known = hand.flatMap((c) => (c.face ? [{ ...c, face: c.face }] : []));
+  return !battled && known.length === hand.length && bonusHand(known) === 'fiveCards' ? vi.hints.fiveCards : null;
+}
 
 export function describe(e: TableEvent, name: (seat: Seat) => string): { text: string; strong: boolean } | null {
   const line = (text: string, strong = false) => ({ text, strong });
