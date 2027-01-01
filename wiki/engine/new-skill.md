@@ -86,5 +86,9 @@ does the same with `gifts` in the rules.
   as well: [choVay](../../src/engine/skills/cho-vay.ts) is the example.
 - Nobody is out of a round. Somebody who was dealt a Xì dách has stood, and
   [every skill works on them](../game/skills.md#true-for-all-of-them).
+- The one exception is a [Xì bành](../game/rules.md#xì-bành). The engine takes its owner and their cards off every list of choices, and does not
+  ask a question with nothing left on it ([#reachable](../../src/engine/match.ts)). A skill has to know two things: `askEach` may
+  give back `undefined` instead of an answer, and a skill that changes a hand which is not on its list, above all its owner's, names it in
+  `touches`. [ownHand](../../src/engine/skill.ts) is the usual one.
 - Not checked by the compiler, because not everything needs one: a line in the log
   ([describe](../../src/client/game/log.ts)) and a hint above the buttons ([#hint](../../src/client/game/controls.ts)).

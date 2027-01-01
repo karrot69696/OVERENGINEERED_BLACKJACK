@@ -33,7 +33,8 @@ export type Choice =
   /** Either of them can stay unused. */
   | { kind: 'tags'; plus: Seat | null; minus: Seat | null };
 
-export type SkillBlock = 'reactiveOnly' | 'automatic' | 'noUses' | 'fewUses' | 'noTarget';
+/** 'invincible': there would be something to choose, if a Xì bành could be touched. */
+export type SkillBlock = 'reactiveOnly' | 'automatic' | 'noUses' | 'fewUses' | 'noTarget' | 'invincible';
 
 /** Before the cards are dealt: which skill to play this round with. Nobody else is offered any of these. */
 export interface DraftAsk {

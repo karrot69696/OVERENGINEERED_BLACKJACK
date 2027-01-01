@@ -12,7 +12,7 @@ import { countPace } from '../audio/melody.ts';
 import { rhythm } from '../audio/rhythm.ts';
 import { sfx, type Manner, type SoundId } from '../audio/sfx.ts';
 import { vi } from '../i18n/vi.ts';
-import { BAR, BEAT, CROWNED, EFFECTS, JACKPOT, LATE, playTime, UNMASKED } from '../../protocol/pacing.ts';
+import { BAR, BEAT, CROWNED, EFFECTS, isJackpot, JACKPOT, LATE, playTime, UNMASKED } from '../../protocol/pacing.ts';
 import { isCalm } from '../settings.ts';
 import { Store } from '../store.ts';
 import { cutIn } from './art/cutins.ts';
@@ -715,6 +715,7 @@ export class Stage {
       acting: table!.turn === seat,
       battled: s.battled && table!.phase === 'host' && !entrance, // no tag over a face that everyone should see
       status: entrance ? 'waiting' : s.status,
+      invincible: s.invincible && !entrance,
       blackjack: open && !s.battled && !entrance && bonusHand(s.hand.map(played)) === 'blackjack',
       flaw,
       snapshot: s.snapshot !== null,
@@ -738,7 +739,7 @@ export class Stage {
   #total(seat: Seat, spots: readonly Point[], hide: boolean): void {
     if (this.#held.size > 0) return; // the old one stays until the cards have moved
     const text = (this.#totals[seat] ??= this.#totalLayer.addChild(new PixelText('')));
-    const { hand: all, halved } = this.#view.table!.seats[seat]!;
+    const { hand: all, halved, invincible } = this.#view.table!.seats[seat]!;
     const { swaps } = this.#view;
     const given = new Set(swaps?.seat === seat ? swaps.given : []);
     const hand = all.filter((c) => !this.#away(c.id)).map((c) => (given.has(c.id) ? { ...c, face: null } : c));
@@ -746,7 +747,8 @@ export class Stage {
     text.visible = !hide && hand.length > 0 && (seen.length > 0 || halved);
     if (!text.visible) return;
     const { value, total } = battleValue(seen, halved);
-    if (seen.length === 0) text.set(vi.table.halved, SKILL_COLOUR.liDon);
+    if (invincible) text.set(vi.table.twoAces, C.gold);
+    else if (seen.length === 0) text.set(vi.table.halved, SKILL_COLOUR.liDon);
     else if (seen.length < hand.length) text.set(`${total}+?`, C.ash);
     else {
       const flaw = flawOf(seen, value, leastOf(this.#view.table!, seat));
@@ -964,7 +966,7 @@ export class Stage {
         if (e.seat !== you) break; // it lies open, and the log says enough
         // No sound: whoever sits next to you must not find out.
         this.fx.say(middle, vi.shouts.refused[e.hand], { size: 2, colour: C.ash, maxWidth: b.w - 190 }, 2.6, 6);
-        this.fx.say({ x: middle.x, y: middle.y + 22 }, vi.shouts.refusedWhy, {}, 2.6, 6);
+        this.fx.say({ x: middle.x, y: middle.y + 22 }, vi.shouts.refusedWhy, { maxWidth: b.w - 190 }, 2.6, 6);
         break;
       case 'roundEnded':
         this.#arrange();
@@ -1261,7 +1263,7 @@ export class Stage {
         sfx.play('khoMau');
         break;
       case 'duelResolved':
-        this.#fight({ host: e.by, foe: e.foe, hostValue: e.byValue, foeValue: e.foeValue, halfOf: null, young: e.young, winner: e.winner });
+        this.#fight({ host: e.by, foe: e.foe, hostValue: e.byValue, foeValue: e.foeValue, halfOf: null, young: e.young, ...(e.invincible && { invincible: e.invincible }), winner: e.winner });
         {
           // Nobody pays after a tie, or with no points left, and then the next question is already open.
           const battle = this.#battle;
@@ -2419,17 +2421,18 @@ export class Stage {
     this.#arrange(delays);
     e.cards.forEach((_, i) => this.#after((i / 4) * B, () => sfx.play('flip', i)));
     if (e.reason === 'expose') this.#about(e.cards[0]!.seat, vi.table.bared, { size: 2, colour: C.red }, 1.3, 8);
-    if (e.reason !== 'blackjack' && e.reason !== 'fiveCards') return;
+    const { reason } = e;
+    if (!isJackpot(reason)) return;
 
     const { seat } = e.cards[0]!;
     const { host, seats } = this.#view.table!;
-    const wins = e.reason === 'blackjack' && seat === host && seats[seat]!.status === 'stood';
+    const wins = reason !== 'fiveCards' && seat === host && seats[seat]!.status === 'stood'; // dealt, which ends the round
     const middle = arena(this.bounds);
-    this.#after(JACKPOT[e.reason] * B, () => {
+    this.#after(JACKPOT[reason] * B, () => {
       const width = this.bounds.w - 190;
       this.fx.say({ x: middle.x, y: middle.y - 50 }, name(seat), {}, 1.7, 4);
-      this.fx.say(middle, vi.shouts.bonus[e.reason as 'blackjack' | 'fiveCards'], { size: 4, colour: C.gold, wave: 2, maxWidth: width }, 1.7, 4);
-      this.fx.say({ x: middle.x, y: middle.y + 47 }, wins ? vi.shouts.hostBlackjack : vi.shouts[e.reason as 'blackjack' | 'fiveCards'](), { size: 2, maxWidth: width }, 1.7, 4);
+      this.fx.say(middle, vi.shouts.bonus[reason], { size: 4, colour: C.gold, wave: 2, maxWidth: width }, 1.7, 4);
+      this.fx.say({ x: middle.x, y: middle.y + 47 }, wins ? vi.shouts.hostWins[reason] : vi.shouts[reason](), { size: 2, maxWidth: width }, 1.7, 4);
       const at = handAt(seat);
       this.fx.burst(at, [C.gold, C.red, C.jade, C.cream], 44, 190);
       this.fx.rumble(0.6);
@@ -2485,8 +2488,8 @@ export class Stage {
       { seat: e.host, final: e.hostValue },
       { seat: e.foe, final: e.foeValue },
     ].map(({ seat, final }) => {
-      const { hand, halved } = table!.seats[seat]!;
-      return { seat, final, half: halved && final !== null ? battleValue(hand.map(played), true).total : null };
+      const { hand, halved, invincible } = table!.seats[seat]!;
+      return { seat, final, half: halved && !invincible && final !== null ? battleValue(hand.map(played), true).total : null };
     }).map((s) => ({ ...s, hand: table!.seats[s.seat]!.hand, limit: s.half === null ? BUST_OVER : HALF_LIMIT }));
     const longest = Math.max(...sides.map((s) => s.hand.length));
     const pause = countPace(longest);
@@ -2513,7 +2516,8 @@ export class Stage {
         const tie = e.winner === null;
         const at = battleTitle(this.#side(seat), this.bounds);
         const bust = final !== null && final > BUST_OVER;
-        if (final !== null) this.#scores[seat]?.set(half === null ? String(final) : vi.table.half(half, final), bust ? C.red : won ? C.gold : e.young.includes(seat) ? C.ash : C.cream);
+        if (e.invincible?.includes(seat)) this.#scores[seat]?.set(vi.table.twoAces, C.gold);
+        else if (final !== null) this.#scores[seat]?.set(half === null ? String(final) : vi.table.half(half, final), bust ? C.red : won ? C.gold : e.young.includes(seat) ? C.ash : C.cream);
         const verdict = bust ? vi.shouts.bust() : e.young.includes(seat) ? vi.shouts.young() : tie ? vi.table.tie : won ? vi.table.win : vi.table.lose;
         this.fx.say({ x: at.x, y: at.y + 122 }, verdict, { size: 2, colour: won ? C.gold : tie ? C.sky : C.ash, wave: won ? 2 : 0, maxWidth: 230 }, 1.7, 6);
         for (const card of hand) {

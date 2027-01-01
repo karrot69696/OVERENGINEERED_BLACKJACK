@@ -1,5 +1,5 @@
 import { BUST_OVER, cardValue, handValue } from '../cards.ts';
-import { cardIds, cardIn, seatsIn, type KnownCard, type Skill } from '../skill.ts';
+import { cardIds, cardIn, ownHand, seatsIn, type KnownCard, type Skill } from '../skill.ts';
 
 /** The first of the best, going by the score. */
 const best = (cards: readonly KnownCard[], score: (c: KnownCard) => number): KnownCard =>
@@ -12,6 +12,7 @@ const best = (cards: readonly KnownCard[], score: (c: KnownCard) => number): Kno
 export const daoLua: Skill = {
   id: 'daoLua',
   active: {
+    touches: ownHand,
     choices: (g) => {
       const seats = g.seats().filter((s) => s !== g.me && g.hand(s).length > 0);
       if (seats.length === 0 || g.hand().length === 0) return null;

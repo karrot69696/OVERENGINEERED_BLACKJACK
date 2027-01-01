@@ -1,16 +1,21 @@
 /** One line of history per event worth remembering. */
 import { bonusHand, RANK_TEXT, type Seat, type TableCard, type TableEvent } from '../../engine/index.ts';
+import { isJackpot } from '../../protocol/pacing.ts';
 import { vi } from '../i18n/vi.ts';
 
 /** What stands next to a hand for as long as somebody holds it and has not been battled. Nobody can tell about cards they cannot see. */
 export function noteOn({ hand, battled }: { hand: readonly TableCard[]; battled: boolean }): string | null {
   const known = hand.flatMap((c) => (c.face ? [{ ...c, face: c.face }] : []));
-  return !battled && known.length === hand.length && bonusHand(known) === 'fiveCards' ? vi.hints.fiveCards : null;
+  const kind = battled || known.length < hand.length ? null : bonusHand(known);
+  return kind === null || kind === 'blackjack' ? null : vi.hints[kind];
 }
 
 export function describe(e: TableEvent, name: (seat: Seat) => string): { text: string; strong: boolean } | null {
   const line = (text: string, strong = false) => ({ text, strong });
-  const value = (seat: Seat, n: number): string => ('young' in e && e.young.includes(seat) ? vi.log.young(n) : String(n));
+  const value = (seat: Seat, n: number): string => {
+    if ('invincible' in e && Array.isArray(e.invincible) && e.invincible.includes(seat)) return vi.log.twoAces;
+    return 'young' in e && e.young.includes(seat) ? vi.log.young(n) : String(n);
+  };
   switch (e.t) {
     case 'roundStarted':
       return line(vi.log.round(e.round, name(e.host)), true);
@@ -19,7 +24,7 @@ export function describe(e: TableEvent, name: (seat: Seat) => string): { text: s
       if (e.reason !== 'hit') return null;
       return line((e.from === 'bottom' ? vi.log.hitBottom : vi.log.hit)(name(e.seat)));
     case 'stood':
-      return line(vi.log.stood(name(e.seat)));
+      return line((e.invincible ? vi.log.unbeaten : vi.log.stood)(name(e.seat)));
     case 'skillUsed': {
       if (e.mode === 'snapshot') return null;
       const skill = vi.skills[e.skill].name;
@@ -55,8 +60,7 @@ export function describe(e: TableEvent, name: (seat: Seat) => string): { text: s
       return line(vi.log.rematch(name(e.seat)));
     case 'cardsRevealed':
       if (e.reason === 'expose') return line(vi.log.bared(name(e.cards[0]!.seat)));
-      if (e.reason === 'blackjack') return line(vi.log.blackjack(name(e.cards[0]!.seat)), true);
-      return e.reason === 'fiveCards' ? line(vi.log.fiveCards(name(e.cards[0]!.seat)), true) : null;
+      return isJackpot(e.reason) ? line(vi.log.bonus[e.reason](name(e.cards[0]!.seat)), true) : null;
     case 'battleResolved':
       return line(vi.log.battle(name(e.host), value(e.host, e.hostValue), name(e.foe), value(e.foe, e.foeValue)) + (e.halfOf === null ? '' : vi.log.half(e.halfOf)), true);
     case 'pointsGained':

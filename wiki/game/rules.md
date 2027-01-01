@@ -7,8 +7,8 @@ points win it, or [as many as the room wants](#winning).
 
 ```mermaid
 flowchart TD
-  pick["New host. Everyone picks one of two skills"] --> deal["Deal two cards each"] --> bj{"Host dealt 21?"}
-  bj -- yes --> nine["Host gets 6"] --> over
+  pick["New host. Everyone picks one of two skills"] --> deal["Deal two cards each"] --> bj{"Host dealt a Xì dách or Xì bành?"}
+  bj -- yes --> nine["Host gets 6 or 7"] --> over
   bj -- no --> players["Each player in turn: skill or hit as often as they like, then stand"]
   players --> host["Host: skill, hit or battle, until everyone has been battled"]
   host --> over["Round over"]
@@ -23,7 +23,7 @@ flowchart TD
 - **Host:** random in round 1, then the next seat every round. The seat after the host starts, and the host goes last.
 - **Skills:** everyone [picks a different one](#picking-a-skill) every round. If the room leader switches that off, everyone keeps
   the one they picked in round 1, and [Quyết Đấu](skills.md#quyết-đấu) is not on offer.
-- **A turn** is any number of skills and hits, then a stand. Whoever was [dealt a Xì dách](#points) has none.
+- **A turn** is any number of skills and hits, then a stand. Whoever was [dealt a Xì dách](#points) or has a [Xì bành](#xì-bành) has none.
 - **Eleven cards** in a hand are the limit for hitting, for the host and a [possessed](skills.md#quỷ-nhập) player too. A fake ace
   does not count. Skills can still add cards, and whoever gets rid of one can hit again.
 - **The host** never stands. They battle every player once, in any order, and may hit or use a skill in between. That includes
@@ -41,7 +41,7 @@ flowchart TD
 
 ## Hand value
 
-- J, Q and K count 10. An ace counts 11, 10 or 1, whichever gives the best total that is not over 21. So two aces make 21.
+- J, Q and K count 10. An ace counts 11, 10 or 1, whichever gives the best total that is not over 21. So two aces make 21, and [more than that](#xì-bành).
 - Points that a skill [added to a card or took from it](skills.md#boosts-and-loans) count as well.
 - A card that [Xoá Sổ](skills.md#xoá-sổ) struck out is worth 0. A [fake ace](skills.md#biến-hình) is worth what an ace is.
 - The +3 and −3 of [Áp Chế](skills.md#khô-máu) are added to the total itself, after everything else, and only in that battle or duel.
@@ -65,8 +65,10 @@ flowchart TD
 | Winning a battle | 2 |
 | A tie | 1 for both |
 | Xì dách: 21 with exactly two cards | 3 |
+| [Xì bành](#xì-bành): exactly two aces. It is no Xì dách as well | 5 |
 | Ngũ linh: exactly five cards, 21 or less | 5 |
 | A host who is dealt a Xì dách | 6, and the round ends there |
+| A host who is dealt a Xì bành | 7, and the round ends there |
 | The best three in a [minigame](minigames.md#true-for-all-of-them) | 3, 2 and 1 |
 | Giving that party with [Vũ Hội](skills.md#vũ-hội) | 1 |
 | Your [crush](skills.md#chiếm-hữu) beats the host or ties | The same as they get |
@@ -88,10 +90,10 @@ One point can be lost to nobody: when your crush loses to the host, you lose 1, 
   made by choosing two of [Tố Giác](skills.md#tố-giác)'s three cards. A host gets 3 for it like everyone else, and the round
   goes on.
 - Only real cards make the two: a hand is judged as if a [fake ace](skills.md#biến-hình) in it were not there. A card worth 0 is one for a
-  Ngũ linh, and never for a Xì dách.
+  Ngũ linh, and never for a Xì dách or a Xì bành.
 - Every new set of cards can pay again. The same cards never pay the same player twice in a round, however their points
   change.
-- **With the help of a skill**, one hand a round pays each player, whether it is a Xì dách or a Ngũ linh: the first they get. What you
+- **With the help of a skill**, one hand a round pays each player, whether it is a Xì dách, a Xì bành or a Ngũ linh: the first they get. What you
   were dealt or hit yourself pays every time and uses up nothing.
   - Cards you hit count as helped if a skill, your own or somebody else's, has changed your hand since your turn began. So
     Giả Kim Thuật and then a hit is help. Losing a card on somebody else's turn and hitting an ace in yours is not.
@@ -103,6 +105,24 @@ One point can be lost to nobody: when your crush loses to the host, you lose 1, 
 
 - **A Ngũ linh can still lose** to a hand with more points. Whoever holds one and has not been battled yet reads that above their cards, and an
   AI with every look at the table.
+
+## Xì bành
+
+Exactly two aces, both of them real. What skills added to them does not matter, but an ace that Xoá Sổ struck out is none.
+
+- **Its owner is vô địch until the round ends.** Nobody can choose them or one of their cards, and nothing changes their hand, not
+  even their own skill. They are missing where a skill lists whom it can hit. Talismans fall off them.
+- **It beats every other hand** in a battle, for the usual points, and only ties with another Xì bành. So it is never non, never
+  halved, and no tag of Áp Chế is handed out around it.
+- **Dealt to a player:** the cards turn up, 5 points, and no turn, as with a dealt Xì dách. The host still battles them.
+- **Dealt to the host:** 7 points, and the round ends.
+- **Made later:** the cards turn up and the turn is over at once, also for somebody whose turn is still to come. It pays 5 and counts
+  for the one hand a round that [a skill had a part in](#points). If that has been paid already there are no points, and they are vô địch
+  all the same.
+- **Made later by the host:** 5 and not 7. They cannot hit any more, but go on battling, and their skill still works on others.
+- **[Vũ Hội](skills.md#vũ-hội)** has them in it, because the whole table plays.
+
+What the skills do that reach somebody in another way is [in their list](skills.md#xì-bành-and-the-skills).
 
 ## Going over 21 (quắc)
 
@@ -172,8 +192,12 @@ questions and minigames stay as they are. On screen the setting goes by the leng
   [messages and a write](../server/hosting.md#what-the-free-plan-allows).
 - **Owner:** the host picks one player at a time, and each battle is shown and settled before the next.
 - **Owner:** a host dealt a Xì dách gets 6 and the round ends. It was 9, which was too much for luck alone.
-- **Owner:** a player dealt a Xì dách is battled, and nobody is safe from a skill because of a Xì dách or Ngũ linh. One rule for
-  all skills. The cards lie open, so such a hand pays at once and is then the best place to shop for good cards.
+- **Owner:** a player dealt a Xì dách is battled, and nobody is safe from a skill because of a Xì dách or Ngũ linh. Only a Xì bành makes
+  safe. One rule for all skills. The cards lie open, so such a hand pays at once and is then the best place to shop for good cards.
+- **Owner:** a Xì bành pays 5 and never the 3 of a Xì dách on top, 7 and the end of the round for a host who is dealt it, and only 5 for a
+  host who makes it later. Its owner cannot be touched by any skill, their own included, and beats everything but another one.
+- A Xì bành turns up even if it pays nothing, because everybody has to know why they cannot choose its owner. In the statistics
+  it counts as a Xì dách.
 - **Owner:** a match only ends when everyone has been the host equally often. A tie at the top is then played off in single
   rounds.
 - **Owner:** the limit can be chosen in the room, from 10 to 30.

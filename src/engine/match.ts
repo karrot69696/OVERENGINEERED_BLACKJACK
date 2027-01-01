@@ -41,7 +41,7 @@ import {
 import { redact } from './view.ts';
 
 /** Bump when a change would make old answers replay differently. */
-export const ENGINE_VERSION = 15;
+export const ENGINE_VERSION = 16;
 
 /** Per-player counts for the end screen and saved statistics. */
 export interface Tally {
@@ -335,7 +335,7 @@ export class Match {
     this.#emit({ t: 'playStarted' });
     yield* this.#settle();
     for (const seat of order) {
-      if (seat !== host && table.seats[seat]!.status === 'waiting') yield* this.#playerTurn(seat); // not after a blackjack
+      if (seat !== host && table.seats[seat]!.status === 'waiting') yield* this.#playerTurn(seat); // not after a hand that was paid at once
     }
     yield* this.#hostTurn(order.filter((s) => s !== host));
     this.#endRound('battles');
@@ -367,18 +367,22 @@ export class Match {
     });
   }
 
-  /** True when the host was dealt a blackjack, which ends the round on the spot. */
+  /** A Xì dách or a Xì bành. True when the host was dealt one, which ends the round on the spot. */
   #payDealtBlackjacks(order: Seat[]): boolean {
     const { table, rules } = this.state;
-    const dealt = order.filter((seat) => this.#value(seat) === BUST_OVER);
-    for (const seat of dealt) {
+    const asHost = { blackjack: 'hostBlackjack', twoAces: 'hostTwoAces' } as const;
+    let over = false;
+    for (const seat of order) {
+      const kind = bonusHand(this.#hand(seat));
+      if (kind === null || kind === 'fiveCards') continue;
       this.#markPaid(seat);
       this.#emit({ t: 'dealtBlackjack', seat });
-      this.#reveal(this.#hand(seat).map((c) => c.id), 'blackjack');
-      const reason = seat === table.host ? 'hostBlackjack' : 'blackjack';
+      this.#reveal(this.#hand(seat).map((c) => c.id), kind);
+      const reason = seat === table.host ? asHost[kind] : kind;
       this.#gain(seat, rules[reason], reason);
+      over ||= seat === table.host;
     }
-    return dealt.includes(table.host);
+    return over;
   }
 
   *#playerTurn(seat: Seat): Flow {
@@ -386,12 +390,12 @@ export class Match {
     this.#emit({ t: 'turnStarted', seat, role: 'player' });
     yield* this.#settle();
     yield* this.#possess(seat);
-    for (;;) {
+    while (!this.#invincible(seat)) {
       const answer = yield* this.#askAction(seat, []);
       if (answer.do === 'stand') break;
       yield* this.#hitOrSkill(seat, answer);
     }
-    this.#emit({ t: 'stood', seat });
+    this.#emit({ t: 'stood', seat, ...(this.#invincible(seat) && { invincible: true }) });
     yield* this.#settle();
   }
 
@@ -414,7 +418,7 @@ export class Match {
     const { host, seats } = this.table;
     const { rules } = this.state;
     yield* this.#swingScythe();
-    if (stakes > 1) {
+    if (stakes > 1 && !this.#invincible(foe)) {
       const [answer] = yield* this.#askEach(host, host, [
         { seat: foe, step: 'stake', ms: rules.answerMs, choices: { kind: 'mode', modes: ['accept', 'fold'] }, fallback: { kind: 'mode', mode: 'accept' } },
       ]);
@@ -427,9 +431,9 @@ export class Match {
     }
     if (seats[foe]!.skill === 'khoMau') yield* this.#pressure(foe, host);
     yield* this.#signal({ t: 'battleNext', a: host, b: foe });
-    yield* this.#battle(foe, stakes);
-    if (seats[foe]!.battled) return;
-    // Beaten, and yet to be battled again. They play a whole turn first, and then the host goes on.
+    yield* this.#battle(foe, this.#invincible(foe) ? 1 : stakes); // she can have brought them a Xì bành
+    // Beaten, and yet to be battled again. They play a whole turn first, and then the host goes on. Not with a Xì bành among the new cards.
+    if (seats[foe]!.battled || this.#invincible(foe)) return;
     yield* this.#playerTurn(foe);
     this.#emit({ t: 'turnResumed', seat: host });
     yield* this.#settle();
@@ -437,9 +441,10 @@ export class Match {
 
   /**
    * Áp Chế: whoever has Khô Máu can add points to one hand and take some off one, before anybody gets to change their
-   * cards. That does not help, because the points are on the hand as a whole.
+   * cards. That does not help, because the points are on the hand as a whole. Nothing goes on a Xì bành, and against one nothing helps.
    */
   *#pressure(by: Seat, foe: Seat): Flow {
+    if (this.#invincible(by) || this.#invincible(foe)) return;
     const { answerMs, pressure } = this.state.rules;
     const choice = yield* this.#offer(by, 'khoMau', { seat: by, step: 'tags', ms: answerMs, choices: { kind: 'tags', seats: [by, foe], amount: pressure }, target: foe });
     if (choice?.kind !== 'tags') return;
@@ -454,10 +459,11 @@ export class Match {
 
   /** What a hand counts for once everything is on it. */
   #final(seat: Seat): Final {
+    if (this.#invincible(seat)) return { seat, value: BUST_OVER, total: BUST_OVER, flaw: null, invincible: true };
     const { value: plain, total } = battleValue(this.#hand(seat), this.table.seats[seat]!.halved);
     const extra = this.table.tags.reduce((sum, tag) => sum + (tag.seat === seat ? tag.amount : 0), 0);
     const value = Math.max(0, plain + extra);
-    return { seat, value, total, flaw: flawOf(this.#hand(seat), value, leastOf(this.table, seat, this.state.rules)) };
+    return { seat, value, total, flaw: flawOf(this.#hand(seat), value, leastOf(this.table, seat, this.state.rules)), invincible: false };
   }
 
   /** Whoever wears talismans does one thing for each that somebody else decides, and is free after that. */
@@ -529,7 +535,7 @@ export class Match {
     for (const { cardId } of cuts) state.knownBy[cardId] = this.#everyone();
     this.#emit({ t: 'scytheSwung', by, checked, cuts });
     for (const { seat } of cuts) if (state.deck.length > 0) this.#draw(seat, 'extra');
-    if (cuts.length > 0 && this.#hand(by).length > 0) {
+    if (cuts.length > 0 && this.#hand(by).length > 0 && !this.#invincible(by)) {
       const ask = (step: 'claim' | 'give', cards: number[]): Question => ({ seat: by, step, ms: rules.answerMs, choices: { kind: 'card', cards } });
       const taken = yield* this.#offer(by, 'chemDau', ask('claim', cuts.map((c) => c.cardId)));
       const given = taken && (yield* this.#offer(by, 'chemDau', ask('give', this.#hand(by).map((c) => c.id))));
@@ -559,7 +565,7 @@ export class Match {
     this.#emit({ t: 'duelStarted', by, foe, cards: both });
     const [mine, theirs] = [this.#final(by), this.#final(foe)];
     const winner = better(mine, theirs);
-    this.#emit({ t: 'duelResolved', by, foe, byValue: mine.value, foeValue: theirs.value, young: youngOf(mine, theirs), ...this.#tagged(), winner });
+    this.#emit({ t: 'duelResolved', by, foe, byValue: mine.value, foeValue: theirs.value, young: youngOf(mine, theirs), ...this.#tagged(), ...unbeaten(mine, theirs), winner });
     if (winner !== null) this.#owe(winner === by ? foe : by, winner, this.state.rules.duelPoints, 'duel');
     yield* this.#settle();
   }
@@ -583,12 +589,12 @@ export class Match {
   *#battle(foe: Seat, stakes: number): Flow {
     const { host, seats } = this.table;
     const { rules } = this.state;
-    const { halved } = seats[foe]!;
+    const { halved, invincible } = seats[foe]!;
     this.#emit({ t: 'battleStarted', host, foe });
     this.#reveal([...this.#hand(host), ...this.#hand(foe)].map((c) => c.id), 'battle');
     const [mine, theirs] = [this.#final(host), this.#final(foe)];
     const winner = better(mine, theirs);
-    this.#emit({ t: 'battleResolved', host, foe, hostValue: mine.value, foeValue: theirs.value, halfOf: halved ? theirs.total : null, young: youngOf(mine, theirs), ...this.#tagged(), winner });
+    this.#emit({ t: 'battleResolved', host, foe, hostValue: mine.value, foeValue: theirs.value, halfOf: halved && !invincible ? theirs.total : null, young: youngOf(mine, theirs), ...this.#tagged(), ...unbeaten(mine, theirs), winner });
     if (winner === null) {
       this.#gain(host, rules.tie * stakes, 'tie');
       this.#gain(foe, rules.tie * stakes, 'tie');
@@ -661,7 +667,7 @@ export class Match {
   /** Says whether the trigger got to do what it does. */
   *#react({ seat, trigger, worn, cause }: Hit): Flow<boolean> {
     const g = this.#ctx(seat, worn);
-    const ready = (): boolean => trigger.when(g, cause);
+    const ready = (): boolean => trigger.when(g, cause) && !trigger.touches?.(g).some((s) => this.#invincible(s));
     // An earlier reaction in this same list may have changed the answer.
     if (!ready()) return false;
     const skill = worn?.skill ?? this.table.seats[seat]!.skill;
@@ -671,7 +677,8 @@ export class Match {
       if (!trigger.cost && g.uses < 1) return false;
       const cardId = trigger.about?.(cause);
       const about = cardId === undefined ? null : { seat: g.holderOf(cardId)!, cardId };
-      const choices = trigger.ask(g, cause);
+      const choices = this.#reachable(trigger.ask(g, cause));
+      if (isEmpty(choices)) return false;
       trigger.before?.(g, cause);
       const by = this.table.seats[seat]!.talisman?.by;
       const paid = by === undefined ? null : forPay(choices, cost);
@@ -727,6 +734,7 @@ export class Match {
   /**
    * Blackjack or five cards made during play. The same cards never pay twice. Whatever a player was dealt or
    * hit pays every time. Once a skill had a part in it, only the first ones of a round do, whatever kind they are.
+   * A Xì bành turns up even if it does not pay, because nobody can touch it from then on, and everyone has to know.
    */
   #payBonusHands(): boolean {
     const { rules, table, helped, helpedTo, refusedHands } = this.state;
@@ -736,15 +744,14 @@ export class Match {
       const kind = bonusHand(hand);
       if (!kind || !this.#markPaid(seat)) continue;
       news = true;
-      if (helped[seat]) {
-        if (helpedTo[seat]! >= rules.helpedBonuses) {
-          refusedHands[seat]!.push(keyOf(hand));
-          this.#emit({ t: 'bonusRefused', seat, hand: kind });
-          continue;
-        }
-        helpedTo[seat]!++;
+      const enough = helped[seat]! && helpedTo[seat]! >= rules.helpedBonuses;
+      if (!enough || kind === 'twoAces') this.#reveal(hand.map((c) => c.id), kind);
+      if (enough) {
+        refusedHands[seat]!.push(keyOf(hand));
+        this.#emit({ t: 'bonusRefused', seat, hand: kind });
+        continue;
       }
-      this.#reveal(hand.map((c) => c.id), kind);
+      if (helped[seat]) helpedTo[seat]!++;
       this.#gain(seat, rules[kind], kind);
     }
     return news;
@@ -779,7 +786,41 @@ export class Match {
   /** A fake ace does not count: it never came out of the deck. */
   #mayHit(seat: Seat): boolean {
     const { deck, rules } = this.state;
-    return deck.length > 0 && this.#hand(seat).filter((c) => !c.fake).length < rules.maxCards;
+    return deck.length > 0 && !this.#invincible(seat) && this.#hand(seat).filter((c) => !c.fake).length < rules.maxCards;
+  }
+
+  /** Xì bành: see `TableSeat`. */
+  #invincible(seat: Seat): boolean {
+    return this.table.seats[seat]!.invincible;
+  }
+
+  /**
+   * What is left to choose from without the players who have a Xì bành, and without their cards. Every question that a skill asks goes through here, so no
+   * skill has to think of them, and not even their own can change their hand. What a skill does without asking is in its `touches`.
+   */
+  #reachable(spec: ChoiceSpec): ChoiceSpec {
+    const safe = this.#seatsFrom(0).filter((s) => this.#invincible(s));
+    if (safe.length === 0) return spec;
+    const kept = new Set(safe.flatMap((s) => this.#hand(s).map((c) => c.id)));
+    const open = (seats: Seat[]): Seat[] => seats.filter((s) => !safe.includes(s));
+    const loose = (cards: number[]): number[] => cards.filter((id) => !kept.has(id));
+    switch (spec.kind) {
+      case 'mode':
+        return spec;
+      case 'card':
+      case 'exchange':
+        return { ...spec, cards: loose(spec.cards) };
+      case 'target':
+        return { ...spec, seats: open(spec.seats), cards: loose(spec.cards) };
+      case 'swap':
+        return { ...spec, mine: loose(spec.mine), theirs: loose(spec.theirs) };
+      case 'tags':
+        return { ...spec, seats: open(spec.seats) };
+      case 'seats': {
+        const seats = open(spec.seats);
+        return { ...spec, seats, ...(spec.atLeast !== undefined && { count: Math.min(spec.count, seats.length) }) };
+      }
+    }
   }
 
   #skillOption(seat: Seat, driven?: { skill: SkillId; worn: Disguise | null }): ActionAsk['skill'] {
@@ -789,8 +830,10 @@ export class Match {
     if (!active) return { blocked: counter || triggers.some((t) => t.ask) ? 'reactiveOnly' : 'automatic' };
     if (!active.cost && g.uses < (active.price?.(g) ?? 1)) return { blocked: g.uses < 1 ? 'noUses' : 'fewUses' };
     const all = active.choices(g);
-    const choices = all && worn && !driven ? forFree(all, active.cost) : all;
-    return choices && !isEmpty(choices) ? { choices } : { blocked: 'noTarget' };
+    const wanted = all && worn && !driven ? forFree(all, active.cost) : all;
+    if (!wanted || isEmpty(wanted)) return { blocked: 'noTarget' };
+    const choices = this.#reachable(wanted);
+    return isEmpty(choices) || active.touches?.(g).some((s) => this.#invincible(s)) ? { blocked: 'invincible' } : { choices };
   }
 
   /**
@@ -805,8 +848,10 @@ export class Match {
       const { counter, id } = SKILLS[this.table.seats[other]!.skill];
       const g = this.#ctx(other);
       if (other === seat || !counter || g.uses < 1 || !counter.when(g)) continue;
+      const choices = this.#reachable(counter.ask(g));
+      if (isEmpty(choices)) continue;
       const by = this.table.seats[other]!.talisman?.by;
-      const question = { kind: 'react' as const, seat: by ?? other, ms: this.state.rules.reactMs, skill: id, choices: counter.ask(g), about: null, against: { seat, skill } };
+      const question = { kind: 'react' as const, seat: by ?? other, ms: this.state.rules.reactMs, skill: id, choices, about: null, against: { seat, skill } };
       let choice: Choice | null;
       if (by !== seat) this.#emit({ t: 'seatCuffed', seat, by: other });
       if (by === seat) {
@@ -846,24 +891,29 @@ export class Match {
   }
 
   /** Asks several players at once. Whatever `me` has to choose goes to `driver`, who may not see what `me` does. */
-  *#askEach(me: Seat, driver: Seat, questions: readonly Question[], skill = this.table.seats[me]!.skill): Flow<Choice[]> {
-    const asks = questions.map(({ ms = this.state.rules.pickMs, blind, fallback, ...q }) => {
+  *#askEach(me: Seat, driver: Seat, questions: readonly Question[], skill = this.table.seats[me]!.skill): Flow<(Choice | undefined)[]> {
+    const all = questions.map((q) => ({ ...q, choices: this.#reachable(q.choices) }));
+    const open = all.filter((q) => !isEmpty(q.choices));
+    const asks = open.map(({ ms = this.state.rules.pickMs, blind, fallback, ...q }) => {
       const puppet = q.seat === me && driver !== me;
       const spec = puppet && blind ? { kind: 'card' as const, cards: blind } : q.choices;
       return { kind: 'pick' as const, skill, by: me, ms, ...q, choices: spec, ...(puppet ? { seat: driver, puppet: me } : fallback && { fallback }) };
     });
-    const answers = yield asks;
-    return answers.map((a, i) => {
+    const answers = asks.length === 0 ? [] : yield asks;
+    const chosen = answers.map((a, i): Choice => {
       const { choice } = a as { choice: Choice };
-      const { choices } = questions[i]!;
+      const { choices } = open[i]!;
       if (choice.kind !== 'card' || choices.kind !== 'card' || choices.cards.includes(choice.card)) return choice;
       return { kind: 'card', card: choices.cards[randomInt(this.state.rng, choices.cards.length)]! };
     });
+    return all.map((q) => chosen[open.indexOf(q)]);
   }
 
   /** A choice that somebody can also do without. `driver` makes it for them. */
   *#offer(by: Seat, skill: SkillId, { ms = this.state.rules.pickMs, ...question }: Question, driver = by): Flow<Choice | null> {
-    const [answer] = yield [{ kind: 'pick', skill, by, ms, ...question, optional: true, ...(driver !== by && { seat: driver, puppet: by }) }];
+    const choices = this.#reachable(question.choices);
+    if (isEmpty(choices)) return null;
+    const [answer] = yield [{ kind: 'pick', skill, by, ms, ...question, choices, optional: true, ...(driver !== by && { seat: driver, puppet: by }) }];
     return answer?.do === 'pick' ? answer.choice : null;
   }
 
@@ -1027,7 +1077,7 @@ export class Match {
 
   /** Can nothing that this skill does happen to them? */
   #immune(seat: Seat, skill: SkillId): boolean {
-    return SKILLS[this.table.seats[seat]!.skill].immune?.includes(skill) ?? false;
+    return this.#invincible(seat) || (SKILLS[this.table.seats[seat]!.skill].immune?.includes(skill) ?? false);
   }
 
   /** All seats, and the spectators. */
@@ -1332,7 +1382,7 @@ function isEmpty(spec: ChoiceSpec): boolean {
     case 'card':
       return spec.cards.length === 0;
     case 'seats':
-      return spec.seats.length === 0;
+      return spec.seats.length < Math.max(1, spec.atLeast ?? spec.count);
     case 'mode':
       return spec.modes.length === 0;
     case 'target':
@@ -1353,15 +1403,22 @@ interface Final {
   /** Before it was halved. */
   total: number;
   flaw: Flaw | null;
+  /** Nothing of the above matters then. */
+  invincible: boolean;
 }
 
-/** Who has the better of two hands. One with a flaw is worth less than any other, and two of those tie. */
+/** Who has the better of two hands. One with a flaw is worth less than any other, and two of those tie. So do two with a Xì bành, which is worth more. */
 function better(a: Final, b: Final): Seat | null {
-  const score = ({ value, flaw }: Final): number => (flaw ? 0 : value);
+  const score = ({ value, flaw, invincible }: Final): number => (invincible ? Infinity : flaw ? 0 : value);
   return score(a) === score(b) ? null : score(a) > score(b) ? a.seat : b.seat;
 }
 
 const youngOf = (...hands: Final[]): Seat[] => hands.flatMap(({ seat, flaw }) => (flaw === 'young' ? [seat] : []));
+/** For the event, if there is anybody. */
+function unbeaten(...hands: Final[]): { invincible?: Seat[] } {
+  const seats = hands.filter((h) => h.invincible).map((h) => h.seat);
+  return seats.length > 0 ? { invincible: seats } : {};
+}
 
 /** What a disguise can really do. It never pays, so that is only what costs nothing. */
 function forFree(spec: ChoiceSpec, cost: (choice: Choice) => number = () => 1): ChoiceSpec {
@@ -1388,7 +1445,7 @@ function forPay(spec: ChoiceSpec, cost: (choice: Choice) => number): ChoiceSpec 
 function count(tally: Tally[], e: TableEvent): void {
   if (e.t === 'skillUsed') tally[e.seat]!.skills++;
   if (e.t === 'pointsGained') {
-    if (e.reason === 'blackjack' || e.reason === 'hostBlackjack') tally[e.seat]!.blackjacks++;
+    if (['blackjack', 'hostBlackjack', 'twoAces', 'hostTwoAces'].includes(e.reason)) tally[e.seat]!.blackjacks++; // a Xì bành as well
     if (e.reason === 'fiveCards') tally[e.seat]!.fiveCards++;
   }
   if (e.t === 'battleResolved') {

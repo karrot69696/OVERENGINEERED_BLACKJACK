@@ -164,8 +164,9 @@ class Mind {
       case 'toss':
         return best((id) => this.#score(this.#without(id)));
       case 'drop':
-        // Two good cards, or else two that leave room for a third.
+        // Two aces before anything else, then two good cards, or else two that leave room for a third.
         return best((id) => {
+          if (bonusHand(this.#hand.filter((c) => c.id !== id).map(known)) === 'twoAces') return 100;
           const left = this.#without(id);
           return left >= 17 ? 40 + left : openness(left);
         });

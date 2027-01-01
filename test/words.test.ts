@@ -109,6 +109,31 @@ it('says when a hand only looks as if it pays, and why, to whoever may know', ()
   expect(star.read()).toMatch(/YOU, Claude: .*10♠ A♥\(fake ace\) = 21\. This is no Xì dách and pays nothing: a fake ace does not count as a card for that\n/);
 });
 
+it('marks whoever has a Xì bành, and says why no skill can choose them', () => {
+  const missing = /\n\(Not on the list: an, vô địch with a Xì bành\. No skill can aim at it or change those cards until the round ends\.\)\n?/;
+  const { read, choose } = sitDown({ hands: ['TS 6S', 'AH AD', 'TD 6D', 'TC 9C'], skills: ['daoLua', 'anhEm', 'hackNao', 'traHang'] });
+  expect(read()).toMatch(/an \(person\): .*VÔ ĐỊCH \(invincible\).*A♥ A♦ = Xì bành, which beats any total/);
+  expect(read()).toMatch(missing);
+  expect(read().split('\n').filter((l) => /^\d+\. use /.test(l)).some((l) => /\ban\b/.test(l))).toBe(false);
+  choose(/DẰN/);
+
+  // Nothing to aim at, nothing to explain.
+  const own = sitDown({ hands: ['TS 6S', 'AH AD', 'TD 6D', 'TC 9C'], skills: ['traHang', 'anhEm', 'hackNao', 'choVay'] });
+  expect(own.read()).not.toMatch(missing);
+  const alone = sitDown({ hands: ['TS 6S', 'AH AD', 'TD 6D', 'TC 9C'], skills: ['khoMau', 'anhEm', 'hackNao', 'choVay'] });
+  expect(alone.read()).toContain(`(Your Khô Máu cannot be used now: ${vi.blocked.invincible})`);
+});
+
+it('tells its owner about their own Xì bành, also when it pays nothing', () => {
+  const { w, agent, read, choose } = sitDown({ hands: ['KS 5S', 'TH 6H', 'TD KD', 'TC 9C'], next: 'AS AH', skills: ['traHang', 'hackNao', 'choVay', 'khoMau'] });
+  choose(/5♠/), choose(/RÚT/), choose(/K♠/), choose(/RÚT/);
+  w.tell('an', { t: 'chat', text: '@Claude ăn gì may vậy' }); // its turn is over, so there is nothing else to wake it up
+  expect(read()).toMatch(/YOU, Claude: .*A♠\(face-up\) A♥\(face-up\) = Xì bành, which beats any total/);
+  expect(read()).toContain(vi.hints.twoAces);
+  expect(read()).toMatch(/This Xì bành pays nothing: .* It is vô địch all the same/);
+  expect(read()).toContain('Claude hết lượt thưởng ván này: +0 điểm, nhưng vẫn vô địch');
+});
+
 it('reminds whoever holds a Ngũ linh that it can still lose, in the words of the rules', () => {
   const note = 'Ngũ linh vẫn có thể thua bài có điểm cao hơn.';
   expect(RULES.flatMap((r) => r.lines).filter((l) => l.includes(note))).toHaveLength(1);

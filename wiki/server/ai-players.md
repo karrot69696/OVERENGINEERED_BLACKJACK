@@ -65,6 +65,8 @@ sequenceDiagram
 - A hand reads as quắc or [non](../game/rules.md#too-few-points-non) where it is one. Five cards of which half counts say that they are no Ngũ linh.
 - A hand that looks like a [bonus](../game/rules.md#points) and pays nothing says so, and why: a skill had a part in it and one of those has been paid already, or
   a fake ace is one of its cards. Only its owner reads that, or everybody while the hand lies open.
+- Whoever has a [Xì bành](../game/rules.md#xì-bành) is marked as vô địch at the table. Where that keeps somebody off a list of moves, the AI reads who is
+  missing and why.
 - A Ngũ linh comes with the same note that people read above theirs: it can still lose to a hand with more points.
 - The adding up is done for it. Where it gives up a card, every card on the list says what the hand would be without it. With Giả Kim Thuật
   and Giấu Bài it also reads how many cards it can no longer get rid of, now and after one more. Nothing says which move is best.

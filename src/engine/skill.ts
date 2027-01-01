@@ -120,7 +120,7 @@ export interface Ctx {
 
   /** Can this player's skill answer what others do, for a use that they still have? It goes by what the table believes. */
   reacts(seat: Seat): boolean;
-  /** Is there nothing that the owner's skill can do to this player? */
+  /** Is there nothing that the owner's skill can do to this player? With a Xì bành no skill can. */
   immune(seat: Seat): boolean;
   /** True the first time in a round that somebody asks for this, and never again. */
   first(what: string): boolean;
@@ -152,8 +152,11 @@ export interface Ctx {
   /** Shows the owner the next cards, and lets them take some of those for their own. The last one they take gets Duyên. */
   foretell(count: number): Flow;
 
-  /** Ask several players at once. Play resumes when all of them have answered. */
-  askEach(questions: Question[]): Flow<Choice[]>;
+  /**
+   * Ask several players at once. Play resumes when all of them have answered. The answers come in the order of the questions. One that only a Xì bành could
+   * be chosen for is not asked, and has no answer.
+   */
+  askEach(questions: Question[]): Flow<(Choice | undefined)[]>;
   /** One question that can be left alone. Then this is null. */
   offer(question: Question): Flow<Choice | null>;
 }
@@ -167,8 +170,16 @@ export interface Change<V extends Watched> {
   causes: ReadonlySet<SkillId | 'hit'>;
 }
 
+/**
+ * Whose hands a skill changes that are not among its choices. While one of them has a Xì bành, it cannot be used. What is among the choices needs nothing:
+ * the engine takes a Xì bành off every list, see `#reachable` in match.ts.
+ */
+type Touches = (g: Ctx) => readonly Seat[];
+export const ownHand: Touches = (g) => [g.me];
+
 interface Reaction<Cause> {
   id: string;
+  touches?: Touches;
   /** Checked right before the prompt and again before the effect, so it is never stale. */
   when(g: Ctx, cause: Cause): boolean;
   /** The owner's options. Leave this out for passives, which just happen. */
@@ -196,6 +207,7 @@ export function onChange<V extends Watched>(watch: (g: Ctx) => V, reaction: Reac
 }
 
 export interface ActiveSkill {
+  touches?: Touches;
   /** Every legal target right now, or null when there is none. What the owner cannot pay for is not one. */
   choices(g: Ctx): ChoiceSpec | null;
   /** Uses spent, when that is not always one. Without a choice: the least it can cost. */

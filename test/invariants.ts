@@ -105,9 +105,31 @@ class Witness {
   }
 }
 
+/** Whoever has a Xì bành keeps it as it is, and nobody can choose them or their cards. `kept` is what they had before. Returns how many are new. */
+export function checkInvincible(match: Match, kept: Map<Seat, string>): number {
+  let fresh = 0;
+  const { seats, pool } = match.table;
+  for (const [seat, s] of seats.entries()) {
+    const hand = JSON.stringify(s.hand);
+    if (!kept.has(seat) && s.invincible) fresh++, kept.set(seat, hand);
+    if (!kept.has(seat)) continue;
+    const real = s.hand.filter((c) => !c.fake);
+    check(s.invincible && kept.get(seat) === hand, 'a Xì bành has changed');
+    check(real.length === 2 && real.every((c) => c.face!.rank === 1 && !c.zero && c.faceUp) && s.talisman === null, 'that is no Xì bành');
+    for (const ask of match.asks) {
+      const spec = ask.kind === 'action' ? ('choices' in ask.skill ? ask.skill.choices : null) : ask.kind === 'react' || ask.kind === 'pick' ? ask.choices : null;
+      const chosen = spec && { seats: 'seats' in spec ? spec.seats : [], cards: spec.kind === 'swap' ? [...spec.mine, ...spec.theirs] : 'cards' in spec ? spec.cards : [] };
+      check(!chosen?.seats.includes(seat) && !s.hand.some((c) => chosen?.cards.includes(c.id)), `somebody can choose a Xì bành: ${JSON.stringify(ask)}`);
+      check(ask.kind !== 'action' || ask.seat !== seat || (seat === match.table.host && !ask.hit), 'somebody with a Xì bành has a turn');
+    }
+    check(!pool?.cards.some((c) => s.hand.some((own) => own.id === c.id)), 'a card of it lies in the middle');
+  }
+  return fresh;
+}
+
 /** What the log has to say before somebody gets points for this, or along with it. */
 const REASONS: Record<PointReason, RegExp> = {
-  battle: / : /, tie: / : /, blackjack: /có xì dách/, hostBlackjack: /có xì dách/, fiveCards: /có ngũ linh/, minigame: /^(TRỐN NỢ|LÁCH LUẬT|CƯỚP ĐẤT|CƯỚP NGÔI): /, party: /chủ tiệc/, crush: /nhờ crush/,
+  battle: / : /, tie: / : /, twoAces: /có xì bành/, hostTwoAces: /có xì bành/, blackjack: /có xì dách/, hostBlackjack: /có xì dách/, fiveCards: /có ngũ linh/, minigame: /^(TRỐN NỢ|LÁCH LUẬT|CƯỚP ĐẤT|CƯỚP NGÔI): /, party: /chủ tiệc/, crush: /nhờ crush/,
 };
 
 /** `wild` is the share of decisions made at random instead of by the bot. */
@@ -244,7 +266,7 @@ export function checkInvariants(wild: number): void {
               for (const { seat } of e.cards) helped.add(seat);
               break;
             case 'pointsGained': {
-              if (!['blackjack', 'fiveCards'].includes(e.reason) || !helped.has(e.seat)) break;
+              if (!['twoAces', 'blackjack', 'fiveCards'].includes(e.reason) || !helped.has(e.seat)) break;
               check(!paid.has(e.seat), 'paid for two tricks');
               paid.add(e.seat);
               break;
@@ -281,6 +303,18 @@ export function checkInvariants(wild: number): void {
       }
     }
     expect([...seen].sort()).toEqual(Object.keys(REASONS).sort()); // or this would prove nothing
+  });
+
+  it('lets nothing near a Xì bành until the round is over', () => {
+    let seen = 0;
+    for (const seed of SEEDS) {
+      const kept = new Map<Seat, string>();
+      for (const { match, output } of playMatch(seed, { wild })) {
+        if (output.some((o) => o.event.t === 'roundStarted')) kept.clear();
+        seen += checkInvincible(match, kept);
+      }
+    }
+    expect(seen).toBeGreaterThan(5); // or this would prove nothing
   });
 
   it('never loses or duplicates a card, and never goes below zero uses', () => {

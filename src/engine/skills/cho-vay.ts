@@ -1,5 +1,5 @@
 import { cardValue } from '../cards.ts';
-import { cardIds, cardIn, seatsIn, type Ctx, type KnownCard, type Skill } from '../skill.ts';
+import { cardIds, cardIn, ownHand, seatsIn, type Ctx, type KnownCard, type Skill } from '../skill.ts';
 
 /** An ace is worth 1 here, and no card may drop below that. */
 const lendable = (g: Ctx): KnownCard[] => g.hand().filter((c) => cardValue(c, 1) - g.rules.loan >= 1);
@@ -11,6 +11,7 @@ const lendable = (g: Ctx): KnownCard[] => g.hand().filter((c) => cardValue(c, 1)
 export const choVay: Skill = {
   id: 'choVay',
   active: {
+    touches: ownHand,
     choices: (g) => {
       const { lentTo } = g.table.seats[g.me]!;
       const seats = g.seats().filter((s) => s !== g.me && s !== lentTo && g.hand(s).length > 0);

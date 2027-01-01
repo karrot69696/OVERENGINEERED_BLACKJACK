@@ -1,5 +1,5 @@
 import type { Choice } from '../asks.ts';
-import { modeIn, onChange, onEvent, type Ctx, type Skill } from '../skill.ts';
+import { modeIn, onChange, onEvent, ownHand, type Ctx, type Skill } from '../skill.ts';
 import type { Mode } from '../table.ts';
 
 const cost = (choice?: Choice): number => (modeIn(choice) === 'rewind' ? 1 : 0);
@@ -24,6 +24,7 @@ const between = (g: Ctx, role: 'player' | 'host'): Mode[] => {
 export const quayXe: Skill = {
   id: 'quayXe',
   active: {
+    touches: ownHand,
     choices: (g) => (g.timeModes().length > 0 ? { kind: 'mode', modes: g.timeModes() } : null),
     cost,
     run: apply,
@@ -31,6 +32,7 @@ export const quayXe: Skill = {
   triggers: [
     onEvent('turnStarted', {
       id: 'quayXe.seal',
+      touches: ownHand,
       when: (g, e) => e.seat !== g.me && between(g, e.role).length > 0,
       ask: (g, e) => ({ kind: 'mode', modes: between(g, e.role) }),
       cost,
@@ -40,6 +42,7 @@ export const quayXe: Skill = {
     // turn there is no prompt, because the skill button offers the same choice.
     onChange((g) => g.value(), {
       id: 'quayXe.rollback',
+      touches: ownHand,
       when: (g, change) => g.table.seats[g.me]!.status !== 'acting' && !change.causes.has('quayXe') && g.timeModes().length > 0,
       ask: (g) => ({ kind: 'mode', modes: g.timeModes() }),
       cost,

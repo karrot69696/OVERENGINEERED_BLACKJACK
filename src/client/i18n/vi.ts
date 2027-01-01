@@ -40,7 +40,7 @@ export const vi = {
   skills: {
     traHang: {
       name: 'Giả Kim Thuật',
-      use: `Lượt của bạn, giảm 1 lần dùng: trả 1 lá trên tay về đáy chồng bài. Bạn có thể đạt được Xì dách hoặc Ngũ linh nhờ kỹ năng này (và một số kỹ năng tương tự), nhưng mỗi ván chỉ được thưởng ${helpedBonuses} lần, dù là loại nào.`,
+      use: `Lượt của bạn, giảm 1 lần dùng: trả 1 lá trên tay về đáy chồng bài. Bạn có thể đạt được Xì dách, Xì bành hoặc Ngũ linh nhờ kỹ năng này (và một số kỹ năng tương tự), nhưng mỗi ván chỉ được thưởng ${helpedBonuses} lần, dù là loại nào.`,
       passive: `Đầu lượt được +${restock.player} lần dùng. Làm nhà cái thì +${restock.host}.`,
       shout: 'SẮT VỤN HOÁ VÀNG!',
       ask: () => 'Chọn 1 lá để trả về đáy chồng bài',
@@ -153,7 +153,7 @@ export const vi = {
     },
     bienHinh: {
       name: 'Biến Hình',
-      use: `Lượt của bạn, giảm 1 lần dùng: biến hoá ra 1 lá bài ánh sao có số nút là A, sau đó đưa cho bất kỳ ai. Có thể giảm ${transformation} lần dùng: đổi thành biến 1 lá bất kỳ trên bàn thành bài ánh sao, mọi hiệu ứng cũ trên lá đó đều mất. Lá A ánh sao cũng tính là 11, 10 hoặc 1, nhưng không thể tạo ra xì dách hay ngũ linh. Lá ánh sao tan biến khi về chồng bài.`,
+      use: `Lượt của bạn, giảm 1 lần dùng: biến hoá ra 1 lá bài ánh sao có số nút là A, sau đó đưa cho bất kỳ ai. Có thể giảm ${transformation} lần dùng: đổi thành biến 1 lá bất kỳ trên bàn thành bài ánh sao, mọi hiệu ứng cũ trên lá đó đều mất. Lá A ánh sao cũng tính là 11, 10 hoặc 1, nhưng không thể tạo ra xì dách, xì bành hay ngũ linh. Lá ánh sao tan biến khi về chồng bài.`,
       passive: null,
       shout: 'HỠI NGÀN SAO, HÃY CHO TA SỨC MẠNH!',
       ask: () => 'Tặng lá A ánh sao cho ai?',
@@ -200,6 +200,7 @@ export const vi = {
     noUses: 'Hết lần dùng rồi',
     noTarget: 'Chưa dùng được lúc này',
     fewUses: 'Không đủ lần dùng',
+    invincible: 'Xì bành vô địch, không kỹ năng nào đụng vào được',
   } satisfies Record<SkillBlock, string>,
 
   /** For whoever hides behind another skill. */
@@ -219,6 +220,9 @@ export const vi = {
     turnTag: 'ĐANG CÓ LƯỢT',
     offline: 'RỚT MẠNG',
     blackjack: 'XÌ DÁCH',
+    /** Instead of a number, which could not say that nothing beats it. And on the portrait, for the rest of the round. */
+    twoAces: 'XÌ BÀNH',
+    invincible: 'VÔ ĐỊCH',
     bust: 'QUẮC',
     young: 'NON',
     battled: 'ĐÃ XÉT',
@@ -344,6 +348,7 @@ export const vi = {
   hints: {
     /** As long as somebody holds one. The rules and what an AI reads say it in the same words. */
     fiveCards: 'Ngũ linh vẫn có thể thua bài có điểm cao hơn.',
+    twoAces: 'Xì bành vô địch tới hết ván: chỉ hòa với xì bành khác, không kỹ năng nào đụng vào được.',
     handFull: `Đủ ${maxCards} lá rồi, không rút thêm được`,
     crush: 'Chọn crush cho ván này. Chưa ai biết đâu!',
     court: (who: string) => `Crush ${who} của bạn sắp so bài! Xem và hoán đổi bài không?`,
@@ -374,6 +379,7 @@ export const vi = {
     draftUnder: (host: string) => `Ván này ${host} làm cái.`,
     yourTurn: 'Tới lượt bạn. Dùng kỹ năng, rút thêm hay dằn?',
     hostTurn: 'Bạn làm cái. Rút thêm, hoặc chọn một người để xét bài.',
+    hostBattles: 'Bạn làm cái. Chọn một người để xét bài.',
     pickFoe: 'Chọn người để xét bài',
     reveal: (who: string) => `${who} ép buộc giao kèo! Chọn 1 lá của bạn để lật`,
     boost: (n: number) => `Chọn lá được cộng +${n}`,
@@ -390,7 +396,9 @@ export const vi = {
   },
 
   shouts: {
-    bonus: { blackjack: 'XÌ DÁCH!', fiveCards: 'NGŨ LINH!' },
+    bonus: { twoAces: 'XÌ BÀNH!', blackjack: 'XÌ DÁCH!', fiveCards: 'NGŨ LINH!' },
+    /** All of them say what it does, because nobody sees one often. */
+    twoAces: () => any(['VÔ ĐỊCH TỚI HẾT VÁN!', 'VÔ ĐỊCH! ĐỐ AI ĐỤNG VÀO ĐƯỢC', 'VÔ ĐỊCH! MỌI KỸ NĂNG ĐỀU VÔ DỤNG']),
     blackjack: () =>
       any([
         'ĐEN TÌNH THÌ ĐỎ BẠC THÔI', 'KHÓ THỂ CŨNG LÀM ĐƯỢC', 'SINH RA Ở VẠCH ĐÍCH', 'AI CHỤP MÀN HÌNH LẠI ĐI', 'HAI LÁ LÀ ĐỦ RỒI',
@@ -402,8 +410,8 @@ export const vi = {
         'CÁC NHÀ XÁC SUẤT HỌC CŨNG PHẢI BÓ TAY', 'ĐỈNH CAO NHÂN PHẨM', 'BÀN TAY VÀNG',
       ]),
     /** A good hand that earns nothing. */
-    refused: { blackjack: 'XÌ DÁCH BỊ VÔ HIỆU!', fiveCards: 'NGŨ LINH BỊ VÔ HIỆU!' },
-    refusedWhy: `Xì dách và ngũ linh nhờ kỹ năng: tổng cộng chỉ được thưởng ${helpedBonuses} lần mỗi ván`,
+    refused: { twoAces: 'KHÔNG ĐƯỢC THƯỞNG, NHƯNG VẪN VÔ ĐỊCH!', blackjack: 'XÌ DÁCH BỊ VÔ HIỆU!', fiveCards: 'NGŨ LINH BỊ VÔ HIỆU!' },
+    refusedWhy: `Xì dách, xì bành và ngũ linh nhờ kỹ năng: tổng cộng chỉ được thưởng ${helpedBonuses} lần mỗi ván`,
     bust: () => any(['QUẮC! T_T', 'QUẮC! THAM THÌ THÂM', 'QUẮC! BIẾT THẾ KHÔNG RÚT', 'QUẮC! LẦN SAU GỠ LẠI']),
     young: () => any(['NON! T_T', 'NON! CHƯA ĐỦ TUỔI CHƠI', 'NON! SAO KHÔNG RÚT THÊM', 'NON! VỀ UỐNG SỮA ĐI']),
     newHost: (name: string) =>
@@ -411,7 +419,8 @@ export const vi = {
         `HÃY CHIÊM NGƯỠNG NHAN SẮC CỦA ${name}`, `${name} LÀM CÁI, RUN SỢ ĐI MẤY ĐỨA`, `QUYỀN LỰC NẰM TRONG TAY ${name} (cho tới khi bị dí)`,
         `XIN CHIA BUỒN VỚI ${name}`, `${name} LÀM CHỦ CUỘC CHƠI`, `CHÚC MỪNG, ${name} ĐÃ LÊN CHỨC NHÀ CÁI`,
       ]),
-    hostBlackjack: 'NHÀ CÁI XÌ DÁCH! VÁN NÀY NGHỈ KHÔNG CHƠI NỮA!',
+    /** The host was dealt one. */
+    hostWins: { blackjack: 'NHÀ CÁI XÌ DÁCH! VÁN NÀY NGHỈ KHÔNG CHƠI NỮA!', twoAces: 'NHÀ CÁI XÌ BÀNH! VÁN NÀY NGHỈ KHÔNG CHƠI NỮA!' },
     yourTurn: 'TỚI LƯỢT BẠN!',
     turnOf: (name: string) => `LƯỢT CỦA ${name}`,
     hostTurn: (name: string) => `NHÀ CÁI ${name} RA TAY`,
@@ -464,11 +473,18 @@ export const vi = {
     hit: (who: string) => `${who} rút 1 lá`,
     hitBottom: (who: string) => `${who} rút 1 lá từ đáy`,
     stood: (who: string) => `${who} dằn`,
-    blackjack: (who: string) => `${who} có xì dách!`,
-    fiveCards: (who: string) => `${who} có ngũ linh!`,
+    /** Their turn is over, and not because they wanted that. */
+    unbeaten: (who: string) => `${who} vô địch, hết lượt`,
+    bonus: {
+      twoAces: (who: string) => `${who} có xì bành, vô địch tới hết ván!`,
+      blackjack: (who: string) => `${who} có xì dách!`,
+      fiveCards: (who: string) => `${who} có ngũ linh!`,
+    },
+    /** In place of a number. */
+    twoAces: 'xì bành',
     /** The line before it says what for, or else this one does. */
     points: (who: string, n: number, why?: PointReason) => `${who} +${n} điểm${why === 'crush' ? ' nhờ crush' : why === 'party' ? ' vì là chủ tiệc' : ''}`,
-    refused: { blackjack: (who: string) => `Xì dách của ${who} bị vô hiệu: +0 điểm`, fiveCards: (who: string) => `Ngũ linh của ${who} bị vô hiệu: +0 điểm` },
+    refused: { twoAces: (who: string) => `${who} hết lượt thưởng ván này: +0 điểm, nhưng vẫn vô địch`, blackjack: (who: string) => `Xì dách của ${who} bị vô hiệu: +0 điểm`, fiveCards: (who: string) => `Ngũ linh của ${who} bị vô hiệu: +0 điểm` },
     saved: (who: string) => `${who} lưu tay bài`,
     returned: (who: string) => `${who} trả 1 lá về đáy`,
     placed: (who: string) => `${who} úp 1 lá lên đầu chồng bài`,

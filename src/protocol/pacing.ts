@@ -5,7 +5,7 @@
  * player will actually see the question, so nobody loses thinking time to an
  * animation, and it can play bot turns ahead without waiting on real time.
  */
-import type { TableEvent } from '../engine/index.ts';
+import type { BonusHand, RevealReason, TableEvent } from '../engine/index.ts';
 
 /**
  * The tempo of the soundtrack. Everything on the table lasts a whole number of beats, or of half ones, so once it has begun on the
@@ -150,10 +150,11 @@ export function leadOf(e: TableEvent): number {
   }
 }
 
-/** In beats: when the new host is crowned, the mask is off, and XÌ DÁCH and NGŨ LINH are called out. */
+/** In beats: when the new host is crowned, the mask is off, and XÌ DÁCH, XÌ BÀNH and NGŨ LINH are called out. */
 export const CROWNED = 4;
 export const UNMASKED = 4;
-export const JACKPOT = { blackjack: 1, fiveCards: 2 } as const;
+export const JACKPOT: Readonly<Record<BonusHand, number>> = { twoAces: 1, blackjack: 1, fiveCards: 2 };
+export const isJackpot = (reason: RevealReason): reason is BonusHand => reason in JACKPOT;
 
 /** The few moments that wait for a new bar, and how long after the beginning of the event they come. null for everything else. */
 export function cueOf(e: TableEvent): number | null {
@@ -163,7 +164,7 @@ export function cueOf(e: TableEvent): number | null {
     case 'unmasked':
       return beats(UNMASKED);
     case 'cardsRevealed':
-      return e.reason === 'blackjack' || e.reason === 'fiveCards' ? beats(JACKPOT[e.reason]) : null;
+      return isJackpot(e.reason) ? beats(JACKPOT[e.reason]) : null;
     case 'scytheSwung': {
       const { setOut, perPlayer, vanish, swing } = EFFECTS.scythe;
       return setOut + perPlayer * e.checked.length + vanish + swing; // also when nobody is hit, or the wait would tell
@@ -204,7 +205,7 @@ export function playTime(e: TableEvent): number {
     case 'pointsGained':
       return beats(2); // several in a row, and the results have told everyone already
     case 'bonusRefused':
-      return 0; // a pause would tell the others that something is up
+      return e.hand === 'twoAces' ? beats(5) : 0; // unless it lies open anyway, a pause would tell the others that something is up
     case 'roundEnded':
       return beats(5);
     case 'matchEnded':
@@ -225,7 +226,7 @@ export function playTime(e: TableEvent): number {
     case 'handsTraded':
       return beats(4);
     case 'cardsRevealed':
-      return beats({ battle: 2, skill: 4, blackjack: 5, fiveCards: 6, expose: 3 }[e.reason]);
+      return beats({ battle: 2, skill: 4, twoAces: 5, blackjack: 5, fiveCards: 6, expose: 3 }[e.reason]);
     case 'cardsHidden':
       return beats(1);
     case 'cardBoosted':

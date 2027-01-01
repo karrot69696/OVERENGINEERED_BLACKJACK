@@ -15,6 +15,9 @@ export interface Rules {
   tie: number;
   blackjack: number;
   hostBlackjack: number;
+  /** Xì bành. The second is for a host who was dealt it, and nobody else ever gets that. */
+  twoAces: number;
+  hostTwoAces: number;
   fiveCards: number;
   /** How many good hands pay a player in one round when a skill had a part in them, all kinds together. */
   helpedBonuses: number;
@@ -100,6 +103,8 @@ export const DEFAULT_RULES: Rules = {
   tie: 1,
   blackjack: 3,
   hostBlackjack: 6,
+  twoAces: 5,
+  hostTwoAces: 7,
   fiveCards: 5,
   helpedBonuses: 1,
 

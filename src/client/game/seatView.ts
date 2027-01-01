@@ -49,6 +49,8 @@ export interface SeatLook {
   acting: boolean;
   battled: boolean;
   status: SeatStatus;
+  /** A Xì bành. This stays on when they have been battled, because it still keeps every skill away. */
+  invincible: boolean;
   /** Of a hand that everybody can see: a Xì dách that has yet to be battled, or too many points, or too few. */
   blackjack: boolean;
   flaw: Flaw | null;
@@ -324,8 +326,8 @@ export class SeatView {
   #stamp(p: Pix, x: number, y: number, look: SeatLook): void {
     const stamp: [string, string, string] | null = !look.online
       ? [vi.table.offline, C.ash, C.ink]
-      : look.blackjack
-        ? [vi.table.blackjack, C.gold, C.wine]
+      : look.invincible || look.blackjack
+        ? [look.invincible ? vi.table.invincible : vi.table.blackjack, C.gold, C.wine]
         : look.flaw
           ? look.flaw === 'bust' ? [vi.table.bust, C.red, C.cream] : [vi.table.young, C.ash, C.ink]
           : look.battled

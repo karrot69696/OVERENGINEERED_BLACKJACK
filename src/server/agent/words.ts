@@ -69,13 +69,13 @@ function wholeText({ hand, halved }: TableSeat): string {
   return total > BUST_OVER ? `. No Ngũ linh: that goes by the whole ${total}, not by half of it` : '';
 }
 
-const HAND: Record<BonusHand, string> = { blackjack: 'Xì dách', fiveCards: 'Ngũ linh' };
+const HAND: Record<BonusHand, string> = { twoAces: 'Xì bành', blackjack: 'Xì dách', fiveCards: 'Ngũ linh' };
 
 /** Nobody has to find out from a score that did not move. */
 const unpaidText = ({ hand, why }: Unpaid, owner: string): string =>
   why === 'star'
     ? `. This is no ${HAND[hand]} and pays nothing: a fake ace does not count as a card for that`
-    : `. This ${HAND[hand]} pays nothing: a skill had a part in it, and ${owner} had ${DEFAULT_RULES.helpedBonuses} bonus that way already, which is all there is in a round`;
+    : `. This ${HAND[hand]} pays nothing: a skill had a part in it, and ${owner} had ${DEFAULT_RULES.helpedBonuses} bonus that way already, which is all there is in a round${hand === 'twoAces' ? '. It is vô địch all the same' : ''}`;
 
 function seatText(table: Table, seat: Seat, you: Seat | null, names: readonly string[], kind: string, unpaid: Unpaid | null): string {
   const s = table.seats[seat]!;
@@ -88,13 +88,14 @@ function seatText(table: Table, seat: Seat, you: Seat | null, names: readonly st
     table.turn === seat && status !== 'stood' && 'has the turn', // until the next turn starts, it is still theirs
     status === 'stood' && 'stood',
     battled && 'already battled',
+    s.invincible && 'VÔ ĐỊCH (invincible)',
     talisman !== null && `has ${talisman.count === 1 ? 'a talisman' : `${talisman.count} talismans`} (Quỷ Nhập) on`,
     crush && `has a crush on ${crush.seat === you ? 'you' : names[crush.seat]} (Chiếm Hữu)${crush.shown ? '' : ', which nobody else knows'}`,
     snapshot && (snapshot.ranks ? `saved hand: ${snapshot.ranks.map((r) => RANK_TEXT[r]).join(' ')}` : 'has saved a hand'),
   ].filter(Boolean);
   const skill = table.round === 0 || table.phase === 'draft' ? '' : `; skill ${vi.skills[s.skill].name}, ${s.uses} uses left${disguise ? ` (the others believe it is ${vi.skills[disguise.skill].name})` : ''}`;
   const note = noteOn(s);
-  const hand = s.hand.length === 0 ? 'no cards yet' : `cards: ${s.hand.map((c) => cardText(c, mine)).join(' ')} = ${totalOf(table, seat, s.hand)}${wholeText(s)}${unpaid ? unpaidText(unpaid, mine ? 'you have' : `${name} has`) : ''}${note ? `. ${note}` : ''}`;
+  const hand = s.hand.length === 0 ? 'no cards yet' : `cards: ${s.hand.map((c) => cardText(c, mine)).join(' ')} = ${s.invincible ? 'Xì bành, which beats any total' : totalOf(table, seat, s.hand) + wholeText(s)}${unpaid ? unpaidText(unpaid, mine ? 'you have' : `${name} has`) : ''}${note ? `. ${note}` : ''}`;
   return `[${seat}] ${mine ? `YOU, ${name}` : `${name} (${kind})`}: ${facts.join(', ')}${skill}; ${hand}`;
 }
 
@@ -240,6 +241,15 @@ function moveText(answer: Exclude<Move, { do: 'aim' }>, ask: Question, table: Ta
   }
 }
 
+/** Whoever has a Xì bành is on no list of targets, and that could look like a mistake. */
+function missingText(ask: Question, table: Table, names: Names): string {
+  const choices = ask.kind === 'action' ? ('choices' in ask.skill ? ask.skill.choices : null) : ask.kind === 'draft' ? null : ask.choices;
+  const own = table.seats[ask.seat]!.hand.map((c) => c.id);
+  const aims = choices && (choices.kind === 'seats' || choices.kind === 'target' || (choices.kind === 'card' && !choices.cards.every((id) => own.includes(id))));
+  const safe = table.seats.flatMap((s, seat) => (s.invincible ? [whom(seat, ask.seat, names)] : []));
+  return aims && safe.length > 0 ? `(Not on the list: ${safe.join(' and ')}, vô địch with a Xì bành. No skill can aim at it or change those cards until the round ends.)` : '';
+}
+
 /** Stands at a move with which it may say something, if it may not with all of them. */
 const TALKS = '[can talk]';
 
@@ -279,6 +289,7 @@ function questionText(briefing: Briefing): string {
   const { loan } = DEFAULT_RULES;
   if (ask.kind === 'pick' && ask.step === 'borrow') lines.push(`Everybody sees the card you choose. It gets +${loan}, so your total can go up by ${loan}, also over ${BUST_OVER}.`);
   if (ask.kind === 'pick' && ask.step === 'lend') lines.push(`Everybody sees the card you choose. It loses ${loan}, and theirs gets +${loan}.`);
+  lines.push(...[missingText(ask, table, name)].filter(Boolean));
   if (ask.kind === 'action' && 'blocked' in ask.skill) lines.push(`(Your ${vi.skills[onHand(table.seats[ask.seat]!).skill].name} cannot be used now: ${vi.blocked[ask.skill.blocked]})`);
   return [
     `QUESTION ${ask.id}, ${seconds} seconds left. "${hint}"${about}`,
@@ -305,6 +316,7 @@ function foughtText(e: Fought, sides: readonly { seat: Seat; value: number; half
       value > BUST_OVER && `quắc, over ${BUST_OVER}`,
       e.young.includes(seat) && `non, ${least ? `below ${least}` : 'too few points'}`,
     ].filter(Boolean);
+    if (e.invincible?.includes(seat)) return `${name(seat)} with a Xì bành`;
     return `${name(seat)} ${value}${notes.length > 0 ? ` (${notes.join(', ')})` : ''}`;
   });
   return `${hands.join(' vs ')}, ${e.winner === null ? 'a tie' : `${name(e.winner)} wins`}`;

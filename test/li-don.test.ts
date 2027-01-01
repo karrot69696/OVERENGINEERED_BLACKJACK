@@ -127,7 +127,7 @@ describe('Quyết Đấu', () => {
 
   it.each([
     ['KS QS', 'AS', 31, [0]],
-    ['AS AH', 'KS', 32, []],
+    ['AS KH', 'AH', 32, []],
   ] as const)('needs 32 in the second battle, or it is non: %s %s', (two, third, halfOf, young) => {
     const m = setup(`${two} ${third}`);
     lose(m);

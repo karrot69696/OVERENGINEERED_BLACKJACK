@@ -29,7 +29,7 @@ After every action, the engine repeats this until nothing is left to do ([#settl
 
 1. Take the next event and run the skills listening for it, in seat order from whoever's turn it is. What happens by itself
    goes before questions.
-2. Pay any new Xì dách or Ngũ linh.
+2. Pay any new Xì dách, Xì bành or Ngũ linh. From here on nobody can touch a Xì bành.
 3. Compare every watched value with the last time, and run the skills whose value is different now.
 
 So a card that is drawn, swapped and deflected in one go is **one** change to each hand, not three.

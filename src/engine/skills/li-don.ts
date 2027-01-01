@@ -1,4 +1,4 @@
-import { cardIds, cardIn, onEvent, type Skill } from '../skill.ts';
+import { cardIds, cardIn, onEvent, ownHand, type Skill } from '../skill.ts';
 
 /**
  * Quyết Đấu: fail to beat the host, and you are back with a new
@@ -24,6 +24,7 @@ export const liDon: Skill = {
     // By itself, but not for free. So it can be cancelled, and it happens only once.
     onEvent('battleResolved', {
       id: 'liDon.again',
+      touches: ownHand, // two of those tie
       when: (g, e) => e.foe === g.me && e.winner !== g.me && g.uses > 0,
       cost: () => 1,
       run: (g) => g.rematch(),

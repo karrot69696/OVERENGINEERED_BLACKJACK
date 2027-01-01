@@ -1,4 +1,4 @@
-import { onEvent, type Ctx, type Skill } from '../skill.ts';
+import { onEvent, ownHand, type Ctx, type Skill } from '../skill.ts';
 
 const able = (g: Ctx): boolean => g.table.deckCount > 0 && g.hand().length > 0;
 const light = { kind: 'mode' as const, modes: ['light' as const] };
@@ -10,6 +10,7 @@ const light = { kind: 'mode' as const, modes: ['light' as const] };
 export const tienTri: Skill = {
   id: 'tienTri',
   active: {
+    touches: ownHand,
     choices: (g) => (able(g) ? light : null),
     run: (g) => g.foretell(g.rules.visions),
   },
@@ -17,6 +18,7 @@ export const tienTri: Skill = {
     // Before one's own battle or duel. The host has the button, right up to choosing whom to battle.
     onEvent('battleNext', {
       id: 'tienTri.foresee',
+      touches: ownHand,
       when: (g, e) => g.me !== g.table.host && [e.a, e.b].includes(g.me) && able(g),
       ask: () => light,
       run: (g) => g.foretell(g.rules.visions),

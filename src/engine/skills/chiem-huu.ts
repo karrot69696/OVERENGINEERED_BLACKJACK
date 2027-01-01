@@ -6,6 +6,8 @@ const crushOf = (g: Ctx): Seat | null => g.table.seats[g.me]!.crush?.seat ?? nul
 const canSwap = (g: Ctx, crush: Seat | null): crush is Seat => crush !== null && !g.table.seats[crush]!.battled && g.hand().length > 0 && g.hand(crush).length > 0;
 
 const court = { kind: 'mode' as const, modes: ['court' as const] };
+/** Both hands change, or neither. */
+const bothHands = (g: Ctx): Seat[] => [g.me, crushOf(g)].filter((s) => s !== null);
 /** Their cards are yours to look through. Cancelling somebody can cost a last card, so there may be nothing left to swap. */
 function* visit(g: Ctx) {
   const crush = crushOf(g);
@@ -18,6 +20,7 @@ function* visit(g: Ctx) {
 export const chiemHuu: Skill = {
   id: 'chiemHuu',
   active: {
+    touches: bothHands,
     choices: (g) => (canSwap(g, crushOf(g)) ? court : null),
     run: visit,
   },
@@ -28,12 +31,13 @@ export const chiemHuu: Skill = {
       *run(g) {
         const seats = g.seats().filter((s) => s !== g.me && s !== g.table.host);
         const [chosen] = yield* g.askEach([{ seat: g.me, step: 'crush', ms: g.rules.answerMs, choices: { kind: 'seats', seats, count: 1 } }]);
-        g.setCrush(seatsIn(chosen)[0]!);
+        if (chosen) g.setCrush(seatsIn(chosen)[0]!); // or they all have a Xì bành
       },
     }),
     // Right before the first time they have to show their cards, whoever that is against.
     onEvent('battleNext', {
       id: 'chiemHuu.rescue',
+      touches: bothHands,
       when: (g, e) => [e.a, e.b].some((s) => s === crushOf(g) && !g.table.seats[s]!.met) && canSwap(g, crushOf(g)),
       ask: () => court,
       run: visit,

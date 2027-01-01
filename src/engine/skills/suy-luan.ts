@@ -36,7 +36,7 @@ export const suyLuan: Skill = {
       if (guess === 'liar') g.expose(target, !easy);
       if ((guess === 'liar' && !easy) || g.hand().length === 0) return;
       const [tossed] = yield* g.askEach([{ seat: g.me, step: 'toss', ms: g.rules.answerMs, choices: { kind: 'card', cards: cardIds(g.hand()) } }]);
-      g.returnToDeck(cardIn(tossed));
+      if (tossed) g.returnToDeck(cardIn(tossed));
     },
   },
   triggers: [],

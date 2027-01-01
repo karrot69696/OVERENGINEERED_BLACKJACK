@@ -94,7 +94,7 @@ export function Console({ game, view, coach }: { game: Game; view: Snapshot; coa
   const { panel } = view;
   const you = view.room!.you;
   const me = you === null ? null : view.table!.seats[you]!;
-  const { hand: mine, halved } = me ?? { hand: [], halved: false };
+  const { hand: mine, halved, invincible } = me ?? { hand: [], halved: false, invincible: false };
   const hand = view.swapped ?? mine;
   const known = hand.flatMap((c) => (c.face ? [{ ...c, face: c.face }] : []));
   const sum = you !== null && known.length > 0 && known.length === hand.length ? battleValue(known, halved) : null;
@@ -102,8 +102,8 @@ export function Console({ game, view, coach }: { game: Game; view: Snapshot; coa
   // One Quyết Đấu a round at most, so if you have it, the hand being shot at is yours.
   const shot = view.showing === 'handShot' && you !== null && view.table!.seats[you]!.skill === 'liDon';
   const held = useLanded(sum && !onStage(view) && !shot ? {
-    total: vi.table.points(halved ? vi.table.half(sum.total, sum.value) : sum.value, flaw === 'young'),
-    flaw,
+    total: invincible ? vi.table.twoAces : vi.table.points(halved ? vi.table.half(sum.total, sum.value) : sum.value, flaw === 'young'),
+    flaw: invincible ? null : flaw,
     note: noteOn({ ...me!, hand }),
   } : null, game.myCardsLanded);
   const hint = panel ? (

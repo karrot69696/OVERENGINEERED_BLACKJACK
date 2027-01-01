@@ -34,13 +34,34 @@ The old names are in [REGISTRY.md](../../REGISTRY.md#skills), for whoever still 
 - Whatever costs a use can be cancelled by [Tố Giác](#tố-giác) between paying and the effect, all but [Án Tử](#án-tử). Whatever
   is free cannot.
 - Where a skill has a dearer way to use it, for two uses, that is only offered while you have two left.
-- Only one Xì dách or Ngũ linh a round that a skill had a part in [pays](rules.md#points) a player, whichever comes first.
+- Only one Xì dách, Xì bành or Ngũ linh a round that a skill had a part in [pays](rules.md#points) a player, whichever comes first.
 - A card that changes hands lands face-down, but whoever had seen it still knows it. Only a swap with a [crush](#chiếm-hữu)
   makes the others forget.
 - Points that go from one player to another are never more than the first one has. Nobody drops below 0.
 - **A Xì dách or Ngũ linh protects nobody**, dealt or made. Its points are paid and stay, but the cards lie open for everyone to
   choose from, and every skill works on that player like on anybody else. The hand that is battled in the end can be over 21 or
   [non](rules.md#too-few-points-non).
+- **A Xì bành protects from everything.** See below.
+
+### Xì bành and the skills
+
+Whoever has a [Xì bành](rules.md#xì-bành) is on no list, and neither are their cards. A skill that has nobody else left cannot be used, and a
+reaction that has nothing else left is not asked about. Lừa Đảo invites fewer. What else could reach them:
+
+| Skill | What happens |
+|---|---|
+| Án Tử | Passes them by and hits the best of the others, or nobody if there is no other |
+| Quỷ Nhập | Talismans on them fall off at that moment, and none can be put on |
+| Chí Mạng | Cannot send a card to them |
+| Đoạt Mệnh | Their cards cannot be stolen. Their own sees what others draw, and cannot swap for it |
+| Chiếm Hữu | Cannot pick them as a crush, and if there is nobody else there is none this round. A crush who gets one later cannot be swapped with, and nor can the owner of the skill. Points for the crush go on |
+| Lừa Đảo | They are not invited. Somebody who gets one out of the pool keeps it |
+| Khô Máu | They cannot be challenged, and the host cannot play them for double. Áp Chế is left out as soon as one of the two has one |
+| Suy Luận | Cannot accuse them. Its own owner drops no card for a right guess |
+| Quyết Đấu | Two aces in the second battle are not halved and win it. A tie of two Xì bành is no reason to come back |
+| Cuồng Nộ, Tiên Tri, Vùng Ký Ức | Their owner is not asked, because their hand cannot change |
+| Tố Giác | Has no card to pay with, so it is not asked. Others can still cancel what a host with one does to the table |
+| Vũ Hội | They play like everybody else |
 
 ## Giả Kim Thuật
 
@@ -373,10 +394,11 @@ Whenever one of them pays a use, Tố Giác is asked before anything happens. Th
   of the skill.
 - **Owner:** Giấu Bài takes somebody else's card by its back and for two uses. Top or bottom is chosen blind as well, and its
   owner sees the card after that.
-- **Owner:** fake aces are taken out before a hand is judged for a Xì dách or Ngũ linh, and put back for its total.
+- **Owner:** fake aces are taken out before a hand is judged for a Xì dách, Xì bành or Ngũ linh, and put back for its total.
 - **Owner:** a card that Biến Hình has changed is always an ace. That goes over everything that was on it before.
 - **Owner:** Quỷ Nhập, Xoá Sổ and Biến Hình hit somebody who was dealt a Xì dách as well, by the
   [one rule for all skills](rules.md#decisions).
+- **Owner:** no skill reaches a Xì bành. That is decided in one place and not by each skill.
 - **Owner:** Vùng Ký Ức can turn her own open Xì dách or Ngũ linh face-down again.
 - **Owner:** Án Tử and Quỷ Nhập cannot touch each other, and a line of small print under both says why.
 - **Owner:** stealing with Đoạt Mệnh costs two uses, and nothing can be stolen from somebody who has been battled.

@@ -32,13 +32,14 @@ it('fills in what a table did not have yet when an older version saved it', () =
     delete seat.halved;
     delete seat.lentTo;
     delete seat.met;
+    delete seat.invincible;
   }
   const back = Match.restore({ ...save, version: save.version - 1, base: { ...save.base, table: table as typeof save.base.table } });
   const fresh = emptyTable(4);
   expect(back.table).toEqual(expect.objectContaining({ pool: fresh.pool }));
   for (const [i, seat] of back.table.seats.entries()) {
-    const { disguise, halved, lentTo, met } = fresh.seats[i]!;
-    expect(seat).toMatchObject({ halved, lentTo, met, ...(seat.skill !== 'liDon' && { disguise }) });
+    const { disguise, halved, lentTo, met, invincible } = fresh.seats[i]!;
+    expect(seat).toMatchObject({ halved, lentTo, met, invincible, ...(seat.skill !== 'liDon' && { disguise }) });
   }
 });
 

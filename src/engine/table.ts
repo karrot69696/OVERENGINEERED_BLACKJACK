@@ -38,7 +38,7 @@ export interface TableCard {
 export type SeatStatus =
   | 'waiting' // turn has not come yet
   | 'acting'
-  | 'stood'; // or dealt a blackjack, which is paid at once and leaves nothing to do in a turn
+  | 'stood'; // or dealt a hand that is paid at once and leaves nothing to do in a turn
 
 /** The skill somebody pretends to have. */
 export interface Disguise {
@@ -58,6 +58,11 @@ export interface TableSeat {
   points: number;
   status: SeatStatus;
   battled: boolean;
+  /**
+   * Xì bành, two real aces, from the moment it turns up until the round is over. It beats everything but another one, no skill can aim at it, and nothing
+   * changes it any more. The engine sees to that, see `#reachable`.
+   */
+  invincible: boolean;
   /** Only half of this hand counts in battle: Quyết Đấu is back for another try. */
   halved: boolean;
   /** Everyone can see that a snapshot exists. Only its owner gets the ranks. */
@@ -124,11 +129,11 @@ export interface Table {
 /** 'fate' is a card that comes after one with Duyên. */
 export type DrawReason = 'deal' | 'extra' | 'hit' | 'rewind' | 'fate';
 export type DeckEnd = 'top' | 'bottom';
-/** 'expose' is for good, where 'skill' cards usually turn back. The hands that pay come with this every time, also when they lie open already: it is how everyone hears why. */
-export type RevealReason = 'blackjack' | 'fiveCards' | 'battle' | 'skill' | 'expose';
 /** The hands that pay on the spot. */
-export type BonusHand = 'blackjack' | 'fiveCards';
-export type PointReason = 'battle' | 'tie' | BonusHand | 'hostBlackjack' | 'minigame' | 'party' | 'crush';
+export type BonusHand = 'twoAces' | 'blackjack' | 'fiveCards';
+/** 'expose' is for good, where 'skill' cards usually turn back. The hands that pay come with this every time, also when they lie open already: it is how everyone hears why. */
+export type RevealReason = BonusHand | 'battle' | 'skill' | 'expose';
+export type PointReason = 'battle' | 'tie' | BonusHand | 'hostBlackjack' | 'hostTwoAces' | 'minigame' | 'party' | 'crush';
 /** What becomes of a hand in a duel that somebody else is in: they only hear who won. */
 export type Secret<T> = T | null;
 /** Why points go from one player to another. */
@@ -168,14 +173,16 @@ export type TableEvent =
   | { t: 'roundStarted'; round: number; host: Seat; draft: boolean }
   /** What everyone has for this round, all at once. */
   | { t: 'skillsDealt'; skills: SkillId[]; uses: number[]; disguises: (Disguise | null)[] }
+  /** Or a Xì bành. What it is comes with the cards, which turn up right after this. */
   | { t: 'dealtBlackjack'; seat: Seat }
-  /** Everyone has two cards, and a blackjack among them has been paid. */
+  /** Everyone has two cards, and a good hand among them has been paid. */
   | { t: 'handsDealt' }
   | { t: 'playStarted' }
   | { t: 'turnStarted'; seat: Seat; role: 'player' | 'host' }
   /** The host goes on after somebody else's turn in between. Not a new turn. */
   | { t: 'turnResumed'; seat: Seat }
-  | { t: 'stood'; seat: Seat }
+  /** `invincible`: not because they wanted to. A Xì bành ends the turn. */
+  | { t: 'stood'; seat: Seat; invincible?: true }
   | { t: 'battleStarted'; host: Seat; foe: Seat }
   | {
       t: 'battleResolved';
@@ -189,6 +196,8 @@ export type TableEvent =
       young: Seat[];
       /** What Áp Chế has put on the two. It is in the values already. */
       tags?: Tag[];
+      /** Whoever has a Xì bành, which no value can beat. */
+      invincible?: Seat[];
       winner: Seat | null;
     }
   | { t: 'pointsGained'; seat: Seat; amount: number; points: number; reason: PointReason }
@@ -202,6 +211,7 @@ export type TableEvent =
    * `overtime`: several players lead with enough points, so another round decides. `left`: somebody has enough points, but so many rounds are still to come
    * until everyone has been the host equally often.
    */
+  /** 'hostBlackjack': or a Xì bành that the host was dealt. */
   | { t: 'roundEnded'; reason: 'battles' | 'hostBlackjack'; overtime: boolean; left: number }
   | { t: 'matchEnded'; winner: Seat }
   // Cards
@@ -282,7 +292,7 @@ export type TableEvent =
   | { t: 'handsTagged'; by: Seat; tags: Tag[] }
   /** The two show each other their cards, and nobody else. */
   | { t: 'duelStarted'; by: Seat; foe: Seat; cards: CardRef[] }
-  | { t: 'duelResolved'; by: Seat; foe: Seat; byValue: Secret<number>; foeValue: Secret<number>; young: Seat[]; tags?: Tag[]; winner: Seat | null }
+  | { t: 'duelResolved'; by: Seat; foe: Seat; byValue: Secret<number>; foeValue: Secret<number>; young: Seat[]; tags?: Tag[]; invincible?: Seat[]; winner: Seat | null }
   // Án Tử
   | { t: 'scytheRaised'; seat: Seat }
   /** She passes everyone in `checked`, and then swings at whoever has a card in `cuts`. */
@@ -347,6 +357,7 @@ export function emptyTable(seatCount: number): Table {
       points: 0,
       status: 'waiting' as SeatStatus,
       battled: false,
+      invincible: false,
       halved: false,
       snapshot: null,
       lentTo: null,
@@ -429,6 +440,7 @@ export function applyEvent(table: Table, e: TableEvent): void {
         s.hand = [];
         s.status = 'waiting';
         s.battled = false;
+        s.invincible = false;
         s.halved = false;
         s.snapshot = null;
         s.lentTo = null;
@@ -533,6 +545,12 @@ export function applyEvent(table: Table, e: TableEvent): void {
         if (!found) continue;
         found.card.face = face;
         found.card.faceUp = true;
+      }
+      if (e.reason === 'twoAces') {
+        const { seat } = e.cards[0]!;
+        const s = table.seats[seat]!;
+        Object.assign(s, { invincible: true, talisman: null });
+        if (s.status === 'waiting' && seat !== table.host) s.status = 'stood'; // there is nothing left for them to do in a turn
       }
       break;
     case 'cardsHidden':

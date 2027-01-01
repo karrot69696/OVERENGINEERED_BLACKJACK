@@ -32,7 +32,7 @@ flowchart LR
 | ĐANG CÓ LƯỢT, floating slowly over someone and pointing at them | It is their turn. A chance to react is not a turn. |
 | A bar under a name, burning from green to red | They are being asked something, and this is their time. A bot's bar is only for show: it answers at once. |
 | A twisted gold frame with a crown and rubies | The host |
-| A golden line above your own cards | What to know about the hand you hold: a [Ngũ linh can still lose](../game/rules.md#points). It is gone once the hand has been battled |
+| A golden line above your own cards | What to know about the hand you hold: a [Ngũ linh can still lose](../game/rules.md#points), a [Xì bành](../game/rules.md#xì-bành) cannot. It is gone once the hand has been battled |
 | The number on a player card | Their points. The closer to [what wins](../game/rules.md#winning), the harder it glows and beats and the more sparks it throws. From there on it is red. The beads on the card count up to the same number. |
 | +3 or −3 in the lower left corner of a card | Points a skill added or took. That corner is never covered by the next card. A card that gained shimmers as well. |
 | A red cross and a 0 on a card | [Xoá Sổ](../game/skills.md#xoá-sổ) struck it out |
@@ -40,6 +40,7 @@ flowchart LR
 | A strip or two of yellow paper on a forehead | Talismans: for each of them somebody else decides one thing that this player does |
 | A heart beside a portrait | A crush. Only its owner sees it until it is out in the open |
 | A gold XÌ DÁCH over a portrait | Their cards lie open and are a Xì dách that has yet to be battled. If a skill spoils it, QUẮC or NON may take its place |
+| VÔ ĐỊCH on a portrait, and a gold XÌ BÀNH over the cards | A [Xì bành](../game/rules.md#xì-bành): no skill reaches them until the round ends. It stays after their battle |
 | VỪA NHẬN on one of your own cards | It came back from [Lừa Đảo](../game/skills.md#lừa-đảo) last time, and you cannot put it in again. Only you see this |
 | A small girl with a scythe next to somebody | They used [Án Tử](../game/skills.md#án-tử): somebody loses a card before the host's first battle |
 | A small maid with a blade in the middle, and a card floating before her | [Chí Mạng](../game/skills.md#chí-mạng) has stopped the card that was just drawn, and somebody is deciding where it goes. It is not in a hand yet, and no total counts it |

@@ -78,10 +78,13 @@ export const cardValue = ({ face, bonus, zero }: Played, ace: 1 | 11): number =>
 export const strengthOf = ({ face, bonus, zero }: Played): number => (zero ? 0 : face.rank + bonus);
 
 /** The hand that pays on the spot, if this is one. It goes by the real cards alone, as if the fake aces were not there. Those only count for the total. */
-export function bonusHand(cards: readonly Played[]): 'blackjack' | 'fiveCards' | null {
+export function bonusHand(cards: readonly Played[]): 'twoAces' | 'blackjack' | 'fiveCards' | null {
   const real = cards.filter((c) => !c.fake);
   const total = handValue(real);
-  if (real.length === 2 && total === BUST_OVER && !real.some((c) => c.zero)) return 'blackjack';
+  if (real.length === 2 && !real.some((c) => c.zero)) {
+    if (real.every((c) => c.face.rank === 1)) return 'twoAces'; // whatever skills have put on them
+    if (total === BUST_OVER) return 'blackjack';
+  }
   return real.length === 5 && total <= BUST_OVER ? 'fiveCards' : null;
 }
 

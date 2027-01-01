@@ -1,4 +1,4 @@
-import { cardIds, cardIn, onEvent, type Ctx, type Skill } from '../skill.ts';
+import { cardIds, cardIn, onEvent, ownHand, type Ctx, type Skill } from '../skill.ts';
 
 /** Chí Mạng may already have sent the card elsewhere, even to us. */
 const heldByOther = (g: Ctx, cardId: number): boolean => ![null, g.me].includes(g.holderOf(cardId));
@@ -7,6 +7,7 @@ const heldByOther = (g: Ctx, cardId: number): boolean => ![null, g.me].includes(
 export const latKeo: Skill = {
   id: 'latKeo',
   active: {
+    touches: ownHand,
     price: ({ rules }) => rules.robbery,
     // Nobody misses a card once they have been battled, and theirs lie open.
     choices: ({ me, table }) => {
