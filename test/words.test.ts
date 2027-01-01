@@ -109,6 +109,20 @@ it('says when a hand only looks as if it pays, and why, to whoever may know', ()
   expect(star.read()).toMatch(/YOU, Claude: .*10♠ A♥\(fake ace\) = 21\. This is no Xì dách and pays nothing: a fake ace does not count as a card for that\n/);
 });
 
+it('tells an AI who made it draw, and who made it use its skill', () => {
+  const { w, read } = sitDown({ hands: ['TS 2S', 'TH 6H', 'TD 6D', 'TC 9C'], skills: ['bienHinh', 'quyNhap', 'hackNao', 'traHang'], host: 2 });
+  while (w.truth(0).turn !== 0) {
+    if (!w.answer('an', { do: 'pick', choice: { kind: 'seats', seats: [0], times: 2 } }) && !w.answer('an', { do: 'pass' })) w.wait(1000); // about the bot, which goes first
+  }
+  expect(w.truth(0).seats[0]!.talisman).toEqual({ by: 1, count: 2 });
+  w.answer('an', { do: 'pick', choice: { kind: 'mode', mode: 'hit' } });
+  w.answer('an', { do: 'pick', choice: { kind: 'mode', mode: 'skill' } });
+  w.answer('an', { do: 'pick', choice: { kind: 'seats', seats: [2] } });
+  expect(read()).toMatch(/\n- an makes you draw \(Quỷ Nhập\): \S+\n/);
+  expect(read()).toMatch(/\n- an ép Claude dùng Biến Hình lên binh\n/);
+  expect(read()).not.toMatch(/\n- Claude dùng/);
+});
+
 it('marks whoever has a Xì bành, and says why no skill can choose them', () => {
   const missing = /\n\(Not on the list: an, vô địch with a Xì bành\. No skill can aim at it or change those cards until the round ends\.\)\n?/;
   const { read, choose } = sitDown({ hands: ['TS 6S', 'AH AD', 'TD 6D', 'TC 9C'], skills: ['daoLua', 'anhEm', 'hackNao', 'traHang'] });

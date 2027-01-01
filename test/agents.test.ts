@@ -6,7 +6,7 @@ import { NETWORK_GRACE, TURN_LIMIT, TURN_REST } from '../src/protocol/pacing.ts'
 import { DEEDS_KEPT, remember, stirs } from '../src/server/agent/hearing.ts';
 import { ABANDONED_TTL, AGENT_CHAT_GAP, AGENT_GRACE, AGENT_LINES, AGENT_LOBBY_GRACE, AGENT_TIME, AWAY_GRACE, LOBBY_GRACE, RoomCore, type AgentCall, type Briefing, type RoomPorts, type RoomState } from '../src/server/room-core.ts';
 import { briefingText } from '../src/server/agent/words.ts';
-import { cardId, events, pickMode, pickSeat, rig, say, skill, swap } from './helpers.ts';
+import { cardId, events, pickCard, pickMode, pickSeat, rig, say, skill, stand, swap } from './helpers.ts';
 import { World, type Agent } from './world.ts';
 
 let w: World;
@@ -522,6 +522,22 @@ describe('chat', () => {
     const done = events(m);
     expect([0, 1, 2, 3].filter((seat) => stirs(done, seat))).toEqual([1]);
     expect(done.reduce<number[][]>(remember, [])).toContainEqual([0, 1]);
+  });
+
+  it('takes whoever used Quỷ Nhập for the one who did what somebody was made to do', () => {
+    const m = rig({ hands: ['TS 8S', '5H 6H', 'TD 4D', 'TC 9C'], next: '2S', skills: ['quyNhap', 'xoaSo', 'hackNao', 'traHang'] });
+    say(m, 0, { do: 'skill', choice: { kind: 'seats', seats: [1], times: 2 } });
+    say(m, 0, stand);
+    events(m);
+    say(m, 0, pickMode('hit'));
+    const drawn = events(m);
+    expect([0, 1, 2, 3].filter((seat) => stirs(drawn, seat))).toEqual([1]);
+    expect(drawn.reduce<number[][]>(remember, [])).toContainEqual([0, 1]);
+    say(m, 0, pickMode('skill'));
+    say(m, 0, pickCard(cardId(m, 2, 'TD')));
+    const struck = events(m);
+    expect([0, 1, 2, 3].filter((seat) => stirs(struck, seat))).toEqual([1, 2]);
+    expect(struck.reduce<number[][]>(remember, [])).toEqual(expect.arrayContaining([[0, 1], [0, 2]]));
   });
 
   it('gives a crush something to talk about when cards are swapped with them, and nobody else', () => {

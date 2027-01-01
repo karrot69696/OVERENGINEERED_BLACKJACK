@@ -241,6 +241,9 @@ reaction that has nothing else left is not asked about. Lừa Đảo invites few
 - Standing and battling are never offered, and neither is Khô Máu to a host, because that is a battle.
 - Tố Giác is not asked about your own skills while its owner wears your talisman. Nobody would cancel themselves, but a talisman
   is used up.
+- **The log names who it was**, in one line with what they made them do: "Opus ép Fable dùng Biến Hình lên Minh", or "ép Fable rút 1 lá". Everybody
+  has seen who pasted the talisman, so that is no secret. About a [disguise](#the-disguise) the line is the same, and that nothing comes of it
+  is all there is to see.
 - It cannot be put on the owner of [Án Tử](#án-tử), and her scythe passes the owner of Quỷ Nhập by.
 
 ## Xoá Sổ
@@ -387,6 +390,7 @@ Whenever one of them pays a use, Tố Giác is asked before anything happens. Th
 - **Owner:** Vùng Ký Ức gains a use once a round for going back outside its turn.
 - **Owner:** Quỷ Nhập has three uses, no secret one, cannot force a battle, and answers for a skill that reacts. One talisman is
   one decision, whichever comes first. Two can be pasted at once, and the second works right after the first.
+- **Owner:** the log does not make a forced skill or hit look like a choice of the player who was forced.
 - **Owner:** the use that Quỷ Nhập gets back for a forced hit comes once in a turn at most. It may tell the whole table that
   somebody is not over 21.
 - **Owner:** Án Tử never hits whoever used her, and cannot be cancelled.

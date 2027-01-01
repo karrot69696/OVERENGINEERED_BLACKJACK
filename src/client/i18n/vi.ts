@@ -510,7 +510,8 @@ export const vi = {
     transformed: (who: string) => `1 lá của ${who} biến thành A ánh sao`,
     saw: (whom: string) => `Bạn đã xem bài của ${whom}`,
     lastLap: (n: number) => `Có người đủ điểm rồi, còn ${n} ván nữa`,
-    possessed: { hit: (who: string) => `${who} bị ép rút bài`, skill: (who: string) => `${who} bị ép dùng kỹ năng` },
+    /** In front of what somebody else had them do. */
+    forced: (by: string, deed: string) => `${by} ép ${deed}`,
     talismanOff: (who: string) => `Bùa trên người ${who} rớt mất`,
     struckOut: (who: string) => `1 lá của ${who} bị xoá về 0`,
     fake: (who: string) => `${who} nhận 1 lá A ánh sao`,

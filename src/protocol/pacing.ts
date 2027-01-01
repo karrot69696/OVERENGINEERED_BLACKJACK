@@ -190,6 +190,7 @@ export function playTime(e: TableEvent): number {
     case 'dealtBlackjack':
       return beats(1);
     case 'handsDealt':
+    case 'skillFizzled':
       return 0;
     case 'playStarted':
       return beats(1);

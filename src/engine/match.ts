@@ -499,12 +499,13 @@ export class Match {
     const deed = answer?.do === 'pick' ? (modeIn(answer.choice) as Deed) : null;
     this.#emit({ t: 'possessed', seat, by, deed });
     yield* this.#settle();
-    if (deed === 'hit') yield* this.#hitOrSkill(seat, { do: 'hit' });
+    if (deed === 'hit') yield* this.#hitOrSkill(seat, { do: 'hit' }, by);
     if (deed === 'skill') {
       const { choices } = option as { choices: ChoiceSpec };
       const choice = yield* this.#decide(by, seat, skill, choices);
       // In a disguise it only looks like that skill.
       if (!disguise || SKILLS[skill].active!.cost?.(choice) === 0) yield* this.#hitOrSkill(seat, { do: 'skill', choice }, by);
+      else this.#emit({ t: 'skillFizzled', seat, by, skill });
     }
     return deed;
   }
@@ -574,12 +575,12 @@ export class Match {
   *#hitOrSkill(seat: Seat, answer: Answer, driver = seat): Flow {
     if (answer.do === 'hit') {
       this.#causes.add('hit');
-      this.#draw(seat, 'hit');
+      this.#draw(seat, 'hit', driver);
     } else if (answer.do === 'skill') {
       const { skill, worn } = onHand(this.table.seats[seat]!);
       const active = SKILLS[skill].active!;
       const g = this.#ctx(seat, worn, driver);
-      if (yield* this.#use(seat, skill, active.cost?.(answer.choice) ?? active.price?.(g, answer.choice) ?? 1, answer.choice)) {
+      if (yield* this.#use(seat, skill, active.cost?.(answer.choice) ?? active.price?.(g, answer.choice) ?? 1, answer.choice, driver)) {
         yield* active.run(g, answer.choice) ?? [];
       }
     }
@@ -685,7 +686,7 @@ export class Match {
       if (by !== undefined && paid && !isEmpty(paid)) {
         // Quỷ Nhập answers this one, and pays with the use of whoever wears the talisman. A false skill does nothing, for them either.
         const driven = yield* this.#haunted(seat, by, { kind: 'react', seat: by, ms: this.state.rules.reactMs, skill, choices: paid, about, puppet: seat }, () => !worn && ready());
-        if (!driven || !(yield* this.#use(seat, skill, cost(driven), driven))) return false;
+        if (!driven || !(yield* this.#use(seat, skill, cost(driven), driven, by))) return false;
         yield* trigger.run(this.#ctx(seat, worn, by), cause, driven) ?? [];
         return true;
       }
@@ -840,9 +841,9 @@ export class Match {
    * Pays for a skill. Returns false when somebody cancels it: then it has no
    * effect, and the use is gone all the same.
    */
-  *#use(seat: Seat, skill: SkillId, cost: number, choice?: Choice): Flow<boolean> {
+  *#use(seat: Seat, skill: SkillId, cost: number, choice?: Choice, driver = seat): Flow<boolean> {
     if (cost > 0) this.#unmask(seat);
-    this.#pay(seat, skill, cost, choice);
+    this.#pay(seat, skill, cost, choice, driver);
     if (cost === 0 || SKILLS[skill].unstoppable) return true; // what is free cannot be cancelled either
     for (const other of this.#seatsFrom(seat + 1)) {
       const { counter, id } = SKILLS[this.table.seats[other]!.skill];
@@ -868,7 +869,7 @@ export class Match {
         if (by !== seat) this.#emit({ t: 'seatFreed', seat, by: other });
         continue;
       }
-      this.#pay(other, id, 1, choice);
+      this.#pay(other, id, 1, choice, by);
       counter.run(g, choice);
       this.#emit({ t: 'skillCancelled', seat, skill, by: other });
       return false;
@@ -876,7 +877,8 @@ export class Match {
     return true;
   }
 
-  #pay(seat: Seat, skill: SkillId, cost: number, choice?: Choice): void {
+  /** `driver` made the choice, and the log names them if that is somebody else. */
+  #pay(seat: Seat, skill: SkillId, cost: number, choice?: Choice, driver = seat): void {
     const uses = this.table.seats[seat]!.uses - cost;
     if (uses < 0) throw new Error(`seat ${seat} cannot afford ${skill}`);
     this.#causes.add(skill);
@@ -887,6 +889,7 @@ export class Match {
       uses,
       seats: choice?.kind === 'seats' ? choice.seats : [],
       mode: choice?.kind === 'mode' ? choice.mode : null,
+      ...(driver !== seat && { by: driver }),
     });
   }
 
@@ -1031,14 +1034,14 @@ export class Match {
     this.#emit({ t: 'deckTraded', seat: me, count: take.length, top, sunk: down.filter((i) => !take.includes(i)).length });
   }
 
-  #draw(seat: Seat, reason: DrawReason): void {
+  #draw(seat: Seat, reason: DrawReason, driver = seat): void {
     const { deck } = this.state;
     const from = (reason === 'hit' && SKILLS[this.table.seats[seat]!.skill].drawsFrom) || 'top';
-    this.#take(seat, from === 'top' ? deck.pop()! : deck.shift()!, reason, from);
+    this.#take(seat, from === 'top' ? deck.pop()! : deck.shift()!, reason, from, driver);
   }
 
   /** A card that has just left the deck goes to somebody's hand. Whoever knew where it lay knows it now. */
-  #take(seat: Seat, face: Face, reason: DrawReason, from: DeckEnd | null): void {
+  #take(seat: Seat, face: Face, reason: DrawReason, from: DeckEnd | null, driver = seat): void {
     const { knownBy, foreseenBy } = this.state;
     const cardId = this.state.nextCardId++;
     const key = faceKey(face);
@@ -1046,7 +1049,7 @@ export class Match {
     delete foreseenBy[key];
     delete this.state.laidFor[key];
     if (reason === 'hit') this.#inAir = cardId;
-    this.#emit({ t: 'cardDrawn', seat, cardId, face, reason, from });
+    this.#emit({ t: 'cardDrawn', seat, cardId, face, reason, from, ...(driver !== seat && { by: driver }) });
   }
 
   #reveal(ids: readonly number[], reason: RevealReason): void {

@@ -4,6 +4,7 @@ import {
   applyEvent, bonusHand, DEFAULT_RULES, faceKey, isLegal, timeoutAnswer, viewOf, Match,
   type ActionAsk, type Emission, type Played, type SkillId, type TableAnswer, type TableEvent,
 } from '../src/engine/index.ts';
+import { describe as lineOf } from '../src/client/game/log.ts';
 import {
   askFor, battle, cardId, cards, events, hand, hit, kinds, pass, pickCard, pickMode, pickSeat, points, rig, say, show, skill, stand, swap, tag, trade,
 } from './helpers.ts';
@@ -14,6 +15,8 @@ type Setup = Partial<Parameters<typeof rig>[0]>;
 const uses = (m: Match, seat: number): number => m.table.seats[seat]!.uses;
 const kindsOf = (out: Emission[]): string[] => out.map((o) => o.event.t);
 const only = <T extends TableEvent['t']>(list: TableEvent[], t: T) => list.filter((e): e is Extract<TableEvent, { t: T }> => e.t === t);
+/** What the log says, with P0 and so on for the players. */
+const linesOf = (list: readonly (TableEvent | null | undefined)[]): string[] => list.flatMap((e) => (e && lineOf(e, (seat) => `P${seat}`)?.text) ?? []);
 const late = (m: Match, seat: number, chance = 0): void => say(m, seat, timeoutAnswer(askFor(m, seat), () => chance));
 const bottomOf = (m: Match, n = 1): string => show(m.state.deck.slice(0, n));
 const topOf = (m: Match, n = 1): string => show(m.state.deck.slice(-n).reverse());
@@ -757,6 +760,62 @@ describe('Quỷ Nhập', () => {
       expect([hand(m, 1), hand(m, 2)]).toEqual(['5H 6H', 'TD 8D']);
       const seen = m.takeOutput().map((o) => o.views[0]);
       expect(JSON.stringify([seen, viewOf(m.state, 0)])).not.toContain('liDon');
+      expect(seen.at(-1)).toEqual({ t: 'skillFizzled', seat: 1, by: 0, skill: 'latKeo' });
+      expect(linesOf(seen)).toContain('P0 ép P1 dùng Đoạt Mệnh'); // as about a real one
+    });
+  });
+
+  describe('in the log', () => {
+    it('names who made somebody draw, or use a skill on somebody, in one line', () => {
+      const m = rig({ hands: hands!, next: '2S 3S', skills: ['quyNhap', 'bienHinh', 'traHang', 'traHang'] });
+      say(m, 0, haunt(1, 2));
+      say(m, 0, stand);
+      m.takeOutput();
+      say(m, 0, pickMode('hit'));
+      expect(linesOf(events(m))).toEqual(['P0 ép P1 rút 1 lá']);
+      say(m, 0, pickMode('skill'));
+      say(m, 0, pickSeat(2));
+      expect(linesOf(events(m)).slice(0, 1)).toEqual(['P0 ép P1 dùng Biến Hình lên P2']);
+      say(m, 1, hit); // from here on it is their own idea
+      expect(linesOf(events(m))).toEqual(['P1 rút 1 lá']);
+      say(m, 1, skill([3]));
+      expect(linesOf(events(m))[0]).toBe('P1 dùng Biến Hình lên P3');
+    });
+
+    it('says so about a card from the bottom, and about saving a hand', () => {
+      const m = rig({ hands: hands!, bottom: '2S', skills: ['quyNhap', 'gatGio', 'quayXe', 'traHang'] });
+      say(m, 2, pass);
+      say(m, 0, skill([1]));
+      say(m, 0, skill([2]));
+      say(m, 0, stand);
+      if (m.asks[0]!.seat === 2) say(m, 2, pass); // saving is free, so that is still up to them
+      m.takeOutput();
+      say(m, 0, pickMode('hit'));
+      expect(linesOf(events(m))).toEqual(['P0 ép P1 rút 1 lá từ đáy']);
+      say(m, 1, stand);
+      if (m.asks[0]!.seat === 2) say(m, 2, pass);
+      m.takeOutput();
+      say(m, 0, pickMode('skill'));
+      expect(linesOf(events(m))).toEqual(['P0 ép P2 dùng Vùng Ký Ức', 'P2 lưu tay bài']);
+    });
+
+    it('says so about a skill that reacts, and nothing but the talisman if it does not', () => {
+      const setUp = (): Match => {
+        const m = rig({ hands: ['TS 8S', '5H 6H', 'TD 8D', 'TC 9C'], next: '2D 7S', skills: ['quyNhap', 'traHang', 'batBai', 'traHang'] });
+        say(m, 2, pickCard(cardId(m, 2, '2D')));
+        say(m, 0, skill([2]));
+        say(m, 2, pass);
+        say(m, 0, stand), say(m, 0, pass);
+        m.takeOutput();
+        say(m, 1, skill(cardId(m, 1, '5H')));
+        return m;
+      };
+      const used = setUp();
+      say(used, 0, pickCard(cardId(used, 2, 'TD')));
+      expect(linesOf(events(used))).toEqual(['P1 dùng Giả Kim Thuật', 'P0 ép P2 dùng Tố Giác', 'P2 trả 1 lá về đáy', 'P2 tố giác, Giả Kim Thuật của P1 bị huỷ']);
+      const passed = setUp();
+      say(passed, 0, pass);
+      expect(linesOf(events(passed))).toEqual(['P1 dùng Giả Kim Thuật', 'Bùa trên người P2 rớt mất', 'P1 trả 1 lá về đáy']);
     });
   });
 

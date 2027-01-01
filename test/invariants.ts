@@ -305,6 +305,28 @@ export function checkInvariants(wild: number): void {
     expect([...seen].sort()).toEqual(Object.keys(REASONS).sort()); // or this would prove nothing
   });
 
+  it('names whoever made somebody do something, every time and only then', () => {
+    let forced = 0;
+    for (const seed of SEEDS) {
+      /** Whose next deed is not their own, and who chose it. */
+      const puppets = new Map<Seat, Seat>();
+      for (const { output } of playMatch(seed, { wild })) {
+        for (const { event: e, views } of output) {
+          if (e.t === 'possessed' && e.deed) puppets.set(e.seat, e.by);
+          if (e.t !== 'skillFizzled' && e.t !== 'skillUsed' && !(e.t === 'cardDrawn' && e.reason === 'hit')) continue;
+          check(e.by === puppets.get(e.seat), `by ${e.by}, and not ${puppets.get(e.seat)}`);
+          for (const view of views) {
+            const line = view && lineOf(view, (seat) => `P${seat}`)?.text;
+            if (line && /^P\d (ép|dùng|rút)/.test(line)) check(line.startsWith(e.by === undefined ? `P${e.seat} ` : `P${e.by} ép P${e.seat} `), `that is not who it was: ${line}`);
+            else check(e.t === 'skillUsed' && e.mode === 'snapshot' && e.by === undefined, 'a deed without a line');
+          }
+          if (puppets.delete(e.seat)) forced++;
+        }
+      }
+    }
+    expect(forced).toBeGreaterThan(SEEDS.length / 2); // or this would prove nothing
+  });
+
   it('lets nothing near a Xì bành until the round is over', () => {
     let seen = 0;
     for (const seed of SEEDS) {

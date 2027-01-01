@@ -67,6 +67,8 @@ sequenceDiagram
   a fake ace is one of its cards. Only its owner reads that, or everybody while the hand lies open.
 - Whoever has a [Xì bành](../game/rules.md#xì-bành) is marked as vô địch at the table. Where that keeps somebody off a list of moves, the AI reads who is
   missing and why.
+- What Quỷ Nhập made somebody do names who did it, as in the [log](../game/skills.md#quỷ-nhập). Such a player counts as the one who did it when
+  the room looks for [who should answer](#talking) in the chat, too.
 - A Ngũ linh comes with the same note that people read above theirs: it can still lose to a hand with more points.
 - The adding up is done for it. Where it gives up a card, every card on the list says what the hand would be without it. With Giả Kim Thuật
   and Giấu Bài it also reads how many cards it can no longer get rid of, now and after one more. Nothing says which move is best.

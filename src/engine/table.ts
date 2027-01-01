@@ -216,7 +216,8 @@ export type TableEvent =
   | { t: 'matchEnded'; winner: Seat }
   // Cards
   /** `from` is null for a card that was dug out of the deck. */
-  | { t: 'cardDrawn'; seat: Seat; cardId: number; face: Face | null; reason: DrawReason; from: DeckEnd | null }
+  /** `by`: who made them, with Quỷ Nhập. */
+  | { t: 'cardDrawn'; seat: Seat; cardId: number; face: Face | null; reason: DrawReason; from: DeckEnd | null; by?: Seat }
   | { t: 'cardReturned'; seat: Seat; cardId: number; to: DeckEnd; reason: 'skill' | 'stash' | 'blast' | 'trade' | 'rewind' | 'rematch' | 'rage' }
   /** `stolen` by whoever has it now. Otherwise somebody else sent it there. */
   | { t: 'cardMoved'; from: Seat; to: Seat; cardId: number; face: Face | null; stolen?: true }
@@ -250,7 +251,7 @@ export type TableEvent =
   /** They will not, or cannot any more. It goes on to whoever has it by now. */
   | { t: 'cardReleased'; seat: Seat; cardId: number }
   // Skills
-  | { t: 'skillUsed'; seat: Seat; skill: SkillId; uses: number; seats: Seat[]; mode: Mode | null }
+  | { t: 'skillUsed'; seat: Seat; skill: SkillId; uses: number; seats: Seat[]; mode: Mode | null; by?: Seat }
   /** `by` may cancel what `seat` has just paid for, so Tố Giác's girl fetches their portrait. Before they are asked, whoever answers for them. */
   | { t: 'seatCuffed'; seat: Seat; by: Seat }
   /** They did not cancel it, and she gives it back. */
@@ -284,6 +285,8 @@ export type TableEvent =
   | { t: 'talismanSet'; seat: Seat; by: Seat; count: number }
   /** One talisman is gone, and this is what it makes them do. Nothing, if nobody decided in time. */
   | { t: 'possessed'; seat: Seat; by: Seat; deed: Deed | null }
+  /** They were made to use a skill, and that did nothing and cost nothing. Nobody is told why. */
+  | { t: 'skillFizzled'; seat: Seat; by: Seat; skill: SkillId }
   // Khô Máu
   | { t: 'duelAnswered'; seat: Seat; by: Seat; accepted: boolean }
   /** Whoever the host wanted to battle for twice the points backed out. */
@@ -717,6 +720,7 @@ export function applyEvent(table: Table, e: TableEvent): void {
       sweep();
       break;
     case 'handsDealt':
+    case 'skillFizzled':
     case 'duelAnswered':
     case 'bonusRefused':
     case 'cardShot':

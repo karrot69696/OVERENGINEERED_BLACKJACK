@@ -334,7 +334,7 @@ function eventText(news: Extract<News, { t: 'event' }>, name: Names, you: Seat |
     case 'handPeeked':
       return `You see the hand of ${name(e.seat)}: ${e.cards.map((c) => faceText(c.face)).join(' ')}`;
     case 'cardDrawn':
-      if (e.seat === you && e.reason !== 'deal') return `You draw ${faceText(e.face)}`;
+      if (e.seat === you && e.reason !== 'deal') return `${e.by === undefined ? 'You draw' : `${name(e.by)} makes you draw (Quỷ Nhập):`} ${faceText(e.face)}`;
       break;
     case 'cardsRevealed':
       if (e.reason === 'skill' || e.reason === 'expose') return `Face-up now: ${e.cards.map((c) => `${faceText(c.face)} of ${name(c.seat)}`).join(', ')}`;

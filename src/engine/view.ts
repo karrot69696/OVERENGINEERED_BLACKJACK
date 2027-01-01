@@ -109,6 +109,7 @@ export function redact(e: TableEvent, viewer: number, { knownBy, table }: MatchS
     case 'crushShown':
     case 'talismanSet':
     case 'possessed':
+    case 'skillFizzled': // nobody could miss that nothing came of it
     case 'duelAnswered':
     case 'battleFolded':
     case 'scytheRaised':

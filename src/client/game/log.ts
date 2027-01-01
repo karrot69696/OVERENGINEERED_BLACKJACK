@@ -12,6 +12,8 @@ export function noteOn({ hand, battled }: { hand: readonly TableCard[]; battled:
 
 export function describe(e: TableEvent, name: (seat: Seat) => string): { text: string; strong: boolean } | null {
   const line = (text: string, strong = false) => ({ text, strong });
+  /** What somebody does, or is made to do with Quỷ Nhập. */
+  const deed = (text: string, by?: Seat) => (by === undefined ? line(text) : line(vi.log.forced(name(by), text), true));
   const value = (seat: Seat, n: number): string => {
     if ('invincible' in e && Array.isArray(e.invincible) && e.invincible.includes(seat)) return vi.log.twoAces;
     return 'young' in e && e.young.includes(seat) ? vi.log.young(n) : String(n);
@@ -22,14 +24,14 @@ export function describe(e: TableEvent, name: (seat: Seat) => string): { text: s
     case 'cardDrawn':
       if (e.reason === 'fate') return line(vi.log.echo(name(e.seat)));
       if (e.reason !== 'hit') return null;
-      return line((e.from === 'bottom' ? vi.log.hitBottom : vi.log.hit)(name(e.seat)));
+      return deed((e.from === 'bottom' ? vi.log.hitBottom : vi.log.hit)(name(e.seat)), e.by);
     case 'stood':
       return line((e.invincible ? vi.log.unbeaten : vi.log.stood)(name(e.seat)));
     case 'skillUsed': {
-      if (e.mode === 'snapshot') return null;
+      if (e.mode === 'snapshot' && e.by === undefined) return null;
       const skill = vi.skills[e.skill].name;
       const whom = e.seats.map(name).join(', ');
-      return line(whom ? vi.log.skillOn(name(e.seat), skill, whom) : vi.log.skill(name(e.seat), skill));
+      return deed(whom ? vi.log.skillOn(name(e.seat), skill, whom) : vi.log.skill(name(e.seat), skill), e.by);
     }
     case 'snapshotTaken':
       return line(vi.log.saved(name(e.seat)));
@@ -84,7 +86,9 @@ export function describe(e: TableEvent, name: (seat: Seat) => string): { text: s
     case 'talismanSet':
       return line(vi.log.talisman(name(e.by), name(e.seat), e.count));
     case 'possessed':
-      return line((e.deed ? vi.log.possessed[e.deed] : vi.log.talismanOff)(name(e.seat)), e.deed !== null);
+      return e.deed === null ? line(vi.log.talismanOff(name(e.seat))) : null; // what they are made to do comes next, and says so
+    case 'skillFizzled':
+      return deed(vi.log.skill(name(e.seat), vi.skills[e.skill].name), e.by);
     case 'cardVoided':
       return line(vi.log.struckOut(name(e.seat)));
     case 'fakeAdded':

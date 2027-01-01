@@ -13,11 +13,11 @@ export type Deed = Seat[];
 function deedOf(e: TableEvent, doer: Seat | undefined): (Seat | undefined)[] | null {
   switch (e.t) {
     case 'cardDrawn':
-      return e.reason === 'hit' ? [e.seat] : null;
+      return e.reason === 'hit' ? [e.by ?? e.seat, e.seat] : null; // whoever made them is the one to talk to
     case 'stood':
       return [e.seat];
     case 'skillUsed':
-      return [e.seat, ...e.seats];
+      return [e.by ?? e.seat, e.seat, ...e.seats];
     case 'skillCancelled':
     case 'talismanSet':
       return [e.by, e.seat];

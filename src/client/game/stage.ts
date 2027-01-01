@@ -1351,6 +1351,8 @@ export class Stage {
       case 'minigameEnded':
         this.#minigame.finish(e);
         break;
+      case 'skillFizzled':
+        break; // nothing to see, and that is the point
       case 'thinking':
         this.#thinking = { seat: e.seat, from: this.#time, until: this.#time + e.ms / 1000 };
         break;
