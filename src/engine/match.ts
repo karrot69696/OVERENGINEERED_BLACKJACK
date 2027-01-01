@@ -10,7 +10,7 @@
  * the start of the round plus every answer since. `restore` plays them back. All
  * randomness comes from the saved state, so the result is exactly the same.
  */
-import { battleValue, bonusHand, cardValue, faceKey, flawOf, freshDeck, handValue, sameRanks, countRanks, BUST_OVER, type Face, type Flaw, type Rank } from './cards.ts';
+import { battleValue, bonusHand, cardValue, faceKey, flawOf, freshDeck, handValue, sameRanks, countRanks, BUST_OVER, type Face, type Flaw, type Played, type Rank } from './cards.ts';
 import { isLegal, type ActionAsk, type Answer, type Ask, type Choice, type ChoiceSpec, type ReactAsk } from './asks.ts';
 import { rewardsOf } from './minigames/index.ts';
 import { randomInt, seedRng, shuffle, type RngState } from './rng.ts';
@@ -41,7 +41,7 @@ import {
 import { redact } from './view.ts';
 
 /** Bump when a change would make old answers replay differently. */
-export const ENGINE_VERSION = 13;
+export const ENGINE_VERSION = 14;
 
 /** Per-player counts for the end screen and saved statistics. */
 export interface Tally {
@@ -76,8 +76,10 @@ export interface MatchState {
   paidHands: string[][];
   /** Whose cards a skill has changed since their last turn began. A good hand is not down to luck alone then. */
   helped: boolean[];
-  /** Bonuses each player has been paid this round for hands that a skill had a part in. */
-  helpedTo: BonusHand[][];
+  /** How many hands that a skill had a part in have paid each player this round. */
+  helpedTo: number[];
+  /** Those that did not, because there had been enough of them. Written like `paidHands`. */
+  refusedHands: string[][];
   /** What happens only once a round and already has. */
   fired: string[];
   /** Several players led with enough points when everyone had been the host equally often. From then on every round can be the last one. */
@@ -125,6 +127,7 @@ export function newMatchState(options: { seats?: number; key: readonly number[];
     paidHands: [],
     helped: [],
     helpedTo: [],
+    refusedHands: [],
     fired: [],
     overtime: false,
     tally: Array.from({ length: seats }, () => ({
@@ -204,7 +207,8 @@ function forgetBonuses(state: MatchState): void {
   const { seats } = state.table;
   state.paidHands = seats.map(() => []);
   state.helped = seats.map(() => false);
-  state.helpedTo = seats.map(() => []);
+  state.helpedTo = seats.map(() => 0);
+  state.refusedHands = seats.map(() => []);
 }
 
 /** Same round, host and points with fresh cards: players have already seen some of the old ones. */
@@ -722,10 +726,10 @@ export class Match {
 
   /**
    * Blackjack or five cards made during play. The same cards never pay twice. Whatever a player was dealt or
-   * hit pays every time, but once a skill had a part in it, each of the two only pays so often in a round.
+   * hit pays every time. Once a skill had a part in it, only the first ones of a round do, whatever kind they are.
    */
   #payBonusHands(): boolean {
-    const { rules, table, helped, helpedTo } = this.state;
+    const { rules, table, helped, helpedTo, refusedHands } = this.state;
     let news = false;
     for (const seat of this.#seatsFrom(table.turn ?? 0)) {
       const hand = this.#hand(seat);
@@ -733,12 +737,12 @@ export class Match {
       if (!kind || !this.#markPaid(seat)) continue;
       news = true;
       if (helped[seat]) {
-        const had = helpedTo[seat]!;
-        if (had.filter((k) => k === kind).length >= rules.helpedBonuses) {
+        if (helpedTo[seat]! >= rules.helpedBonuses) {
+          refusedHands[seat]!.push(keyOf(hand));
           this.#emit({ t: 'bonusRefused', seat, hand: kind });
           continue;
         }
-        had.push(kind);
+        helpedTo[seat]!++;
       }
       this.#reveal(hand.map((c) => c.id), kind);
       this.#gain(seat, rules[kind], kind);
@@ -747,11 +751,7 @@ export class Match {
   }
 
   #markPaid(seat: Seat): boolean {
-    const key = this.#hand(seat)
-      .filter((c) => !c.fake) // or adding one would make a new hand out of the same cards
-      .map((c) => faceKey(c.face))
-      .sort()
-      .join();
+    const key = keyOf(this.#hand(seat));
     const paid = this.state.paidHands[seat]!;
     if (paid.includes(key)) return false;
     paid.push(key);
@@ -1000,10 +1000,11 @@ export class Match {
   }
 
   #reveal(ids: readonly number[], reason: RevealReason): void {
+    // A skill shows its cards to the table even if one of them is already face-up, and a hand that pays says so even if all of them are.
+    const again = reason !== 'battle' && reason !== 'expose';
     const cards = ids
       .map((id) => findCard(this.table, id)!)
-      // A skill shows its cards to the table even if one of them is already face-up.
-      .filter(({ card }) => reason === 'skill' || !card.faceUp)
+      .filter(({ card }) => again || !card.faceUp)
       .map(({ seat, card }) => ({ seat, cardId: card.id, face: card.face }));
     if (cards.length === 0) return;
     for (const { cardId } of cards) this.state.knownBy[cardId] = this.#everyone();
@@ -1303,6 +1304,27 @@ export class Match {
       foretell: (count) => this.#foretell(me, driver, count),
     };
   }
+}
+
+/** The cards of a hand, in any order. */
+const keyOf = (hand: readonly Played[]): string =>
+  hand
+    .filter((c) => !c.fake) // or adding one would make a new hand out of the same cards
+    .map((c) => faceKey(c.face))
+    .sort()
+    .join();
+
+/** Why a hand pays nothing that looks as if it should: enough of them have paid this round, or a fake ace is one of the cards. */
+export type Unpaid = { hand: BonusHand; why: 'enough' | 'star' };
+
+/** For its owner. Everybody else only gets to know about a hand that lies open. */
+export function unpaidOf({ refusedHands, table }: MatchState, seat: Seat, viewer: Seat | null): Unpaid | null {
+  const hand = table.seats[seat]!.hand as KnownCard[];
+  if (seat !== viewer && !hand.every((c) => c.faceUp)) return null;
+  const real = bonusHand(hand);
+  if (real) return refusedHands[seat]!.includes(keyOf(hand)) ? { hand: real, why: 'enough' } : null;
+  const seeming = bonusHand(hand.map(({ fake: _, ...card }) => card));
+  return seeming && { hand: seeming, why: 'star' };
 }
 
 function isEmpty(spec: ChoiceSpec): boolean {

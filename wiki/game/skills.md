@@ -34,7 +34,7 @@ The old names are in [REGISTRY.md](../../REGISTRY.md#skills), for whoever still 
 - Whatever costs a use can be cancelled by [Tố Giác](#tố-giác) between paying and the effect, all but [Án Tử](#án-tử). Whatever
   is free cannot.
 - Where a skill has a dearer way to use it, for two uses, that is only offered while you have two left.
-- A Xì dách or Ngũ linh that a skill had a part in pays [once each per round](rules.md#points).
+- Only one Xì dách or Ngũ linh a round that a skill had a part in [pays](rules.md#points) a player, whichever comes first.
 - A card that changes hands lands face-down, but whoever had seen it still knows it. Only a swap with a [crush](#chiếm-hữu)
   makes the others forget.
 - Points that go from one player to another are never more than the first one has. Nobody drops below 0.

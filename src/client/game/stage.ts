@@ -961,6 +961,7 @@ export class Stage {
         this.#gain(e, handAt(e.seat), seatAt(e.seat));
         break;
       case 'bonusRefused':
+        if (e.seat !== you) break; // it lies open, and the log says enough
         // No sound: whoever sits next to you must not find out.
         this.fx.say(middle, vi.shouts.refused[e.hand], { size: 2, colour: C.ash, maxWidth: b.w - 190 }, 2.6, 6);
         this.fx.say({ x: middle.x, y: middle.y + 22 }, vi.shouts.refusedWhy, {}, 2.6, 6);

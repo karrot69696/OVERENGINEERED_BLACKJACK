@@ -64,7 +64,7 @@ export function redact(e: TableEvent, viewer: number, { knownBy, table }: MatchS
     case 'deckTraded':
       return e.seat === viewer ? e : { ...e, top: e.top.map(() => null) };
     case 'bonusRefused': // or everyone would know what they are holding
-      return e.seat === viewer ? e : null;
+      return e.seat === viewer || table.seats[e.seat]!.hand.every((c) => c.faceUp) ? e : null;
 
     case 'cardsRevealed': // face-up for the whole table
     case 'poolTaken':

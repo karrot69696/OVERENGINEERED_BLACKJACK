@@ -16,7 +16,7 @@ export interface Rules {
   blackjack: number;
   hostBlackjack: number;
   fiveCards: number;
-  /** How often a blackjack, and how often five cards, pay a player in one round when a skill had a part in it. */
+  /** How many good hands pay a player in one round when a skill had a part in them, all kinds together. */
   helpedBonuses: number;
 
   // ---- cards

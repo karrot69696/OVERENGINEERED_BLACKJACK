@@ -91,13 +91,15 @@ One point can be lost to nobody: when your crush loses to the host, you lose 1, 
   and never for a Xì dách.
 - Every new set of cards can pay again. The same cards never pay the same player twice in a round, however their points
   change.
-- **With the help of a skill**, Xì dách pays a player once a round, and so does Ngũ linh. What you were dealt or hit yourself
-  pays every time and uses up nothing.
+- **With the help of a skill**, one hand a round pays each player, whether it is a Xì dách or a Ngũ linh: the first they get. What you
+  were dealt or hit yourself pays every time and uses up nothing.
   - Cards you hit count as helped if a skill, your own or somebody else's, has changed your hand since your turn began. So
     Giả Kim Thuật and then a hit is help. Losing a card on somebody else's turn and hitting an ace in yours is not.
   - Two cards chosen out of [Tố Giác](skills.md#tố-giác)'s three, and the new hand of a [Quyết Đấu](skills.md#quyết-đấu),
     are help as well.
-  - When such a hand does not pay any more, only its owner is told. The cards stay face-down.
+  - When such a hand does not pay any more, only its owner is told. The cards stay face-down. If they lie open already, everybody is.
+- **The log names the reason for all points that somebody gets**, in the same line or in the one before. So a hand that pays is called out
+  every time, also when its cards have been lying open.
 
 ## Going over 21 (quắc)
 
@@ -174,10 +176,9 @@ questions and minigames stay as they are. On screen the setting goes by the leng
 - **Owner:** the limit can be chosen in the room, from 10 to 30.
 - **Owner:** too few points are judged like too many. 16 for a player and 15 for the host, as in the game people know, and never for a Ngũ linh. So
   standing on a small hand and hoping for the host to go over 21 is worth no more than a tie.
-- **Owner:** every new Xì dách or Ngũ linh that was dealt or hit pays, not only the first. With the help of a skill each of the
-  two pays once per player, because a host with Giả Kim Thuật could collect a whole match of bonuses in one round: 41 % of the time,
-  when playing for nothing else. Now that is 3 %.
-- The limit counts per round, like the uses of a skill, and separately for Xì dách and Ngũ linh.
+- **Owner:** every new Xì dách or Ngũ linh that was dealt or hit pays, not only the first. With the help of a skill only one pays per
+  player and round, whatever it is, because a host with Giả Kim Thuật could collect a whole match of bonuses in one round. It used to be
+  one of each. The first one is the one that pays, and not the best one.
 - **Owner:** 60 seconds for a turn and 16 per reaction, twice as long as in the first version, with a setting to change it.
 - **Owner:** three minutes for a whole turn, because every hit starts a new 60 seconds, and one player could hold up the table for eleven
   of them.

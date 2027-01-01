@@ -54,7 +54,7 @@ export function describe(e: TableEvent, name: (seat: Seat) => string): { text: s
     case 'battleResolved':
       return line(vi.log.battle(name(e.host), value(e.host, e.hostValue), name(e.foe), value(e.foe, e.foeValue)) + (e.halfOf === null ? '' : vi.log.half(e.halfOf)), true);
     case 'pointsGained':
-      return line(vi.log.points(name(e.seat), e.amount));
+      return line(vi.log.points(name(e.seat), e.amount, e.reason));
     case 'pointsLost':
       return line(vi.log.lost(name(e.seat), e.amount));
     case 'roundEnded':
@@ -62,7 +62,7 @@ export function describe(e: TableEvent, name: (seat: Seat) => string): { text: s
     case 'handPeeked':
       return line(vi.log.saw(name(e.seat)));
     case 'bonusRefused':
-      return line(vi.log.refused[e.hand]);
+      return line(vi.log.refused[e.hand](name(e.seat)));
     case 'deckPeeked':
       return line(vi.log.deck(name(e.viewer)));
     case 'pointsMoved':

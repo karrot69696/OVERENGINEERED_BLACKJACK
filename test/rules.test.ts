@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { handValue, timeoutAnswer, type EventOf, type Face, type Match, type Rules } from '../src/engine/index.ts';
+import { describe as lineOf } from '../src/client/game/log.ts';
+import { handValue, timeoutAnswer, unpaidOf, type EventOf, type Face, type Match, type Rules } from '../src/engine/index.ts';
 import { askFor, battle, cardId, cards, events, gains, hand, hit, pickCard, points, rig, say, skill, stand } from './helpers.ts';
 import { dice, playMatch } from './simulate.ts';
 
@@ -196,7 +197,7 @@ describe('bonus hands', () => {
     expect(askFor(m, 3)).toMatchObject({ battle: [0, 1, 2] });
   });
 
-  it('with the help of a skill, each of the two pays once a round, and only its owner hears about the next one', () => {
+  it('with the help of a skill, one hand a round pays, and only its owner hears about the next one', () => {
     const m = rig({ hands: ['AS 5S', 'TH 6H', 'TD KD', 'TC 9C'], next: 'KS QS 2H 3H 4H 5H 6D' });
     const swap = (card: string): void => (say(m, 0, skill(cardId(m, 0, card))), say(m, 0, hit));
     swap('5S');
@@ -214,10 +215,44 @@ describe('bonus hands', () => {
     swap('QS');
     for (let i = 0; i < 3; i++) say(m, 0, hit);
     expect(hand(m, 0)).toBe('AS 2H 3H 4H 5H');
-    expect(points(m)[0]).toBe(8); // the first of the other kind
-    swap('5H');
-    expect(hand(m, 0)).toBe('AS 2H 3H 4H 6D');
-    expect(points(m)[0]).toBe(8);
+    expect(points(m)[0]).toBe(3); // and the other kind does not pay either
+    expect(events(m).filter((e) => e.t === 'bonusRefused')).toMatchObject([{ hand: 'fiveCards' }]);
+  });
+
+  it('the first one a skill had a part in is the one that pays. If the next lies open, everybody hears that it does not', () => {
+    const m = rig({ hands: ['2S 3S', 'TH 6H', 'TD KD', '9C 8C'], next: '9H AC TC 2H' });
+    for (let i = 0; i < 4; i++) say(m, 0, hit);
+    say(m, 0, skill(cardId(m, 0, '9H')));
+    expect(hand(m, 0)).toBe('2S 3S AC TC 2H');
+    expect(points(m)[0]).toBe(5);
+    for (const card of ['2S', '3S', '2H']) say(m, 0, skill(cardId(m, 0, card)));
+    expect(hand(m, 0)).toBe('AC TC');
+    expect(points(m)[0]).toBe(5);
+    const [refused] = m.takeOutput().filter((o) => o.event.t === 'bonusRefused');
+    expect(refused!.views.every((v) => v !== null)).toBe(true);
+    expect(lineOf(refused!.event, (seat) => `P${seat}`)!.text).toBe('Xì dách của P0 bị vô hiệu: +0 điểm');
+    expect(unpaidOf(m.state, 0, 1)).toEqual({ hand: 'blackjack', why: 'enough' });
+  });
+
+  it('what was dealt or hit does not count towards that one', () => {
+    const m = rig({ hands: ['2S 3S', 'TH 6H', 'TD KD', '9C 8C'], next: '2H AC TC 4D KS' });
+    for (let i = 0; i < 3; i++) say(m, 0, hit);
+    expect(points(m)[0]).toBe(5); // by luck alone
+    say(m, 0, skill(cardId(m, 0, 'TC')));
+    say(m, 0, hit);
+    expect(hand(m, 0)).toBe('2S 3S 2H AC 4D');
+    expect(points(m)[0]).toBe(10); // with help, for the first time
+  });
+
+  it('starts anew with every round', () => {
+    const m = rig({ hands: ['AS 5S', 'TH 6H', 'TD KD', 'TC 9C'], next: 'KS' });
+    say(m, 0, skill(cardId(m, 0, '5S')));
+    say(m, 0, hit);
+    expect(m.state.helpedTo).toEqual([1, 0, 0, 0]);
+    for (const seat of [0, 1, 2]) say(m, seat, stand);
+    for (const seat of [0, 1, 2]) say(m, 3, battle(seat));
+    expect(m.table.round).toBe(2);
+    expect([m.state.helpedTo, m.state.refusedHands]).toEqual([[0, 0, 0, 0], [[], [], [], []]]);
   });
 
   it('what a player was dealt or hits pays every time, and uses up nothing', () => {
@@ -230,6 +265,17 @@ describe('bonus hands', () => {
       expect(m.table.seats[0]!.hand).toHaveLength(5);
       expect(points(m)[0]).toBe(total);
     }
+  });
+
+  it('says why a hand pays, also when its cards lie open already', () => {
+    const m = rig({ hands: ['2S 3S', 'TH 6H', 'TD KD', '9C 8C'], next: '2H AC TC' });
+    const lines = (): string[] => events(m).flatMap((e) => lineOf(e, (seat) => `P${seat}`)?.text ?? []);
+    for (let i = 0; i < 3; i++) say(m, 0, hit);
+    expect(hand(m, 0)).toBe('2S 3S 2H AC TC');
+    expect(lines().slice(-2)).toEqual(['P0 có ngũ linh!', 'P0 +5 điểm']);
+    for (const card of ['2S', '3S', '2H']) say(m, 0, skill(cardId(m, 0, card)));
+    expect(hand(m, 0)).toBe('AC TC');
+    expect(lines().slice(-2)).toEqual(['P0 có xì dách!', 'P0 +3 điểm']);
   });
 
   it('a card lost before your turn does not spoil what you hit in it', () => {

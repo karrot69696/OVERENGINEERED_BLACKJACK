@@ -86,6 +86,27 @@ it('adds up for the third card of Tố Giác too, but not where a card only chan
   expect(eraser.read()).not.toContain('leaves');
 });
 
+it('says when a hand only looks as if it pays, and why, to whoever may know', () => {
+  const { w, agent, read, choose } = sitDown({ hands: ['AS 5S', 'TH 6H', 'TD KD', 'TC 9C'], next: 'KS QS', skills: ['traHang', 'bienHinh', 'hackNao', 'khoMau'] });
+  choose(/5♠/), choose(/RÚT/);
+  expect(read()).not.toContain('pays nothing');
+  choose(/K♠/), choose(/RÚT/);
+  expect(read()).toMatch(/- Xì dách của Claude bị vô hiệu: \+0 điểm\n/);
+  expect(read()).toMatch(/YOU, Claude: .*A♠\S* Q♠ = 21\. This Xì dách pays nothing: a skill had a part in it, and you have had 1 bonus that way already/);
+  expect(w.truth(0).seats[0]!.hand.every((c) => c.faceUp)).toBe(false);
+  choose(/DẰN/);
+  expect(read()).toContain('pays nothing'); // for as long as it holds that hand
+  w.call(agent);
+  expect(read()).toMatch(/\(person\): .*hidden from you\n/);
+
+  const star = sitDown({ hands: ['TS 8S', 'TH 6H', 'TD 4D', 'TC 9C'], next: '3S', skills: ['bienHinh', 'hackNao', 'traHang', 'khoMau'] });
+  const mine = star.w.truth(0).seats[0]!.hand[1]!.id;
+  star.w.call(star.agent, { play: { ask: star.agent.last.ask!.id, answer: star.agent.last.moves.findIndex((m) => m.do === 'aim') } });
+  star.choose(/8♠ of yours/);
+  expect(star.w.truth(0).seats[0]!.hand[1]).toMatchObject({ id: mine, fake: true });
+  expect(star.read()).toMatch(/YOU, Claude: .*10♠ A♥\(fake ace\) = 21\. This is no Xì dách and pays nothing: a fake ace does not count as a card for that\n/);
+});
+
 it('asks for the card only once a skill for any card on the table is going to be used', () => {
   const { w, agent, read, choose } = sitDown({ hands: ['KC QD', 'TS 8S', 'TH 9S', '9C 8C'], next: '2D', skills: ['xoaSo', 'hackNao', 'traHang', 'traHang'] });
   const short = /\n1\. RÚT: .*\n2\. DẰN: .*\n3\. use Xoá Sổ on a card: then you get the list of cards to choose from(\n\(Stay in character.*)?$/;

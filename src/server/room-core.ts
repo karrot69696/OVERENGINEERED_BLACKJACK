@@ -18,6 +18,7 @@ import {
   Match,
   newMatchState,
   timeoutAnswer,
+  unpaidOf,
   viewOf,
   type Answer,
   type Ask,
@@ -32,6 +33,7 @@ import {
   type TableEvent,
   type TableSeat,
   type Tally,
+  type Unpaid,
 } from '../engine/index.ts';
 import { finalScores, settleTurn } from '../engine/minigames/arena.ts';
 import { LATE_MS, type Turn } from '../engine/minigames/grid.ts';
@@ -174,6 +176,8 @@ export interface Briefing {
   awaited: string[];
   /** What it knows of the top of the deck, see `foreseen`. */
   ahead: (Face | null)[];
+  /** Seat by seat: a hand that looks as if it pays and does not, as far as this AI may know. */
+  unpaid: (Unpaid | null)[];
   /** What is mentioned here for the first time in this match. */
   fresh: Topic[];
   /** Whether it is time to remind it of who it is. */
@@ -528,6 +532,7 @@ export class RoomCore {
       names: this.#names(),
       awaited: this.awaited(member.id),
       ahead: this.#match && member.seat !== null ? foreseen(this.#match.state, member.seat) : [],
+      unpaid: this.#match?.table.seats.map((_, seat) => unpaidOf(this.#match!.state, seat, member.seat)) ?? [],
       fresh,
       remind: round !== read.round,
       talk: this.#mayTalk(member, false) || (loud.length > 0 && this.#mayTalk(member, true) && (loud.length === moves.length || loud)),

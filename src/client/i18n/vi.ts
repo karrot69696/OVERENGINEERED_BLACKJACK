@@ -1,5 +1,5 @@
 /** Every word the player reads. Numbers of the game come from its rules, so a text can never disagree with them. */
-import { DEFAULT_RULES, HALF_LIMIT, type MinigameId, type RaceId, type SkillBlock, type SkillId } from '../../engine/index.ts';
+import { DEFAULT_RULES, HALF_LIMIT, type MinigameId, type PointReason, type RaceId, type SkillBlock, type SkillId } from '../../engine/index.ts';
 import type { Trait } from '../../protocol/agents.ts';
 import type { EmoteId } from '../../protocol/messages.ts';
 
@@ -40,7 +40,7 @@ export const vi = {
   skills: {
     traHang: {
       name: 'Giả Kim Thuật',
-      use: `Lượt của bạn, giảm 1 lần dùng: trả 1 lá trên tay về đáy chồng bài. Bạn có thể đạt được Xì dách và Ngũ linh nhờ kỹ năng này (và một số kỹ năng tương tự), mỗi loại ${helpedBonuses} lần mỗi ván.`,
+      use: `Lượt của bạn, giảm 1 lần dùng: trả 1 lá trên tay về đáy chồng bài. Bạn có thể đạt được Xì dách hoặc Ngũ linh nhờ kỹ năng này (và một số kỹ năng tương tự), nhưng mỗi ván chỉ được thưởng ${helpedBonuses} lần, dù là loại nào.`,
       passive: `Đầu lượt được +${restock.player} lần dùng. Làm nhà cái thì +${restock.host}.`,
       shout: 'SẮT VỤN HOÁ VÀNG!',
       ask: () => 'Chọn 1 lá để trả về đáy chồng bài',
@@ -401,7 +401,7 @@ export const vi = {
       ]),
     /** A good hand that earns nothing. */
     refused: { blackjack: 'XÌ DÁCH BỊ VÔ HIỆU!', fiveCards: 'NGŨ LINH BỊ VÔ HIỆU!' },
-    refusedWhy: `Chỉ được ngũ linh và xì dách nhờ kỹ năng, mỗi loại ${helpedBonuses} lần 1 ván`,
+    refusedWhy: `Xì dách và ngũ linh nhờ kỹ năng: tổng cộng chỉ được thưởng ${helpedBonuses} lần mỗi ván`,
     bust: () => any(['QUẮC! T_T', 'QUẮC! THAM THÌ THÂM', 'QUẮC! BIẾT THẾ KHÔNG RÚT', 'QUẮC! LẦN SAU GỠ LẠI']),
     young: () => any(['NON! T_T', 'NON! CHƯA ĐỦ TUỔI CHƠI', 'NON! SAO KHÔNG RÚT THÊM', 'NON! VỀ UỐNG SỮA ĐI']),
     newHost: (name: string) =>
@@ -464,8 +464,9 @@ export const vi = {
     stood: (who: string) => `${who} dằn`,
     blackjack: (who: string) => `${who} có xì dách!`,
     fiveCards: (who: string) => `${who} có ngũ linh!`,
-    points: (who: string, n: number) => `${who} +${n} điểm`,
-    refused: { blackjack: 'Xì dách bị vô hiệu: +0 điểm', fiveCards: 'Ngũ linh bị vô hiệu: +0 điểm' },
+    /** The line before it says what for, or else this one does. */
+    points: (who: string, n: number, why?: PointReason) => `${who} +${n} điểm${why === 'crush' ? ' nhờ crush' : why === 'party' ? ' vì là chủ tiệc' : ''}`,
+    refused: { blackjack: (who: string) => `Xì dách của ${who} bị vô hiệu: +0 điểm`, fiveCards: (who: string) => `Ngũ linh của ${who} bị vô hiệu: +0 điểm` },
     saved: (who: string) => `${who} lưu tay bài`,
     returned: (who: string) => `${who} trả 1 lá về đáy`,
     placed: (who: string) => `${who} úp 1 lá lên đầu chồng bài`,
@@ -487,7 +488,7 @@ export const vi = {
     crush: (who: string, crush: string) => `Crush của ${who} là ${crush}!`,
     talisman: (by: string, who: string, n: number) => `${by} yểm ${n} lá bùa lên ${who}`,
     courted: (who: string, crush: string) => `${who} đổi bài với ${crush}`,
-    lost: (who: string, n: number) => `${who} -${n} điểm`,
+    lost: (who: string, n: number) => `${who} -${n} điểm vì crush thua`,
     transformed: (who: string) => `1 lá của ${who} biến thành A ánh sao`,
     saw: (whom: string) => `Bạn đã xem bài của ${whom}`,
     lastLap: (n: number) => `Có người đủ điểm rồi, còn ${n} ván nữa`,

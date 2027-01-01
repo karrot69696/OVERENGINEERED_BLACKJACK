@@ -1,7 +1,8 @@
 import { expect, it } from 'vitest';
 import {
-  applyEvent, emptyTable, faceKey, Match, viewOf, type Face, type Seat, type Table, type TableEvent,
+  applyEvent, emptyTable, faceKey, Match, viewOf, type Face, type PointReason, type Seat, type Table, type TableEvent,
 } from '../src/engine/index.ts';
+import { describe as lineOf } from '../src/client/game/log.ts';
 import { playMatch } from './simulate.ts';
 
 const SEEDS = Array.from({ length: 60 }, (_, i) => i + 1);
@@ -104,6 +105,11 @@ class Witness {
   }
 }
 
+/** What the log has to say before somebody gets points for this, or along with it. */
+const REASONS: Record<PointReason, RegExp> = {
+  battle: / : /, tie: / : /, blackjack: /có xì dách/, hostBlackjack: /có xì dách/, fiveCards: /có ngũ linh/, minigame: /^(TRỐN NỢ|LÁCH LUẬT|CƯỚP ĐẤT|CƯỚP NGÔI): /, party: /chủ tiệc/, crush: /nhờ crush/,
+};
+
 /** `wild` is the share of decisions made at random instead of by the bot. */
 export function checkInvariants(wild: number): void {
   it('keeps every viewer in step with the server using events alone', () => {
@@ -185,13 +191,15 @@ export function checkInvariants(wild: number): void {
     expect(hidden).toBeGreaterThan(SEEDS.length / 2); // or this would prove nothing
   });
 
-  it('pays a good hand that a skill had a part in once a round, and tells only its owner about the next', () => {
+  it('pays one good hand a round that a skill had a part in, and tells only its owner about the next', () => {
     let refused = 0;
     for (const seed of SEEDS) {
       const helped = new Set<Seat>();
-      const paid = new Set<string>();
+      const paid = new Set<Seat>();
+      const table = emptyTable(4);
       for (const { output } of playMatch(seed, { wild })) {
         for (const { event: e, views } of output) {
+          applyEvent(table, e);
           switch (e.t) {
             case 'roundStarted':
               helped.clear();
@@ -236,21 +244,43 @@ export function checkInvariants(wild: number): void {
               for (const { seat } of e.cards) helped.add(seat);
               break;
             case 'pointsGained': {
-              const key = `${e.seat} ${e.reason}`;
               if (!['blackjack', 'fiveCards'].includes(e.reason) || !helped.has(e.seat)) break;
-              check(!paid.has(key), 'paid for the same trick twice');
-              paid.add(key);
+              check(!paid.has(e.seat), 'paid for two tricks');
+              paid.add(e.seat);
               break;
             }
-            case 'bonusRefused':
+            case 'bonusRefused': {
               refused++;
-              check(helped.has(e.seat) && paid.has(`${e.seat} ${e.hand}`), 'refused a hand that should pay');
-              views.forEach((v, viewer) => check((v === null) === (viewer !== e.seat), 'told the wrong people about a refused hand'));
+              check(helped.has(e.seat) && paid.has(e.seat), 'refused a hand that should pay');
+              const open = table.seats[e.seat]!.hand.every((c) => c.faceUp);
+              views.forEach((v, viewer) => check((v !== null) === (open || viewer === e.seat), 'told the wrong people about a refused hand'));
+            }
           }
         }
       }
     }
     if (wild > 0) expect(refused).toBeGreaterThan(0); // or this would prove nothing
+  });
+
+  it('never gives anybody points without a line in the log that says what for', () => {
+    const seen = new Set<PointReason>();
+    for (const seed of SEEDS) {
+      /** The last line for each viewer that is not itself about points. */
+      const before = Array<string>(5).fill('');
+      for (const { output } of playMatch(seed, { wild })) {
+        for (const { views } of output) {
+          views.forEach((e, viewer) => {
+            const line = e && lineOf(e, (seat) => `P${seat}`)?.text;
+            if (!line) return;
+            if (e.t !== 'pointsGained') return void (before[viewer] = line);
+            const why = `${before[viewer]} | ${line}`;
+            check(REASONS[e.reason].test(why) && why.includes(`P${e.seat}`), `nobody knows what these points are for: ${why}`);
+            seen.add(e.reason);
+          });
+        }
+      }
+    }
+    expect([...seen].sort()).toEqual(Object.keys(REASONS).sort()); // or this would prove nothing
   });
 
   it('never loses or duplicates a card, and never goes below zero uses', () => {

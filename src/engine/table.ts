@@ -124,7 +124,7 @@ export interface Table {
 /** 'fate' is a card that comes after one with Duyên. */
 export type DrawReason = 'deal' | 'extra' | 'hit' | 'rewind' | 'fate';
 export type DeckEnd = 'top' | 'bottom';
-/** 'expose' is for good, where 'skill' cards usually turn back. */
+/** 'expose' is for good, where 'skill' cards usually turn back. The hands that pay come with this every time, also when they lie open already: it is how everyone hears why. */
 export type RevealReason = 'blackjack' | 'fiveCards' | 'battle' | 'skill' | 'expose';
 /** The hands that pay on the spot. */
 export type BonusHand = 'blackjack' | 'fiveCards';
@@ -196,7 +196,7 @@ export type TableEvent =
   | { t: 'pointsLost'; seat: Seat; amount: number; points: number; reason: 'crush' }
   /** From one player to another, never more than they have. `left` and `points` are what the two have now. */
   | { t: 'pointsMoved'; from: Seat; to: Seat; amount: number; left: number; points: number; reason: DebtReason }
-  /** A good hand made with a skill, by somebody who has had their share of those this round. Only they are told. */
+  /** A good hand made with a skill, by somebody who has had their share of those this round. Only they are told, unless it lies open anyway. */
   | { t: 'bonusRefused'; seat: Seat; hand: BonusHand }
   /**
    * `overtime`: several players lead with enough points, so another round decides. `left`: somebody has enough points, but so many rounds are still to come

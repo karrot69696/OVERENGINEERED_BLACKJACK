@@ -4,7 +4,7 @@
  * The frame is English, because every model understands it. The game's own words are the ones people see, from the same texts, so an AI talks about
  * "Nợ Máu" and "quắc" like everybody else at the table.
  */
-import { battleValue, BUST_OVER, DEFAULT_RULES, flawOf, leastOf, onHand, RANK_TEXT, SKILL_IDS, SKILLS, type Choice, type Face, type MinigameId, type Mode, type Seat, type SkillId, type Table, type TableCard, type TableEvent, type TableSeat } from '../../engine/index.ts';
+import { battleValue, BUST_OVER, DEFAULT_RULES, flawOf, leastOf, onHand, RANK_TEXT, SKILL_IDS, SKILLS, type BonusHand, type Choice, type Face, type MinigameId, type Mode, type Seat, type SkillId, type Table, type TableCard, type TableEvent, type TableSeat, type Unpaid } from '../../engine/index.ts';
 import { Controls } from '../../client/game/controls.ts';
 import { describe } from '../../client/game/log.ts';
 import { RULES } from '../../client/i18n/rules.ts';
@@ -69,7 +69,15 @@ function wholeText({ hand, halved }: TableSeat): string {
   return total > BUST_OVER ? `. No Ngũ linh: that goes by the whole ${total}, not by half of it` : '';
 }
 
-function seatText(table: Table, seat: Seat, you: Seat | null, names: readonly string[], kind: string): string {
+const HAND: Record<BonusHand, string> = { blackjack: 'Xì dách', fiveCards: 'Ngũ linh' };
+
+/** Nobody has to find out from a score that did not move. */
+const unpaidText = ({ hand, why }: Unpaid, owner: string): string =>
+  why === 'star'
+    ? `. This is no ${HAND[hand]} and pays nothing: a fake ace does not count as a card for that`
+    : `. This ${HAND[hand]} pays nothing: a skill had a part in it, and ${owner} had ${DEFAULT_RULES.helpedBonuses} bonus that way already, which is all there is in a round`;
+
+function seatText(table: Table, seat: Seat, you: Seat | null, names: readonly string[], kind: string, unpaid: Unpaid | null): string {
   const s = table.seats[seat]!;
   const { status, battled, disguise, talisman, snapshot, crush } = s;
   const mine = seat === you;
@@ -85,15 +93,15 @@ function seatText(table: Table, seat: Seat, you: Seat | null, names: readonly st
     snapshot && (snapshot.ranks ? `saved hand: ${snapshot.ranks.map((r) => RANK_TEXT[r]).join(' ')}` : 'has saved a hand'),
   ].filter(Boolean);
   const skill = table.round === 0 || table.phase === 'draft' ? '' : `; skill ${vi.skills[s.skill].name}, ${s.uses} uses left${disguise ? ` (the others believe it is ${vi.skills[disguise.skill].name})` : ''}`;
-  const hand = s.hand.length === 0 ? 'no cards yet' : `cards: ${s.hand.map((c) => cardText(c, mine)).join(' ')} = ${totalOf(table, seat, s.hand)}${wholeText(s)}`;
+  const hand = s.hand.length === 0 ? 'no cards yet' : `cards: ${s.hand.map((c) => cardText(c, mine)).join(' ')} = ${totalOf(table, seat, s.hand)}${wholeText(s)}${unpaid ? unpaidText(unpaid, mine ? 'you have' : `${name} has`) : ''}`;
   return `[${seat}] ${mine ? `YOU, ${name}` : `${name} (${kind})`}: ${facts.join(', ')}${skill}; ${hand}`;
 }
 
-export function tableText({ table, room, you, names, ahead }: Briefing): string {
+export function tableText({ table, room, you, names, ahead, unpaid }: Briefing): string {
   if (!table) return '';
   const kinds = { human: 'person', ai: 'AI', bot: 'bot', empty: 'bot' } as const;
   const lines = table.seats.flatMap((_, seat) => [
-    seatText(table, seat, you.seat, names, kinds[room.seats[seat]?.kind ?? 'bot']),
+    seatText(table, seat, you.seat, names, kinds[room.seats[seat]?.kind ?? 'bot'], unpaid[seat] ?? null),
     ...(seat === you.seat && ahead.length > 0 ? [`    You know these cards on top of the deck, the next one first: ${ahead.map(faceText).join(' ')}`] : []),
   ]);
   const middle = [
