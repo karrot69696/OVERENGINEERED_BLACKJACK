@@ -1,8 +1,8 @@
 /** Xì bành: two aces, what they pay, and that no skill gets near them. The rules are in wiki/game/rules.md. */
 import { describe, expect, it } from 'vitest';
-import { botAnswer, Match, SKILL_IDS, SKILLS, unpaidOf, viewOf, type Seat, type SkillId, type TableEvent } from '../src/engine/index.ts';
+import { botAnswer, Match, SKILL_IDS, SKILLS, timeoutAnswer, unpaidOf, viewOf, type Seat, type SkillId, type TableEvent } from '../src/engine/index.ts';
 import { checkInvincible } from './invariants.ts';
-import { askFor, battle, cardId, events, gains, hand, hit, pass, pickCard, pickMode, pickSeat, points, rig, say, skill, stand } from './helpers.ts';
+import { askFor, battle, cardId, events, gains, hand, hit, pass, pickCard, pickMode, pickSeat, points, rig, say, skill, stand, trade } from './helpers.ts';
 import { dice, randomAnswer } from './simulate.ts';
 
 type Four = [SkillId, SkillId, SkillId, SkillId];
@@ -351,6 +351,155 @@ describe('no skill gets near it', () => {
   });
 });
 
+describe('the moment that one skill has made it, the next one comes too late', () => {
+  const kindsOf = (m: Match) => m.asks.map((a) => [a.seat, 'skill' in a && typeof a.skill === 'string' ? a.skill : a.kind]);
+
+  it('Cuồng Nộ before Chiếm Hữu', () => {
+    const m = rig({ hands: ['7S 8S', 'AS 5H', 'TD 7D', 'TC 9C'], next: 'AH', skills: ['chiemHuu', 'liDon', 'hackNao', 'traHang'], disguise: 'latKeo' });
+    say(m, 0, pickSeat(1));
+    say(m, 0, stand);
+    say(m, 1, hit);
+    for (const s of [1, 2]) say(m, s, stand);
+    say(m, 3, battle(1));
+    m.takeOutput();
+    say(m, 1, pickCard(cardId(m, 1, '5H')));
+    expect(hand(m, 1)).toBe('AS AH');
+    expect(points(m)).toEqual([2, 5 + 2, 0, 0]); // the crush wins for two, and nobody was asked to swap
+    expect(kindsOf(m)).toEqual([[3, 'action']]);
+  });
+
+  it('Tiên Tri before Chiếm Hữu', () => {
+    const m = rig({ hands: ['AS 9S', '7C 8C', 'TD 7D', 'TC 9C'], next: 'AH 2S 3S', skills: ['tienTri', 'chiemHuu', 'hackNao', 'traHang'] });
+    say(m, 1, pickSeat(0));
+    for (const s of [0, 1, 2]) say(m, s, stand);
+    say(m, 3, battle(0));
+    say(m, 0, pickMode('light'));
+    say(m, 0, trade([cardId(m, 0, '9S')], [0]));
+    expect(hand(m, 0)).toBe('AS AH');
+    expect(points(m)).toEqual([5 + 2, 2, 0, 0]);
+    expect(kindsOf(m)).toEqual([[3, 'action']]);
+  });
+
+  it('Tiên Tri before Chiếm Hữu, and Đoạt Mệnh comes first, because a card from Tiên Tri is a hit', () => {
+    for (const takes of [false, true]) {
+      const m = rig({ hands: ['AS 9S', '7C 8C', 'TD 7D', 'TC 9C'], next: 'AH 2S 3S', skills: ['tienTri', 'chiemHuu', 'latKeo', 'traHang'] });
+      say(m, 1, pickSeat(0));
+      for (const s of [0, 1, 2]) say(m, s, stand);
+      say(m, 3, battle(0));
+      say(m, 0, pickMode('light'));
+      say(m, 0, trade([cardId(m, 0, '9S')], [0]));
+      expect(kindsOf(m)).toEqual([[2, 'latKeo']]);
+      say(m, 2, takes ? pickCard(cardId(m, 2, '7D')) : pass);
+      expect(seatOf(m, 0).invincible).toBe(!takes);
+      expect(kindsOf(m)).toEqual([takes ? [1, 'chiemHuu'] : [3, 'action']]);
+    }
+  });
+
+  it('Chiếm Hữu before the Tiên Tri of the crush, also with a talisman on it', () => {
+    for (const charmed of [false, true]) {
+      const m = rig({ hands: ['AS 9S', 'AH 8C', 'TD 7D', 'TC 9C'], next: '2S 3S 4S', skills: ['chiemHuu', 'tienTri', charmed ? 'quyNhap' : 'hackNao', 'traHang'] });
+      say(m, 0, pickSeat(1));
+      const shy = (): void => void (charmed && m.asks[0]!.kind === 'react' && m.asks[0]!.skill === 'quyNhap' && say(m, 2, pass));
+      shy(), say(m, 0, stand), shy(), say(m, 1, stand);
+      if (charmed) say(m, 2, skill([1]));
+      say(m, 2, stand), shy();
+      say(m, 3, battle(1));
+      say(m, 0, pickMode('court'));
+      say(m, 0, { do: 'pick', choice: { kind: 'swap', give: [cardId(m, 0, 'AS')], take: [cardId(m, 1, '8C')] } });
+      expect(hand(m, 1).split(' ').sort()).toEqual(['AH', 'AS']);
+      expect(seatOf(m, 1)).toMatchObject({ invincible: true, talisman: null, points: 5 + 2 });
+      expect(kindsOf(m)).toEqual([[3, 'action']]);
+    }
+  });
+
+  it('Tố Giác before Chí Mạng, which has the next card to send', () => {
+    const m = rig({ hands: ['AS 9S', '5H 6H', 'TD 7D', 'TC 9C'], next: '2C AH 5D', skills: ['batBai', 'hackNao', 'latKeo', 'beLai'] });
+    say(m, 0, pickCard(cardId(m, 0, '2C')));
+    while (m.asks[0]!.kind === 'look') say(m, m.asks[0]!.seat, pass);
+    say(m, 0, hit), say(m, 2, pass), say(m, 3, pass), say(m, 0, stand);
+    expect(hand(m, 0)).toBe('AS 9S AH');
+    say(m, 1, hit);
+    say(m, 2, pickCard(cardId(m, 2, '7D')));
+    say(m, 0, pickCard(cardId(m, 0, '9S'))); // Đoạt Mệnh is cancelled, and that leaves two aces
+    expect(seatOf(m, 0)).toMatchObject({ invincible: true, points: 5 });
+    expect(askFor(m, 3)).toMatchObject({ skill: 'beLai', choices: { seats: [2] } });
+  });
+
+  it('and a card that somebody else has sent or taken is not theirs to move any more', () => {
+    // Seat 1 hits an ace. Đoạt Mệnh makes two of it, and then Chí Mạng would like to have it.
+    const m = rig({ hands: ['TS 8S', '5H 6H', 'AS 9C', 'TD 8D'], next: 'AH', skills: ['hackNao', 'traHang', 'latKeo', 'beLai'] });
+    while (m.asks[0]!.kind === 'look') say(m, m.asks[0]!.seat, pass);
+    say(m, 0, stand), say(m, 1, hit);
+    say(m, 2, pickCard(cardId(m, 2, '9C')));
+    expect(seatOf(m, 2)).toMatchObject({ invincible: true, points: 5 });
+    expect(kindsOf(m)).toEqual([[1, 'action']]);
+    // The other way round: it is sent to somebody who makes two of it.
+    const sent = rig({ hands: ['TS 8S', '5H 6H', 'TC 9C', 'AS 8D'], next: 'AH', skills: ['hackNao', 'beLai', 'latKeo', 'traHang'] });
+    while (sent.asks[0]!.kind === 'look') say(sent, sent.asks[0]!.seat, pass);
+    say(sent, 0, skill([0, 2])), say(sent, 0, pickCard(cardId(sent, 0, 'TS'))), say(sent, 2, pickCard(cardId(sent, 2, 'TC'))), say(sent, 0, pickCard(cardId(sent, 0, 'TS')));
+    say(sent, 0, stand), say(sent, 1, hit);
+    say(sent, 1, pickSeat(3));
+    expect(hand(sent, 3)).toBe('AS 8D AH'); // three cards, so Đoạt Mệnh may still have it
+    expect(kindsOf(sent)).toEqual([[2, 'latKeo']]);
+  });
+
+  it('but a card that was just hit can still be taken, before it makes two', () => {
+    const m = rig({ hands: ['TS 8S', 'AS 9C', 'TC 9D', 'TD 8D'], next: 'AH', skills: ['gatGio', 'hackNao', 'latKeo', 'traHang'] });
+    say(m, 0, skill(cardId(m, 1, '9C'))), say(m, 0, pickMode('bottom')), say(m, 0, stand);
+    say(m, 1, hit);
+    expect(seatOf(m, 1).invincible).toBe(false);
+    expect(kindsOf(m)).toEqual([[2, 'latKeo']]);
+    say(m, 2, pass);
+    expect(seatOf(m, 1)).toMatchObject({ invincible: true, points: 5 });
+  });
+
+  it('leaves the double that somebody has said yes to as it is', () => {
+    const m = rig({ hands: ['AS 9S', '5H 6H', 'TD 7D', 'TC 9C'], next: 'AH 2S 3S', skills: ['tienTri', 'hackNao', 'choVay', 'khoMau'] });
+    for (const s of [0, 1, 2]) say(m, s, stand);
+    say(m, 3, skill([0]));
+    say(m, 0, pickMode('accept'));
+    say(m, 3, pass); // no Áp Chế
+    say(m, 0, pickMode('light'));
+    say(m, 0, trade([cardId(m, 0, '9S')], [0]));
+    expect(points(m)).toEqual([5 + 4, 0, 0, 0]);
+  });
+});
+
+describe('a skill that has nobody left says why', () => {
+  it.each([
+    ['Án Tử', 'chemDau', ['5S 6S', 'AH AD', 'TD 7D', 'TC 9C'], ['chemDau', 'hackNao', 'quyNhap', 'traHang']],
+    ['Chiếm Hữu', 'chiemHuu', ['5S 6S', 'AH AD', 'AS AC', 'TC 9C'], ['chiemHuu', 'hackNao', 'choVay', 'traHang']],
+  ] as const)('%s', (_, id, hands, skills) => {
+    const m = rig({ hands: [...hands], skills: [...skills] });
+    expect(askFor(m, 0)).toMatchObject({ kind: 'action', skill: { blocked: 'invincible' } });
+    expect(seatOf(m, 0).skill).toBe(id);
+  });
+
+  it('Quỷ Nhập', () => {
+    const blockedWith = (two: string) => {
+      const m = rig({ hands: ['TS 8S', two, 'TD 7D', 'TC 9C'], host: 0, skills: ['quyNhap', 'beLai', 'hackNao', 'traHang'] });
+      while (m.asks[0]!.kind !== 'action' || m.asks[0]!.seat !== 0) {
+        const [ask] = m.asks;
+        say(m, ask!.seat, ask!.kind === 'action' ? stand : pass);
+      }
+      const { skill: option } = askFor(m, 0) as { skill: object };
+      return option;
+    };
+    expect(blockedWith('9H 9D')).toMatchObject({ choices: { seats: [1] } });
+    expect(blockedWith('AH AD')).toEqual({ blocked: 'invincible' });
+  });
+});
+
+it('is what Lừa Đảo takes for somebody who is too slow', () => {
+  const m = rig({ hands: ['AS 5S', 'KH 2H', 'AD 2D', 'TC 9C'], skills: ['daoLua', 'hackNao', 'choVay', 'traHang'] });
+  say(m, 0, skill([1, 2]));
+  say(m, 0, pickCard(cardId(m, 0, '5S'))), say(m, 1, pickCard(cardId(m, 1, 'KH'))), say(m, 2, pickCard(cardId(m, 2, 'AD')));
+  expect(botAnswer(askFor(m, 0), viewOf(m.state, 0), () => 0)).toEqual(timeoutAnswer(askFor(m, 0), () => 0));
+  say(m, 0, timeoutAnswer(askFor(m, 0), () => 0));
+  expect(hand(m, 0)).toBe('AS AD');
+  expect(seatOf(m, 0)).toMatchObject({ invincible: true, points: 5 });
+});
+
 describe('Chiếm Hữu and a Xì bành', () => {
   const skills: Four = ['chiemHuu', 'traHang', 'latKeo', 'traHang'];
 
@@ -358,7 +507,29 @@ describe('Chiếm Hữu and a Xì bành', () => {
     const one = rig({ hands: ['TS 8S', 'AH AD', 'TD 7D', 'TC 9C'], skills });
     expect(askFor(one, 0)).toMatchObject({ step: 'crush', choices: { seats: [2] } });
     const two = rig({ hands: ['TS 8S', 'AH AD', 'AS AC', 'TC 9C'], skills });
-    expect(askFor(two, 0)).toMatchObject({ kind: 'action', skill: { blocked: 'noTarget' } });
+    expect(askFor(two, 0)).toMatchObject({ kind: 'action', skill: { blocked: 'invincible' } });
+  });
+
+  it('does not tell whoever decides for its owner that the crush has one', () => {
+    /** The host has a crush, seat 2 a Xì bành, and seat 0 decides what the host does first. */
+    const asked = (crush: Seat): Match => {
+      const m = rig({ hands: ['TS 6S', '5H 6H', 'AS 9C', 'TD 7D'], next: 'AH', skills: ['quyNhap', 'traHang', 'latKeo', 'chiemHuu'] });
+      say(m, 3, pickSeat(crush));
+      say(m, 0, skill([3]));
+      say(m, 0, stand), say(m, 0, pass);
+      say(m, 1, hit), say(m, 2, pickCard(cardId(m, 2, '9C'))), say(m, 1, stand);
+      expect(seatOf(m, 2).invincible).toBe(true);
+      return m;
+    };
+    const [one, other] = [asked(1), asked(2)];
+    expect(askFor(one, 0)).toMatchObject({ skill: 'quyNhap', choices: { modes: ['hit', 'skill'] } });
+    expect(other.asks).toEqual(one.asks);
+    other.takeOutput();
+    say(other, 0, pickMode('skill'));
+    expect(only(events(other), 'handsTraded')).toEqual([]);
+    expect(hand(other, 2)).toBe('AS AH');
+    expect(askedFor(other)).toEqual([[3, 'action']]);
+    expect(askFor(other, 3)).toMatchObject({ skill: { blocked: 'invincible' } });
   });
 
   it('has nothing to swap with a crush who gets one, and still shares their points', () => {

@@ -399,7 +399,7 @@ async function fourPeople(): Promise<void> {
   await dung.page.locator('[data-id="opinion"]').fill('Bài đẹp quá');
   await dung.press('send-feedback');
   await an.page.locator('[data-id="feedback"]', { hasText: 'Bài đẹp quá' }).waitFor();
-  assert.equal(await dung.page.locator('[data-id="send-feedback"]').count(), 0, 'one match, one opinion');
+  await dung.page.locator('[data-id="send-feedback"]').waitFor({ state: 'detached' }); // one match, one opinion. An can hear of it first
   say('Dũng says what the game was like, and An reads it');
 
   await an.press('again');

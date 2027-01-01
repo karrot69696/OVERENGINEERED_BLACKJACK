@@ -1,4 +1,4 @@
-import { bonusHand, BUST_OVER, handValue } from '../cards.ts';
+import { rankOf } from '../cards.ts';
 import { cardIds, cardIn, onEvent, type Skill } from '../skill.ts';
 
 /** Tố Giác: give up a card to cancel a skill that somebody just paid for. */
@@ -18,10 +18,7 @@ export const batBai: Skill = {
       *run(g) {
         g.draw(1);
         const hand = g.hand();
-        const without = (id: number): number => {
-          const two = hand.filter((c) => c.id !== id);
-          return bonusHand(two) === 'twoAces' ? BUST_OVER + 1 : handValue(two); // better than any 21
-        };
+        const without = (id: number): number => rankOf(hand.filter((c) => c.id !== id));
         const fallback = cardIds(hand).reduce((a, b) => (without(b) > without(a) ? b : a));
         const [dropped] = yield* g.askEach([
           {

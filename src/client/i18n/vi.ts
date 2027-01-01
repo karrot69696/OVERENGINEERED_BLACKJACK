@@ -349,6 +349,7 @@ export const vi = {
     /** As long as somebody holds one. The rules and what an AI reads say it in the same words. */
     fiveCards: 'Ngũ linh vẫn có thể thua bài có điểm cao hơn.',
     twoAces: 'Xì bành vô địch tới hết ván: chỉ hòa với xì bành khác, không kỹ năng nào đụng vào được.',
+    twoAcesFull: 'Có xì bành rồi, không rút thêm được',
     handFull: `Đủ ${maxCards} lá rồi, không rút thêm được`,
     crush: 'Chọn crush cho ván này. Chưa ai biết đâu!',
     court: (who: string) => `Crush ${who} của bạn sắp so bài! Xem và hoán đổi bài không?`,

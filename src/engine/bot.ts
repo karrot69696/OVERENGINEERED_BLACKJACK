@@ -158,8 +158,9 @@ class Mind {
         });
       case 'take':
         return best((id) => {
-          const total = this.#worth([...this.#hand, this.#find(id)!].map(known));
-          return total > BUST_OVER ? -total : total;
+          const mine = [...this.#hand, this.#find(id)!].map(known);
+          const total = this.#worth(mine);
+          return bonusHand(mine) === 'twoAces' ? Infinity : total > BUST_OVER ? -total : total;
         });
       case 'toss':
         return best((id) => this.#score(this.#without(id)));

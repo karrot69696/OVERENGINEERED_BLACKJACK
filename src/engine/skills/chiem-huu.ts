@@ -6,6 +6,8 @@ const crushOf = (g: Ctx): Seat | null => g.table.seats[g.me]!.crush?.seat ?? nul
 const canSwap = (g: Ctx, crush: Seat | null): crush is Seat => crush !== null && !g.table.seats[crush]!.battled && g.hand().length > 0 && g.hand(crush).length > 0;
 
 const court = { kind: 'mode' as const, modes: ['court' as const] };
+/** Who can be one. The host cannot, because what a crush gets is what they get from the host. */
+const lovable = (g: Ctx): Seat[] => g.seats().filter((s) => s !== g.me && s !== g.table.host);
 /** Both hands change, or neither. */
 const bothHands = (g: Ctx): Seat[] => [g.me, crushOf(g)].filter((s) => s !== null);
 /** Their cards are yours to look through. Cancelling somebody can cost a last card, so there may be nothing left to swap. */
@@ -21,6 +23,7 @@ export const chiemHuu: Skill = {
   id: 'chiemHuu',
   active: {
     touches: bothHands,
+    prey: (g) => (crushOf(g) === null ? lovable(g) : []), // nobody was left to pick
     choices: (g) => (canSwap(g, crushOf(g)) ? court : null),
     run: visit,
   },
@@ -29,8 +32,7 @@ export const chiemHuu: Skill = {
       id: 'chiemHuu.choose',
       when: () => true,
       *run(g) {
-        const seats = g.seats().filter((s) => s !== g.me && s !== g.table.host);
-        const [chosen] = yield* g.askEach([{ seat: g.me, step: 'crush', ms: g.rules.answerMs, choices: { kind: 'seats', seats, count: 1 } }]);
+        const [chosen] = yield* g.askEach([{ seat: g.me, step: 'crush', ms: g.rules.answerMs, choices: { kind: 'seats', seats: lovable(g), count: 1 } }]);
         if (chosen) g.setCrush(seatsIn(chosen)[0]!); // or they all have a Xì bành
       },
     }),

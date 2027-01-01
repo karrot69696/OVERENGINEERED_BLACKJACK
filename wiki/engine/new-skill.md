@@ -89,6 +89,6 @@ does the same with `gifts` in the rules.
 - The one exception is a [Xì bành](../game/rules.md#xì-bành). The engine takes its owner and their cards off every list of choices, and does not
   ask a question with nothing left on it ([#reachable](../../src/engine/match.ts)). A skill has to know two things: `askEach` may
   give back `undefined` instead of an answer, and a skill that changes a hand which is not on its list, above all its owner's, names it in
-  `touches`. [ownHand](../../src/engine/skill.ts) is the usual one.
+  `touches`. [ownHand](../../src/engine/skill.ts) is the usual one. A skill that hits others without listing them, like Án Tử, names them in `prey`.
 - Not checked by the compiler, because not everything needs one: a line in the log
   ([describe](../../src/client/game/log.ts)) and a hint above the buttons ([#hint](../../src/client/game/controls.ts)).

@@ -88,6 +88,13 @@ export function bonusHand(cards: readonly Played[]): 'twoAces' | 'blackjack' | '
   return real.length === 5 && total <= BUST_OVER ? 'fiveCards' : null;
 }
 
+/** To find the best of several hands that somebody could have: a Xì bành, then the higher total, and over 21 the lower one. */
+export function rankOf(cards: readonly Played[]): number {
+  if (bonusHand(cards) === 'twoAces') return Infinity;
+  const total = handValue(cards);
+  return total > BUST_OVER ? -total : total;
+}
+
 /** Why a hand counts for nothing in a battle: over 21 (quắc), or too few points (non). */
 export type Flaw = 'bust' | 'young';
 

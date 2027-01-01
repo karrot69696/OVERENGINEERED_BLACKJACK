@@ -54,9 +54,9 @@ reaction that has nothing else left is not asked about. Lừa Đảo invites few
 | Quỷ Nhập | Talismans on them fall off at that moment, and none can be put on |
 | Chí Mạng | Cannot send a card to them |
 | Đoạt Mệnh | Their cards cannot be stolen. Their own sees what others draw, and cannot swap for it |
-| Chiếm Hữu | Cannot pick them as a crush, and if there is nobody else there is none this round. A crush who gets one later cannot be swapped with, and nor can the owner of the skill. Points for the crush go on |
+| Chiếm Hữu | Cannot pick them as a crush, and if there is nobody else there is none this round. A crush who gets one later cannot be swapped with, and nor can the owner of the skill. Points for the crush go on. Quỷ Nhập is still offered the skill of its owner, or that would tell who the crush is. Using it shows the crush and swaps nothing |
 | Lừa Đảo | They are not invited. Somebody who gets one out of the pool keeps it |
-| Khô Máu | They cannot be challenged, and the host cannot play them for double. Áp Chế is left out as soon as one of the two has one |
+| Khô Máu | They cannot be challenged, and the host cannot play them for double. A double they have said yes to before stays one. Áp Chế is left out as soon as one of the two has one |
 | Suy Luận | Cannot accuse them. Its own owner drops no card for a right guess |
 | Quyết Đấu | Two aces in the second battle are not halved and win it. A tie of two Xì bành is no reason to come back |
 | Cuồng Nộ, Tiên Tri, Vùng Ký Ức | Their owner is not asked, because their hand cannot change |
@@ -265,7 +265,7 @@ reaction that has nothing else left is not asked about. Lừa Đảo invites few
 - **For a Xì dách or a Ngũ linh it is not there at all.** The real cards are judged by themselves, and the fake ace only counts for the total
   of the hand. An ace, a ten and a fake ace are still a Xì dách, which does not pay a second time. Two real cards that make 21 only with its
   help are none. Five real cards that make 21 are a Ngũ linh, also when the fake ace puts the hand at 22, but in a battle it is over then.
-  Turning one of five cards into an ace ends a Ngũ linh.
+  Turning one of five cards into an ace ends a Ngũ linh. Turning one card too many into an ace can leave a hand that pays, such as an ace and a ten.
 - It can be swapped, sent on, stolen or given up like any card. Where another card would go into the deck, it breaks into stars.
 - Vùng Ký Ức does not save it: going back gives real cards only.
 
@@ -353,8 +353,11 @@ One hit, with everything in play:
 1. The card is drawn, and Đoạt Mệnh's owner sees it.
 2. Chí Mạng and Đoạt Mệnh are asked, in seat order from the player who drew. Each stops the card right before its owner is asked, and the card
    may move twice.
-3. New Xì dách and Ngũ linh hands are paid.
+3. New Xì dách, Xì bành and Ngũ linh hands are paid.
 4. Totals are compared with before the hit. Vùng Ký Ức's owner is asked at most once, however often the card moved.
+
+A Xì bành does not wait until everybody has been asked. Once a skill has made one, the next skill comes too late, also right before a battle. Only the
+card that was just hit, or taken with Tiên Tri, can still be swapped or sent away first.
 
 Whenever one of them pays a use, Tố Giác is asked before anything happens. The card it gives up can be what changes a total.
 

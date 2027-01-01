@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import {
-  applyEvent, emptyTable, faceKey, Match, viewOf, type Face, type PointReason, type Seat, type Table, type TableEvent,
+  applyEvent, bonusHand, emptyTable, faceKey, Match, viewOf, type Face, type PointReason, type Seat, type Table, type TableEvent,
 } from '../src/engine/index.ts';
 import { describe as lineOf } from '../src/client/game/log.ts';
 import { playMatch } from './simulate.ts';
@@ -111,9 +111,12 @@ export function checkInvincible(match: Match, kept: Map<Seat, string>): number {
   const { seats, pool } = match.table;
   for (const [seat, s] of seats.entries()) {
     const hand = JSON.stringify(s.hand);
+    const real = s.hand.filter((c) => !c.fake);
+    // Two aces that a skill has made count before anybody else may react. Only the card that was just hit can still be taken away first.
+    const early = !s.invincible && bonusHand(real.map((c) => ({ ...c, face: c.face! }))) === 'twoAces';
+    for (const ask of early ? match.asks : []) check(ask.kind !== 'react' || ask.against !== undefined || real.some((c) => c.id === ask.about?.cardId), `somebody can still break a Xì bành: ${JSON.stringify(ask)}`);
     if (!kept.has(seat) && s.invincible) fresh++, kept.set(seat, hand);
     if (!kept.has(seat)) continue;
-    const real = s.hand.filter((c) => !c.fake);
     check(s.invincible && kept.get(seat) === hand, 'a Xì bành has changed');
     check(real.length === 2 && real.every((c) => c.face!.rank === 1 && !c.zero && c.faceUp) && s.talisman === null, 'that is no Xì bành');
     for (const ask of match.asks) {

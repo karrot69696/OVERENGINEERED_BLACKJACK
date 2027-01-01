@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { botAnswer, foreseen, MINIGAME_IDS, SKILL_IDS, type Seat, type SkillId, type TableCard, type TableEvent } from '../src/engine/index.ts';
+import { botAnswer, foreseen, MINIGAME_IDS, SKILL_IDS, type Seat, type SkillId, type TableAnswer, type TableCard, type TableEvent } from '../src/engine/index.ts';
 import { noteOn } from '../src/client/game/log.ts';
 import { RULES } from '../src/client/i18n/rules.ts';
 import { vi } from '../src/client/i18n/vi.ts';
@@ -106,7 +106,7 @@ it('says when a hand only looks as if it pays, and why, to whoever may know', ()
   star.w.call(star.agent, { play: { ask: star.agent.last.ask!.id, answer: star.agent.last.moves.findIndex((m) => m.do === 'aim') } });
   star.choose(/8♠ of yours/);
   expect(star.w.truth(0).seats[0]!.hand[1]).toMatchObject({ id: mine, fake: true });
-  expect(star.read()).toMatch(/YOU, Claude: .*10♠ A♥\(fake ace\) = 21\. This is no Xì dách and pays nothing: a fake ace does not count as a card for that\n/);
+  expect(star.read()).toMatch(/YOU, Claude: .*10♠ A♥\(fake ace\) = 21\. This is no Xì dách and pays nothing: fake aces are left out when a hand is judged for that\n/);
 });
 
 it('tells an AI who made it draw, and who made it use its skill', () => {
@@ -124,7 +124,7 @@ it('tells an AI who made it draw, and who made it use its skill', () => {
 });
 
 it('marks whoever has a Xì bành, and says why no skill can choose them', () => {
-  const missing = /\n\(Not on the list: an, vô địch with a Xì bành\. No skill can aim at it or change those cards until the round ends\.\)\n?/;
+  const missing = /\n\(Lừa Đảo cannot choose an: vô địch with a Xì bành\. No skill can aim at it or change those cards until the round ends\.\)\n?/;
   const { read, choose } = sitDown({ hands: ['TS 6S', 'AH AD', 'TD 6D', 'TC 9C'], skills: ['daoLua', 'anhEm', 'hackNao', 'traHang'] });
   expect(read()).toMatch(/an \(person\): .*VÔ ĐỊCH \(invincible\).*A♥ A♦ = Xì bành, which beats any total/);
   expect(read()).toMatch(missing);
@@ -136,6 +136,59 @@ it('marks whoever has a Xì bành, and says why no skill can choose them', () =>
   expect(own.read()).not.toMatch(missing);
   const alone = sitDown({ hands: ['TS 6S', 'AH AD', 'TD 6D', 'TC 9C'], skills: ['khoMau', 'anhEm', 'hackNao', 'choVay'] });
   expect(alone.read()).toContain(`(Your Khô Máu cannot be used now: ${vi.blocked.invincible})`);
+});
+
+it('says it about the skill and not about the battles, and only where somebody could be chosen', () => {
+  const host = sitDown({ hands: ['TC 9C', 'AH AD', 'TD 6D', 'TS 8S'], host: 0, skills: ['gatGio', 'hackNao', 'choVay', 'traHang'] });
+  while (host.w.truth(0).turn !== 0) if (!host.w.answer('binh', { do: 'stand' })) host.w.wait(1000);
+  expect(host.read()).toMatch(/\d+\. XÉT BÀI: battle an\n/);
+  expect(host.read()).toMatch(/\n\(Giấu Bài cannot choose an: vô địch with a Xì bành\./);
+  host.choose(/battle binh/), host.choose(/battle Bot/);
+  expect(host.read()).toMatch(/\n\(Giấu Bài cannot choose an: /); // nothing but its own cards is left on the list
+
+  const pool = sitDown({ hands: ['TS 6S', 'AH AD', 'TD 6D', 'TC 9C'], skills: ['daoLua', 'anhEm', 'hackNao', 'traHang'] });
+  pool.choose(/Lừa Đảo: binh$/), pool.choose(/6♠/);
+  while (pool.agent.last.ask?.kind !== 'pick' || pool.agent.last.ask.step !== 'take') if (!pool.w.answer('binh')) pool.w.wait(1000);
+  expect(pool.read()).not.toContain('cannot choose');
+});
+
+it('does not call two aces vô địch as long as somebody can still take one of them', () => {
+  const { w, read, choose } = sitDown({ hands: ['TS 8S', '5H 6H', 'TD 6D', 'TC 9C'], next: 'AH AD', skills: ['latKeo', 'traHang', 'hackNao', 'choVay'] });
+  const an = (answer: TableAnswer): void => {
+    for (let i = 0; i < 60 && w.answer('an', answer) !== true; i++) w.wait(500);
+  };
+  const card = (n: number): number => w.truthful().table.seats[1]!.hand[n]!.id;
+  choose(/DẰN/);
+  an({ do: 'hit' });
+  choose(/BỎ QUA: /);
+  an(skill(card(0))), an(skill(card(0))), an({ do: 'hit' });
+  expect(w.truth(0).seats[1]!.hand.map((c) => c.face?.rank)).toEqual([1, 1]);
+  expect(read()).toMatch(/an \(person\): .*A♥.* A♦/);
+  expect(read()).not.toMatch(/VÔ ĐỊCH|vô địch/);
+  choose(/BỎ QUA: /);
+  expect(w.truth(0).seats[1]!.invincible).toBe(true);
+});
+
+it('says what a hand without a card would be, also when that is a Xì bành', () => {
+  const { read, choose } = sitDown({ hands: ['AS 5S', 'TH 6H', 'TD 6D', 'TC 9C'], next: 'KC AH', skills: ['traHang', 'hackNao', 'choVay', 'khoMau'] });
+  choose(/RÚT/), choose(/RÚT/), choose(/5♠/);
+  expect(read()).toMatch(/K♣ of yours, card 2, leaves a Xì bành\n/);
+  expect(read()).toMatch(/A♠ of yours, card 1, leaves 21\n/);
+});
+
+it('says why a hand that looks like a bonus pays nothing, when the star makes it 21, and when the same cards come back', () => {
+  const star = sitDown({ hands: ['2S 8S', 'TH 6H', 'TD 6D', 'TC 9C'], skills: ['bienHinh', 'hackNao', 'choVay', 'khoMau'] });
+  star.choose(/use Biến Hình: yourself/);
+  expect(star.read()).toContain('= 21. This is no Xì dách and pays nothing: fake aces are left out when a hand is judged for that');
+
+  const back = sitDown({ hands: ['2S 3S', 'TH 6H', 'TD 6D', 'TC 9C'], next: '2H 3H 4H KH', skills: ['quayXe', 'hackNao', 'choVay', 'khoMau'] });
+  for (let i = 0; i < 3; i++) back.choose(/RÚT/);
+  expect(back.w.truth(0).seats[0]!.points).toBe(5);
+  expect(back.read()).not.toContain('pays nothing'); // it has just paid
+  back.choose(/save your hand/), back.choose(/RÚT/);
+  back.choose(/go back to the saved hand/);
+  expect(back.w.truth(0).seats[0]).toMatchObject({ points: 5 });
+  expect(back.read()).toMatch(/= 14\. This Ngũ linh pays nothing more: the same cards pay only once in a round\. Ngũ linh vẫn/);
 });
 
 it('tells its owner about their own Xì bành, also when it pays nothing', () => {
@@ -159,7 +212,7 @@ it('reminds whoever holds a Ngũ linh that it can still lose, in the words of th
   expect(noteOn(w.truth(0).seats[0]!)).toBe(note); // above the cards, for people
   // Everybody can see a hand that has paid.
   expect(noteOn(w.truth(1).seats[0]!)).toBe(note);
-  expect(noteOn({ hand: w.truth(1).seats[0]!.hand.map((c) => ({ ...c, face: null })), battled: false })).toBeNull();
+  expect(noteOn({ hand: w.truth(1).seats[0]!.hand.map((c) => ({ ...c, face: null })), halved: false, battled: false, invincible: false })).toBeNull();
   expect(noteOn({ ...w.truth(0).seats[0]!, battled: true })).toBeNull();
 });
 

@@ -1,13 +1,15 @@
 /** One line of history per event worth remembering. */
-import { bonusHand, RANK_TEXT, type Seat, type TableCard, type TableEvent } from '../../engine/index.ts';
+import { battleValue, bonusHand, BUST_OVER, RANK_TEXT, type Seat, type TableCard, type TableEvent } from '../../engine/index.ts';
 import { isJackpot } from '../../protocol/pacing.ts';
 import { vi } from '../i18n/vi.ts';
 
 /** What stands next to a hand for as long as somebody holds it and has not been battled. Nobody can tell about cards they cannot see. */
-export function noteOn({ hand, battled }: { hand: readonly TableCard[]; battled: boolean }): string | null {
+export function noteOn({ hand, halved, battled, invincible }: { hand: readonly TableCard[]; halved: boolean; battled: boolean; invincible: boolean }): string | null {
+  if (battled) return null;
+  if (invincible) return vi.hints.twoAces;
   const known = hand.flatMap((c) => (c.face ? [{ ...c, face: c.face }] : []));
-  const kind = battled || known.length < hand.length ? null : bonusHand(known);
-  return kind === null || kind === 'blackjack' ? null : vi.hints[kind];
+  if (known.length < hand.length || bonusHand(known) !== 'fiveCards') return null;
+  return battleValue(known, halved).value > BUST_OVER ? null : vi.hints.fiveCards; // a star can be one point too many
 }
 
 export function describe(e: TableEvent, name: (seat: Seat) => string): { text: string; strong: boolean } | null {

@@ -37,7 +37,7 @@ export const RULES: { title: string; lines: string[] }[] = [
     title: 'Điểm thưởng',
     lines: [
       `Sau khi xét bài: +${battle} điểm cho người thắng. +${tie} cho cả hai nếu hòa điểm. Cả hai cùng quắc, cùng non, hoặc người quắc người non thì vẫn tính là hòa.`,
-      `Xì dách (2 lá ${BUST_OVER} nút): Thưởng ${blackjack} điểm. Xì bành (đúng 2 lá A, thay cho xì dách): Thưởng ${twoAces} điểm. Ngũ linh (5 lá không quắc): Thưởng ${fiveCards} điểm. Khi có được những bài này nhờ rút bài thông thường thì được thưởng vô số lần.`,
+      `Xì dách (2 lá ${BUST_OVER} nút): Thưởng ${blackjack} điểm. Xì bành (đúng 2 lá A, thay cho xì dách): Thưởng ${twoAces} điểm. Ngũ linh (5 lá không quắc): Thưởng ${fiveCards} điểm. Khi có được những bài này nhờ rút bài thông thường thì được thưởng vô số lần, nhưng cùng những lá bài đó thì không được thưởng lại trong ván.`,
       `${vi.hints.twoAces} Bài đó không thay đổi được nữa, kể cả bằng kỹ năng của chính người cầm, và mọi lá bùa trên người họ rớt mất. Khi xét bài, xì bành thắng mọi bài khác và ăn điểm như thường. Vũ Hội vẫn có họ vì cả bàn cùng chơi.`,
       `Khi có sự can thiệp của kỹ năng (thay đổi điểm, thêm bài, cướp bài, bài ánh sao, ...) thì mỗi người chỉ được thưởng ${helpedBonuses} lần mỗi ván, dù là xì dách, xì bành hay ngũ linh: bài nào có trước thì được thưởng. Bài có được nhờ rút thông thường không tính vào giới hạn này.`,
       `Khi Quyết Đấu bị xét bài lần hai, chỉ có số nút dùng để so bài là giảm nửa (từ ${2 * least.player} tới ${HALF_LIMIT} nút thì không non và không quắc). Xì dách và ngũ linh vẫn tính theo tổng số nút trước khi giảm: 5 lá tổng 36 nút không phải là ngũ linh, dù một nửa chỉ là 18.`,

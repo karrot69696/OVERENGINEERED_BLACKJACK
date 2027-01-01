@@ -120,7 +120,7 @@ export interface Ctx {
 
   /** Can this player's skill answer what others do, for a use that they still have? It goes by what the table believes. */
   reacts(seat: Seat): boolean;
-  /** Is there nothing that the owner's skill can do to this player? With a Xì bành no skill can. */
+  /** Is there nothing that the owner's skill can do to this player? */
   immune(seat: Seat): boolean;
   /** True the first time in a round that somebody asks for this, and never again. */
   first(what: string): boolean;
@@ -208,6 +208,8 @@ export function onChange<V extends Watched>(watch: (g: Ctx) => V, reaction: Reac
 
 export interface ActiveSkill {
   touches?: Touches;
+  /** Whom it is for, if that is not among the choices. While all of them have a Xì bành, it cannot be used. */
+  prey?: Touches;
   /** Every legal target right now, or null when there is none. What the owner cannot pay for is not one. */
   choices(g: Ctx): ChoiceSpec | null;
   /** Uses spent, when that is not always one. Without a choice: the least it can cost. */

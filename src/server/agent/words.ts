@@ -4,7 +4,7 @@
  * The frame is English, because every model understands it. The game's own words are the ones people see, from the same texts, so an AI talks about
  * "Nợ Máu" and "quắc" like everybody else at the table.
  */
-import { battleValue, BUST_OVER, DEFAULT_RULES, flawOf, leastOf, onHand, RANK_TEXT, SKILL_IDS, SKILLS, type BonusHand, type Choice, type Face, type MinigameId, type Mode, type Seat, type SkillId, type Table, type TableCard, type TableEvent, type TableSeat, type Unpaid } from '../../engine/index.ts';
+import { battleValue, bonusHand, BUST_OVER, DEFAULT_RULES, flawOf, leastOf, onHand, RANK_TEXT, SKILL_IDS, SKILLS, type BonusHand, type Choice, type Face, type MinigameId, type Mode, type Seat, type SkillId, type Table, type TableCard, type TableEvent, type TableSeat, type Unpaid } from '../../engine/index.ts';
 import { Controls } from '../../client/game/controls.ts';
 import { describe, noteOn } from '../../client/game/log.ts';
 import { RULES } from '../../client/i18n/rules.ts';
@@ -72,10 +72,11 @@ function wholeText({ hand, halved }: TableSeat): string {
 const HAND: Record<BonusHand, string> = { twoAces: 'Xì bành', blackjack: 'Xì dách', fiveCards: 'Ngũ linh' };
 
 /** Nobody has to find out from a score that did not move. */
-const unpaidText = ({ hand, why }: Unpaid, owner: string): string =>
-  why === 'star'
-    ? `. This is no ${HAND[hand]} and pays nothing: a fake ace does not count as a card for that`
-    : `. This ${HAND[hand]} pays nothing: a skill had a part in it, and ${owner} had ${DEFAULT_RULES.helpedBonuses} bonus that way already, which is all there is in a round${hand === 'twoAces' ? '. It is vô địch all the same' : ''}`;
+const unpaidText = ({ hand, why }: Unpaid, owner: string): string => {
+  if (why === 'star') return `. This is no ${HAND[hand]} and pays nothing: fake aces are left out when a hand is judged for that`;
+  if (why === 'again') return `. This ${HAND[hand]} pays nothing more: the same cards pay only once in a round`;
+  return `. This ${HAND[hand]} pays nothing: a skill had a part in it, and ${owner} had ${DEFAULT_RULES.helpedBonuses} bonus that way already, which is all there is in a round${hand === 'twoAces' ? '. It is vô địch all the same' : ''}`;
+};
 
 function seatText(table: Table, seat: Seat, you: Seat | null, names: readonly string[], kind: string, unpaid: Unpaid | null): string {
   const s = table.seats[seat]!;
@@ -192,7 +193,9 @@ function leftText(choice: Choice, ask: Question, table: Table): string {
   const { hand } = table.seats[ask.seat]!;
   const rest = hand.filter((c) => c.id !== choice.card);
   if (rest.length === hand.length) return ''; // somebody else's
-  return rest.length > 0 ? `, leaves ${totalOf(table, ask.seat, rest)}` : ', leaves no cards';
+  if (rest.length === 0) return ', leaves no cards';
+  const known = rest.flatMap((c) => (c.face ? [{ ...c, face: c.face }] : []));
+  return `, leaves ${known.length === rest.length && bonusHand(known) === 'twoAces' ? 'a Xì bành' : totalOf(table, ask.seat, rest)}`;
 }
 
 /** Drawing is free and getting rid of cards is not, which is easy to overlook until there are too many. */
@@ -241,13 +244,15 @@ function moveText(answer: Exclude<Move, { do: 'aim' }>, ask: Question, table: Ta
   }
 }
 
-/** Whoever has a Xì bành is on no list of targets, and that could look like a mistake. */
+/** Whoever has a Xì bành is on no list of targets, and that could look like a mistake. A host can still battle them. */
 function missingText(ask: Question, table: Table, names: Names): string {
   const choices = ask.kind === 'action' ? ('choices' in ask.skill ? ask.skill.choices : null) : ask.kind === 'draft' ? null : ask.choices;
-  const own = table.seats[ask.seat]!.hand.map((c) => c.id);
-  const aims = choices && (choices.kind === 'seats' || choices.kind === 'target' || (choices.kind === 'card' && !choices.cards.every((id) => own.includes(id))));
+  const others = table.seats.flatMap(({ hand }, seat) => (seat === ask.seat ? [] : hand.map((c) => c.id)));
+  const skill = ask.kind === 'action' ? onHand(table.seats[ask.seat]!).skill : 'skill' in ask ? ask.skill : null;
+  const far = ask.kind === 'action' && skill === 'gatGio' && table.seats[ask.seat]!.uses >= DEFAULT_RULES.stash; // it may have nothing but its own cards left
+  const aims = choices && (choices.kind === 'seats' || choices.kind === 'target' || (choices.kind === 'card' && (far || choices.cards.some((id) => others.includes(id)))));
   const safe = table.seats.flatMap((s, seat) => (s.invincible ? [whom(seat, ask.seat, names)] : []));
-  return aims && safe.length > 0 ? `(Not on the list: ${safe.join(' and ')}, vô địch with a Xì bành. No skill can aim at it or change those cards until the round ends.)` : '';
+  return aims && skill && safe.length > 0 ? `(${vi.skills[skill].name} cannot choose ${safe.join(' or ')}: vô địch with a Xì bành. No skill can aim at it or change those cards until the round ends.)` : '';
 }
 
 /** Stands at a move with which it may say something, if it may not with all of them. */

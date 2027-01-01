@@ -104,7 +104,7 @@ One point can be lost to nobody: when your crush loses to the host, you lose 1, 
   every time, also when its cards have been lying open.
 
 - **A Ngũ linh can still lose** to a hand with more points. Whoever holds one and has not been battled yet reads that above their cards, and an
-  AI with every look at the table.
+  AI with every look at the table. Not if a fake ace has put the hand over 21.
 
 ## Xì bành
 

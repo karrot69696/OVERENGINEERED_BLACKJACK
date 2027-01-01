@@ -5,7 +5,7 @@
 - Something plays it with `sfx.play('name')`: [play](../../src/client/game/stage.ts) for what happens on the table,
   [Btn](../../src/client/ui/parts.tsx) for buttons, [Fuse](../../src/client/ui/hud.tsx) for the last five seconds.
 - [REGISTRY.md](../../REGISTRY.md#sounds) lists every sound and when you hear it.
-- To make one louder or quieter, change its `volume` in `sounds.json` if it is a recording, or else its number in `EVEN`. Some are shared: Xì dách and Ngũ linh both play
+- To make one louder or quieter, change its `volume` in `sounds.json` if it is a recording, or else its number in `EVEN`. Some are shared: Xì dách, Xì bành and Ngũ linh all play
   `jackpot`.
 - A new skill needs a sound with the skill's own name. The compiler asks for it.
 - The two big effects have sounds of their own on top of that: `chains`, `step` and `slash` for Án Tử, `sparkle` for Biến Hình.
@@ -143,7 +143,7 @@ no game of rhythm: nobody has to press anything in time, and nobody is better of
 
 - **Every event** lasts a whole number of beats or half beats. The first one after a decision waits for the next beat, 0.3 seconds at most,
   and the others follow in time. Your own press is answered at once, with its click.
-- **The great moments** come with a new bar: the crowning of a host, Quyết Đấu's mask, XÌ DÁCH, NGŨ LINH and Án Tử's blade. That can take
+- **The great moments** come with a new bar: the crowning of a host, Quyết Đấu's mask, XÌ DÁCH, XÌ BÀNH, NGŨ LINH and Án Tử's blade. That can take
   up to a second more, and the server allows for it. Án Tử waits whether she is going to hit anybody or not.
 - **The girls** move as they were drawn. They only begin a moment later, so that the blow, the shot or the bursting string is on the beat, see
   [leadOf](../../src/protocol/pacing.ts).

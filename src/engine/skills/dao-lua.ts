@@ -1,4 +1,4 @@
-import { BUST_OVER, cardValue, handValue } from '../cards.ts';
+import { cardValue, rankOf } from '../cards.ts';
 import { cardIds, cardIn, ownHand, seatsIn, type KnownCard, type Skill } from '../skill.ts';
 
 /** The first of the best, going by the score. */
@@ -38,10 +38,7 @@ export const daoLua: Skill = {
 
       const cards = g.table.pool!.cards as KnownCard[]; // the owner has seen them now
       // Too slow: whatever makes the best hand, or the least bust one.
-      const worth = (c: KnownCard): number => {
-        const value = handValue([...g.hand(), c]);
-        return value > BUST_OVER ? -value : value;
-      };
+      const worth = (c: KnownCard): number => rankOf([...g.hand(), c]);
       const [taken] = yield* g.askEach([
         { seat: g.me, step: 'take', choices: { kind: 'card', cards: cardIds(cards) }, fallback: { kind: 'card', card: best(cards, worth).id } },
       ]);
