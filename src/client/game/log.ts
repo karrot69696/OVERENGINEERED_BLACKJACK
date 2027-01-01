@@ -24,12 +24,15 @@ export function describe(e: TableEvent, name: (seat: Seat) => string): { text: s
       return line(vi.log.saved(name(e.seat)));
     case 'cardReturned':
       if (e.reason === 'rage') return line(vi.log.raged(name(e.seat)));
+      if (e.reason === 'stash') return line(vi.log.stashed(name(e.seat), e.to));
       if (e.reason !== 'skill' && e.reason !== 'blast') return null;
       return line((e.to === 'top' ? vi.log.placed : vi.log.returned)(name(e.seat)));
     case 'cardMoved':
       return line(e.stolen ? vi.log.robbed(name(e.to), name(e.from)) : vi.log.moved(name(e.from), name(e.to)));
     case 'cardsSwapped':
       return line(vi.log.swapped(name(e.a.seat), name(e.b.seat)));
+    case 'handsTraded':
+      return line(vi.log.courted(name(e.by), name(e.with)));
     case 'cardBoosted':
       return line(vi.log.boosted(name(e.seat), e.amount));
     case 'pointsLent':
@@ -45,12 +48,19 @@ export function describe(e: TableEvent, name: (seat: Seat) => string): { text: s
     case 'rematch':
       return line(vi.log.rematch(name(e.seat)));
     case 'cardsRevealed':
+      if (e.reason === 'expose') return line(vi.log.bared(name(e.cards[0]!.seat)));
       if (e.reason === 'blackjack') return line(vi.log.blackjack(name(e.cards[0]!.seat)), true);
       return e.reason === 'fiveCards' ? line(vi.log.fiveCards(name(e.cards[0]!.seat)), true) : null;
     case 'battleResolved':
       return line(vi.log.battle(name(e.host), value(e.host, e.hostValue), name(e.foe), value(e.foe, e.foeValue)) + (e.halfOf === null ? '' : vi.log.half(e.halfOf)), true);
     case 'pointsGained':
       return line(vi.log.points(name(e.seat), e.amount));
+    case 'pointsLost':
+      return line(vi.log.lost(name(e.seat), e.amount));
+    case 'roundEnded':
+      return e.left > 0 ? line(vi.log.lastLap(e.left), true) : null;
+    case 'handPeeked':
+      return line(vi.log.saw(name(e.seat)));
     case 'bonusRefused':
       return line(vi.log.refused[e.hand]);
     case 'deckPeeked':
@@ -62,13 +72,15 @@ export function describe(e: TableEvent, name: (seat: Seat) => string): { text: s
     case 'crushShown':
       return line(vi.log.crush(name(e.seat), name(e.target)), true);
     case 'talismanSet':
-      return line(vi.log.talisman(name(e.by), name(e.seat)));
+      return line(vi.log.talisman(name(e.by), name(e.seat), e.count));
     case 'possessed':
       return line((e.deed ? vi.log.possessed[e.deed] : vi.log.talismanOff)(name(e.seat)), e.deed !== null);
     case 'cardVoided':
       return line(vi.log.struckOut(name(e.seat)));
     case 'fakeAdded':
       return line(vi.log.fake(name(e.seat)));
+    case 'cardTransformed':
+      return line(vi.log.transformed(name(e.seat)));
     case 'fakeBroken':
       return line(vi.log.fakeGone(name(e.seat)));
     case 'duelAnswered':
@@ -76,7 +88,9 @@ export function describe(e: TableEvent, name: (seat: Seat) => string): { text: s
     case 'battleFolded':
       return line(vi.log.duelOff(name(e.foe)));
     case 'duelResolved':
-      return line(vi.log.duel(name(e.by), value(e.by, e.byValue), name(e.foe), value(e.foe, e.foeValue)), true);
+      if (e.byValue !== null && e.foeValue !== null) return line(vi.log.duel(name(e.by), value(e.by, e.byValue), name(e.foe), value(e.foe, e.foeValue)), true);
+      if (e.winner === null) return line(vi.log.duelTied(name(e.by), name(e.foe)), true);
+      return line(vi.log.duelWon(name(e.winner), name(e.winner === e.by ? e.foe : e.by)), true);
     case 'scytheRaised':
       return line(vi.log.scythe(name(e.seat)), true);
     case 'scytheSwung':
@@ -88,7 +102,7 @@ export function describe(e: TableEvent, name: (seat: Seat) => string): { text: s
     case 'usesLost':
       return line(vi.log.usesLost(name(e.seat)));
     case 'deckTraded':
-      return line(vi.log.exchanged(name(e.seat), e.count));
+      return line(vi.log.exchanged(name(e.seat), e.count, e.sunk));
     case 'cardFated':
       return line(vi.log.fated(name(e.seat)));
     case 'handsTagged':

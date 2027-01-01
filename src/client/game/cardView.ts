@@ -1,10 +1,12 @@
 /** One card on screen: a Slab that knows which face it carries and the tags pinned to it. */
 import { CanvasSource, Container, Sprite, Texture } from 'pixi.js';
-import type { Face, TableCard } from '../../engine/index.ts';
+import { faceKey, type Face, type TableCard } from '../../engine/index.ts';
 import { CARD, drawCardSheet, RANK_TEXT, type CardSheet, type CardSize } from './art/cards.ts';
 import { C, hex } from './art/palette.ts';
 import { glow, knot, star } from './art/props.ts';
+import { vi } from '../i18n/vi.ts';
 import { isCalm } from '../settings.ts';
+import { SKILL_COLOUR } from './art/icons.ts';
 import { SUIT_COLOUR } from './art/suits.ts';
 import { Slab } from './slab.ts';
 import { PixelText } from './text.ts';
@@ -33,6 +35,12 @@ export class CardView {
   #faceUp = false;
   #bonus: PixelText | null = null;
   #memo: Container | null = null;
+  /** What the note says. */
+  #noted: string | null = null;
+  /** Lừa Đảo: this one cannot go into the next pool. */
+  #pooled: PixelText | null = null;
+  /** Which card of the table it is right now. */
+  id = 0;
   #tags = new Container();
   /** Biến Hình's ace: the light behind it, and what glitters around it. */
   #shine: { halo: Sprite; glints: Sprite[] } | null = null;
@@ -198,8 +206,20 @@ export class CardView {
       this.#bonus.destroy({ children: true });
       this.#bonus = null;
     }
+    const marked = card.pooled === true && own;
+    if (marked && !this.#pooled) this.#pooled = this.#tags.addChild(new PixelText(vi.table.pooled, { colour: SKILL_COLOUR.daoLua, maxWidth: 58 }));
+    if (!marked && this.#pooled) {
+      this.#pooled.destroy({ children: true });
+      this.#pooled = null;
+    }
     // A face-down card you have seen before keeps a note of what it is.
     const noted = card.face && !card.faceUp && !own ? card.face : null;
+    const note = noted && `${faceKey(noted)}${card.fake ? '*' : ''}`;
+    if (note !== this.#noted) {
+      this.#memo?.destroy({ children: true });
+      this.#memo = null;
+      this.#noted = note;
+    }
     if (noted) {
       if (!this.#memo) {
         const plate = new Sprite({ texture: Texture.WHITE, tint: hex(C.cream), anchor: 0.5 });
@@ -245,6 +265,7 @@ export class CardView {
     const { w, h } = CARD[this.size];
     this.#bonus?.position.set(9 - w / 2, h / 2 - 7); // the one corner that the next card never covers
     this.#memo?.position.set(0, -h / 2 + 9);
+    this.#pooled?.position.set(0, -4); // clear of your total, which lies over the upper edge
     if (this.#thread) {
       const { root, edge, line, knot } = this.#thread;
       root.y = h * 0.14;

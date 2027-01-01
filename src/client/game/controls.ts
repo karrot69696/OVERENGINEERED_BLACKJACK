@@ -7,6 +7,7 @@ import {
   enough, MINIGAME_IDS, onHand, RANK_TEXT, type Choice, type ChoiceSpec, type DraftAsk, type MinigameId, type Mode as TimeMode, type PickAsk, type Seat, type SkillId, type Table, type TableAnswer, type TableAsk,
 } from '../../engine/index.ts';
 import { vi } from '../i18n/vi.ts';
+import { isTrade, Trade, type Piece, type Swaps } from './trade.ts';
 
 const isMinigame = (mode: string): mode is MinigameId => (MINIGAME_IDS as readonly string[]).includes(mode);
 
@@ -38,27 +39,6 @@ export interface Panel {
 
 type Mode = 'open' | 'skill' | 'battle';
 
-/** Tiên Tri: this card of a hand and that one of the three have changed places. */
-export interface Swap {
-  card: number;
-  index: number;
-}
-
-/** A place in the hand, named after the card that was dealt there, or in the row of three. */
-type Place = { card: number } | { index: number };
-
-/** What somebody has swapped with the deck so far. Nobody else hears of it before they are done. */
-export interface Swaps {
-  /** Whose hand it is. */
-  seat: Seat;
-  /** In the order they were made. The last one brings Duyên. */
-  pairs: readonly Swap[];
-  /** The one of the three, wherever it is by now, that has been tapped and waits for a card to go with it. */
-  picked: number | null;
-  /** They can still change their mind. */
-  open: boolean;
-}
-
 export class Controls {
   #ask: TableAsk | null = null;
   #table: Table | null = null;
@@ -67,9 +47,8 @@ export class Controls {
   cards: number[] = [];
   seats: Seat[] = [];
   #skill: SkillId | null = null;
-  /** Tiên Tri: what has changed places so far, and the place in the hand or in the row of three that was tapped first. */
-  #pairs: Swap[] = [];
-  #place: Place | null = null;
+  /** Tiên Tri and Chiếm Hữu: what has changed places so far. */
+  #trade: Trade | null = null;
   /** Khô Máu: whose hand gets the points, and whose hand loses them. */
   #tags: { plus: Seat | null; minus: Seat | null } = { plus: null, minus: null };
   #game: MinigameId | null = null;
@@ -96,8 +75,7 @@ export class Controls {
     this.seats = [];
     this.#skill = null;
     const spec = this.spec;
-    this.#pairs = [];
-    this.#place = null;
+    this.#trade = isTrade(spec) ? new Trade(spec) : null;
     this.#tags = { plus: null, minus: null };
     this.#game = null;
     if (spec?.kind === 'mode' && spec.modes.length === 1) this.#game = spec.modes.find(isMinigame) ?? null;
@@ -133,12 +111,10 @@ export class Controls {
 
   tapCard(id: number): void {
     const { spec } = this;
-    if (spec?.kind === 'exchange' && spec.cards.includes(id)) {
-      return this.#tapPlace(this.#across({ card: id }));
-    }
-    if (spec?.kind !== 'card' || !spec.cards.includes(id)) return;
+    if (this.#trade) return this.#move({ card: id });
+    if ((spec?.kind !== 'card' && spec?.kind !== 'target') || !spec.cards.includes(id)) return;
     if (this.cards.includes(id)) return this.#confirm();
-    this.cards = [id];
+    [this.cards, this.seats] = [[id], []];
     this.#changed();
   }
 
@@ -150,6 +126,12 @@ export class Controls {
       this.seats = [];
     }
     const { spec } = this;
+    if (spec?.kind === 'target' && spec.seats.includes(seat)) {
+      if (this.seats.includes(seat)) this.#confirm();
+      else [this.cards, this.seats] = [[], [seat]];
+      this.#changed();
+      return true;
+    }
     if (spec?.kind !== 'seats' || !spec.seats.includes(seat)) return false;
     if (this.seats.includes(seat)) {
       const exact = (spec.atLeast ?? spec.count) === spec.count;
@@ -171,57 +153,45 @@ export class Controls {
         return this.cards.length === 1 ? { kind: 'card', card: this.cards[0]! } : null;
       case 'seats':
         return enough(spec, this.seats) ? { kind: 'seats', seats: this.seats } : null;
+      case 'target':
+        return this.cards.length === 1 ? { kind: 'card', card: this.cards[0]! } : this.seats.length === 1 ? { kind: 'seats', seats: this.seats } : null;
       case 'mode':
         return null; // every mode has a button of its own
       case 'exchange':
-        return this.#pairs.length > 0 ? { kind: 'exchange', give: this.#pairs.map((p) => p.card), take: this.#pairs.map((p) => p.index) } : null;
+      case 'swap':
+        return this.#trade!.choice;
       case 'tags':
         return { kind: 'tags', ...this.#tags };
     }
   }
 
-  /** What has been swapped with the deck so far. null while there is nothing to swap. */
+  /** What has changed places so far. null while nothing can. */
   get swaps(): Swaps | null {
     const ask = this.#ask;
-    if (ask?.kind !== 'pick' || this.spec?.kind !== 'exchange') return null;
-    const lies = this.#place && this.#across(this.#place);
-    const picked = lies && 'index' in lies ? lies.index : null;
-    return { seat: ask.by, pairs: this.#pairs, picked, open: true };
+    return ask?.kind === 'pick' && this.#trade ? this.#trade.view(ask.by, ask.choices.kind === 'swap' ? ask.target! : null, true) : null;
   }
 
+  /** One of the deck's cards, by its number. */
   tapPeeked(index: number): void {
-    if (this.spec?.kind !== 'exchange') return;
-    this.#tapPlace(this.#across({ index }));
+    this.#move({ index });
   }
 
-  /** Where a card lies by now, and just as well which card lies in a place. */
-  #across(place: Place): Place {
-    const pair = this.#pairs.find((p) => ('card' in place ? p.card === place.card : p.index === place.index));
-    if (!pair) return place;
-    return 'card' in place ? { index: pair.index } : { card: pair.card };
+  /** A place where no card lies. */
+  tapSlot(slot: number): void {
+    this.#move({ slot });
   }
 
-  /**
-   * One place in the hand and one in the row of three, in any order, and the two cards there change places. A card that is swapped again goes home first,
-   * because whatever is given to the deck lies exactly where the card was that came for it.
-   */
-  #tapPlace(place: Place): void {
-    const first = this.#place;
-    if (first && 'card' in first !== 'card' in place) {
-      const { card, index } = { ...first, ...place } as Swap;
-      const back = this.#pairs.some((p) => p.card === card && p.index === index);
-      this.#pairs = this.#pairs.filter((p) => p.card !== card && p.index !== index);
-      if (!back) this.#pairs.push({ card, index });
-      this.#place = null;
-    } else this.#place = JSON.stringify(first) === JSON.stringify(place) ? null : place;
-    const lies = this.#place && this.#across(this.#place);
-    this.cards = lies && 'card' in lies ? [lies.card] : [];
+  #move(what: Piece | { slot: number }): void {
+    if (!this.#trade) return;
+    this.#trade.tap(what);
+    const { picked } = this.#trade;
+    this.cards = picked && 'card' in picked ? [picked.card] : [];
     this.#changed();
   }
 
   /** Time is up for this question. What has been swapped by then is meant. */
   timeUp(id: number): void {
-    if (this.#ask?.id === id && this.spec?.kind === 'exchange') this.#confirm();
+    if (this.#ask?.id === id && this.#trade) this.#confirm();
   }
 
   #confirm(): void {
@@ -237,8 +207,13 @@ export class Controls {
     else this.#send({ do: 'skill', choice });
   }
 
+  /** The trade that is being sent off, for whoever goes on showing it. */
+  traded: Swaps | null = null;
+
   #send(answer: TableAnswer): void {
     const ask = this.#ask!;
+    const { swaps } = this;
+    this.traded = swaps && { ...swaps, picked: null, open: false };
     this.ask(null, this.#table, this.#names);
     this.#answer(ask, answer);
   }
@@ -261,7 +236,7 @@ export class Controls {
     const skill = ask.kind === 'action' ? onHand(this.#table!.seats[ask.seat]!).skill : ask.skill;
     const buttons = this.#picking(skill);
     if (ask.kind === 'action') buttons.push({ id: 'cancel', label: vi.buttons.cancel, tone: 'quiet', key: 'Escape', press: () => this.#open('open') });
-    const enough = this.spec?.kind === 'tags' || this.spec?.kind === 'exchange'; // changing nothing is the same as passing
+    const enough = this.spec?.kind === 'tags' || this.#trade !== null; // changing nothing is the same as passing
     if (ask.kind === 'react' || (ask.kind === 'pick' && ask.optional && !enough)) buttons.push({ id: 'pass', label: vi.buttons.skip, tone: 'quiet', key: 'Escape', press: () => this.#send({ do: 'pass' }) });
     return { hint: this.#hint(ask, skill), buttons, canMute: ask.kind === 'react' && ask.puppet === undefined, ...(buttons.some((b) => b.game) && { screen: 'party' }) };
   }
@@ -311,6 +286,7 @@ export class Controls {
         rewind: { ...own, key: 'r' },
         raise: { ...own, key: 'Enter' },
         light: { ...own, key: 'Enter' },
+        court: { ...own, key: 'Enter' },
         accept: { label: modes.accept, tone: 'battle', key: 'Enter' },
         fold: { label: modes.fold, tone: 'quiet', key: 'Escape' },
         hit: { label: modes.hit, tone: 'hit', key: 'r' },
@@ -318,17 +294,19 @@ export class Controls {
         bust: { label: modes.bust, tone: 'battle', key: '1' },
         alive: { label: modes.alive, tone: 'go', key: '2' },
         liar: { label: modes.liar, tone: 'stand', key: '3' },
+        top: { label: modes.top, tone: 'go', key: '1' },
+        bottom: { label: modes.bottom, tone: 'stand', key: '2' },
       };
       const buttons: Button[] = spec.modes.filter((mode) => !isMinigame(mode)).map((mode) => ({ id: mode, press: () => this.#choose({ kind: 'mode', mode }), ...looks[mode] }));
       if (this.#fake) buttons.push({ id: 'rewind', press: () => {}, blocked: vi.disguise.blocked, ...looks.rewind });
       return buttons;
     }
-    if (spec?.kind === 'exchange') {
-      const swapped = this.#pairs.length > 0;
-      const label = vi.buttons.exchanged(this.#pairs.length);
+    if (this.#trade) {
+      const { choice, touched } = this.#trade;
+      const label = spec?.kind === 'swap' ? vi.buttons.swapped(choice?.kind === 'swap' ? choice.give.length : 0) : vi.buttons.exchanged(choice !== null);
       return [
-        swapped ? { id: 'confirm', label, tone: 'hit', key: 'Enter', press: () => this.#confirm() } : { id: 'pass', label, tone: 'quiet', key: 'Enter', press: () => this.#send({ do: 'pass' }) },
-        { id: 'undo', label: vi.buttons.undo, tone: 'quiet', key: 'Escape', ...(!swapped && !this.#place && { blocked: '' }), press: () => this.#open(this.#mode) },
+        choice ? { id: 'confirm', label, tone: 'hit', key: 'Enter', press: () => this.#confirm() } : { id: 'pass', label, tone: 'quiet', key: 'Enter', press: () => this.#send({ do: 'pass' }) },
+        { id: 'undo', label: vi.buttons.undo, tone: 'quiet', key: 'Escape', ...(!touched && { blocked: '' }), press: () => this.#open(this.#mode) },
       ];
     }
     if (spec?.kind === 'tags') {
@@ -344,10 +322,16 @@ export class Controls {
       const count = [this.#tags.plus, this.#tags.minus].filter((s) => s !== null).length;
       return [...buttons, { id: 'confirm', label: vi.buttons.tagsDone(count), tone: count > 0 ? 'hit' : 'quiet', key: 'Enter', press: () => this.#confirm() }];
     }
+    if (spec?.kind === 'seats' && spec.times !== undefined && spec.times > 1) {
+      return Array.from({ length: spec.times }, (_, i): Button => ({
+        id: i === 0 ? 'confirm' : `confirm-${i + 1}`, label: vi.buttons.haunt(i + 1), tone: 'go', key: i === 0 ? 'Enter' : String(i + 1),
+        ...(!this.#choice && { blocked: '' }), press: () => this.#choice && this.#choose({ kind: 'seats', seats: this.seats, ...(i > 0 && { times: i + 1 }) }),
+      }));
+    }
     const label =
-      this.#mode === 'battle'
+      spec?.kind === 'target' ? (this.cards.length > 0 ? vi.buttons.transform : vi.buttons.gift) : this.#mode === 'battle'
         ? this.seats.length > 0 ? vi.buttons.battleWith(this.#names(this.seats[0]!).toUpperCase()) : vi.buttons.battle
-        : ask.kind === 'pick' && ask.step !== 'exchange' && ask.step !== 'tags' ? vi.buttons[ask.step] : ask.kind === 'action' && skill === 'latKeo' ? vi.buttons.rob : vi.skills[skill].confirm;
+        : ask.kind === 'pick' && ask.step !== 'exchange' && ask.step !== 'swap' && ask.step !== 'tags' ? vi.buttons[ask.step] : ask.kind === 'action' && skill === 'latKeo' ? vi.buttons.rob : vi.skills[skill].confirm;
     return [
       {
         id: 'confirm', label, tone: this.#mode === 'battle' ? 'battle' : 'go', key: 'Enter',
@@ -379,6 +363,10 @@ export class Controls {
     if (ask.kind === 'pick') return this.#step(ask);
     const { about = null, against } = ask.kind === 'react' ? ask : {};
     if (ask.kind === 'react' && skill === 'tienTri') return vi.hints.foresee;
+    if (ask.kind === 'react' && skill === 'chiemHuu') return vi.hints.court(this.#names(this.#table!.seats[ask.seat]!.crush!.seat));
+    const { spec: wanted } = this;
+    if (wanted?.kind === 'target' && wanted.cards.length > 0) return vi.hints.transform;
+    if (skill === 'gatGio' && wanted?.kind === 'card' && wanted.cards.some((id) => !this.#table!.seats[ask.seat]!.hand.some((c) => c.id === id))) return vi.hints.stash;
     if (against) return vi.hints.against(this.#names(against.seat), vi.skills[against.skill].name);
     if (!about) {
       const { spec } = this;
@@ -398,14 +386,15 @@ export class Controls {
     if (puppet !== undefined) {
       const whom = this.#names(puppet);
       if (step === 'exchange') return vi.hints.exchangeBlind(whom);
+      if (step === 'swap') return vi.hints.swapBlind(whom, this.#names(target!));
       if (step === 'puppet') return vi.hints.puppet(whom, vi.skills[skill].name);
       if (choices.kind === 'card') return vi.hints.puppetCard(whom);
     }
     switch (step) {
       case 'puppet':
         return '';
-      case 'trade':
-        return vi.hints.trade(by === seat ? null : who);
+      case 'swap':
+        return vi.hints.swap(this.#names(target!));
       case 'duel':
       case 'stake':
         return vi.hints[step](who);
@@ -415,7 +404,7 @@ export class Controls {
       case 'claim':
       case 'give':
       case 'toss':
-      case 'expose':
+      case 'place':
       case 'rage':
         return vi.hints[step];
       case 'exchange':
@@ -429,7 +418,7 @@ export class Controls {
       case 'borrow':
         return vi.hints.borrow(who);
       case 'pool':
-        return vi.hints.pool(by === seat ? null : who);
+        return vi.hints.pool(by === seat ? null : who, choices.kind === 'card' && choices.cards.length < this.#table!.seats[seat]!.hand.length);
       case 'lend':
       case 'take':
       case 'drop':

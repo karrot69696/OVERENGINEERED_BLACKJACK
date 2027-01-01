@@ -13,20 +13,25 @@ function groups(seats: readonly Seat[], least: number, most: number): Seat[][] {
   return all;
 }
 
-/** Swapping with the deck can be done in hundreds of ways, so nobody gets a list of those. */
+/** Swapping cards can be done in hundreds of ways, so nobody gets a list of those. */
 function choicesOf(spec: ChoiceSpec): Choice[] {
   switch (spec.kind) {
     case 'card':
       return spec.cards.map((card) => ({ kind: 'card', card }));
     case 'mode':
       return spec.modes.map((mode) => ({ kind: 'mode', mode }));
-    case 'seats':
-      return groups(spec.seats, spec.atLeast ?? spec.count, spec.count).map((seats) => ({ kind: 'seats', seats }));
+    case 'seats': {
+      const uses = Array.from({ length: spec.times ?? 1 }, (_, i) => i + 1);
+      return groups(spec.seats, spec.atLeast ?? spec.count, spec.count).flatMap((seats) => uses.map((times) => ({ kind: 'seats', seats, ...(times > 1 && { times }) }) as const));
+    }
+    case 'target':
+      return [...spec.seats.map((seat): Choice => ({ kind: 'seats', seats: [seat] })), ...spec.cards.map((card): Choice => ({ kind: 'card', card }))];
     case 'tags': {
       const whose = [...spec.seats, null];
       return whose.flatMap((plus) => whose.map((minus) => ({ kind: 'tags', plus, minus }) as const));
     }
     case 'exchange':
+    case 'swap':
       return [];
   }
 }

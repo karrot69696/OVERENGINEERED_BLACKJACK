@@ -27,6 +27,12 @@ function deedOf(e: TableEvent, doer: Seat | undefined): (Seat | undefined)[] | n
       return [doer, e.seat];
     case 'cardsSwapped':
       return [doer, e.a.seat, e.b.seat];
+    case 'handsTraded':
+      return [e.by, e.with];
+    case 'cardTransformed':
+      return [doer, e.seat];
+    case 'cardReturned':
+      return e.reason === 'stash' ? [doer, e.seat] : null;
     case 'scytheSwung':
       return [e.by, ...e.cuts.map((cut) => cut.seat)];
     case 'crushShown':

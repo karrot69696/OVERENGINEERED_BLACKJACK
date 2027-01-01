@@ -32,7 +32,7 @@ export function Menu({ onEnter, onLearn }: { onEnter: (code: string) => void; on
       setOpen('join');
     } else if (!creating) {
       setCreating(true);
-      createRoom(settings.value.askTime).then(onEnter, () => {
+      createRoom(settings.value).then(onEnter, () => {
         setCreating(false);
         if (session.value.me) setProblem(vi.menu.offline);
         else go('create'); // signed out in the meantime: ask for a name first

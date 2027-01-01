@@ -1,8 +1,21 @@
 import type { Choice } from '../asks.ts';
 import { modeIn, onChange, onEvent, type Ctx, type Skill } from '../skill.ts';
+import type { Mode } from '../table.ts';
 
 const cost = (choice?: Choice): number => (modeIn(choice) === 'rewind' ? 1 : 0);
 const apply = (g: Ctx, choice?: Choice): void => (modeIn(choice) === 'rewind' ? g.rewind() : g.snapshot());
+/** The first time in a round that she goes back outside her own turn, that use comes back. */
+const applyElsewhere = (g: Ctx, choice?: Choice): void => {
+  apply(g, choice);
+  if (modeIn(choice) === 'rewind' && g.first('quayXe.echo')) g.gainUses(g.rules.echo);
+};
+/** When somebody else's turn starts: save. Or, with a saved Xì dách or Ngũ linh lying open for everyone to pick from, turn it face-down again. */
+const between = (g: Ctx, role: 'player' | 'host'): Mode[] => {
+  if (g.table.seats[g.me]!.battled) return []; // nobody takes anything from them any more
+  const modes = g.timeModes();
+  if (modes.includes('snapshot')) return role === 'player' ? ['snapshot'] : [];
+  return modes.includes('rewind') && g.shows() !== null ? ['rewind'] : [];
+};
 
 /**
  * Vùng Ký Ức: remember your hand for free, then spend a use to go
@@ -16,13 +29,12 @@ export const quayXe: Skill = {
     run: apply,
   },
   triggers: [
-    // Another normal player's turn starts: you may take a snapshot.
     onEvent('turnStarted', {
       id: 'quayXe.seal',
-      when: (g, e) => e.role === 'player' && e.seat !== g.me && g.timeModes().includes('snapshot'),
-      ask: () => ({ kind: 'mode', modes: ['snapshot'] }),
+      when: (g, e) => e.seat !== g.me && between(g, e.role).length > 0,
+      ask: (g, e) => ({ kind: 'mode', modes: between(g, e.role) }),
       cost,
-      run: (g, _e, choice) => apply(g, choice),
+      run: (g, _e, choice) => applyElsewhere(g, choice),
     }),
     // Your hand's value changed, whatever the reason. While you are playing your
     // turn there is no prompt, because the skill button offers the same choice.
@@ -31,11 +43,7 @@ export const quayXe: Skill = {
       when: (g, change) => g.table.seats[g.me]!.status !== 'acting' && !change.causes.has('quayXe') && g.timeModes().length > 0,
       ask: (g) => ({ kind: 'mode', modes: g.timeModes() }),
       cost,
-      run: (g, _change, choice) => {
-        apply(g, choice);
-        // The first time that somebody else's doing takes a use, it comes back.
-        if (modeIn(choice) === 'rewind' && g.first('quayXe.echo')) g.gainUses(g.rules.echo);
-      },
+      run: (g, _change, choice) => applyElsewhere(g, choice),
     }),
   ],
 };

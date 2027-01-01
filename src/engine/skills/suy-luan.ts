@@ -1,21 +1,15 @@
 import { battleValue, BUST_OVER } from '../cards.ts';
-import { cardIds, cardIn, modeIn, seatsIn, type Ctx, type Question, type Skill } from '../skill.ts';
+import { cardIds, cardIn, modeIn, seatsIn, type Ctx, type Skill } from '../skill.ts';
 import type { Guess, Seat } from '../table.ts';
 
-/** Nobody can be accused twice, and nobody whose cards everyone has seen: then there is nothing to guess. */
-const suspects = (g: Ctx): Seat[] =>
-  g.seats().filter((s) => {
-    const { status, battled, hand } = g.table.seats[s]!;
-    return s !== g.me && status !== 'out' && !battled && hand.some((c) => !c.faceUp) && !g.table.seats[g.me]!.accused.includes(s);
-  });
+/** Everyone who has not been battled yet, once each. That goes for somebody with an open Xì dách as well: an easy guess, but a right one. */
+const suspects = (g: Ctx): Seat[] => g.seats().filter((s) => s !== g.me && !g.table.seats[s]!.battled && !g.table.seats[g.me]!.accused.includes(s));
 
 const isRight = (g: Ctx, target: Seat, guess: Guess): boolean => {
   const { skill, halved } = g.table.seats[target]!;
   if (guess === 'liar') return skill === 'liDon';
   return battleValue(g.hand(target), halved).value > BUST_OVER === (guess === 'bust');
 };
-
-const one = (g: Ctx, step: 'toss' | 'expose', cards: number[]): Question => ({ seat: g.me, step, ms: g.rules.answerMs, choices: { kind: 'card', cards } });
 
 /** Suy Luận: say what somebody is hiding. Everyone hears whether you are right. */
 export const suyLuan: Skill = {
@@ -34,18 +28,14 @@ export const suyLuan: Skill = {
       const guess = modeIn(said) as Guess;
       const right = isRight(g, target, guess);
       g.accuse(target, guess, right);
-      if (!right) {
-        const hidden = cardIds(g.hand().filter((c) => !c.faceUp));
-        if (hidden.length === 0) return;
-        const [shown] = yield* g.askEach([one(g, 'expose', hidden)]);
-        return g.reveal([cardIn(shown)], 'expose');
-      }
+      if (!right) return g.reveal(cardIds(g.hand()), 'expose');
+      g.peekHand(target);
       if (guess === 'bust') return g.owe(target, g.me, g.rules.stealPoints, 'steal');
       // Where Quỷ Nhập is about, it can find a disguise out for free. So then that is worth less, and spoils nothing.
       const easy = g.table.seats.some((s) => s.skill === 'quyNhap');
       if (guess === 'liar') g.expose(target, !easy);
       if ((guess === 'liar' && !easy) || g.hand().length === 0) return;
-      const [tossed] = yield* g.askEach([one(g, 'toss', cardIds(g.hand()))]);
+      const [tossed] = yield* g.askEach([{ seat: g.me, step: 'toss', ms: g.rules.answerMs, choices: { kind: 'card', cards: cardIds(g.hand()) } }]);
       g.returnToDeck(cardIn(tossed));
     },
   },

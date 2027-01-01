@@ -48,15 +48,15 @@ To ask **yes or no**, offer a single option. It is already selected, so the play
 | that its owner hits from the bottom of the deck (`drawsFrom`) | [gatGio](../../src/engine/skills/gat-gio.ts) |
 | that the host never gets it (`neverHost`), or that it hides behind others (`disguises`) | [liDon](../../src/engine/skills/li-don.ts) |
 | that anything from one player to a few may be chosen (`atLeast`) | [daoLua](../../src/engine/skills/dao-lua.ts) |
-
-| that something happens once a round at most (`once`) | [chiemHuu](../../src/engine/skills/chiem-huu.ts) |
-| that using it costs more than one use (`price`) | [latKeo](../../src/engine/skills/lat-keo.ts) |
+| that more uses at once do more (`times`) | [quyNhap](../../src/engine/skills/quy-nhap.ts) |
+| that using it costs more than one use, always or for some of its targets (`price`) | [latKeo](../../src/engine/skills/lat-keo.ts), [gatGio](../../src/engine/skills/gat-gio.ts) |
+| that nobody can cancel it (`unstoppable`) | [chemDau](../../src/engine/skills/chem-dau.ts) |
 | that another skill can do nothing to its owner (`immune`) | [chemDau](../../src/engine/skills/chem-dau.ts) |
 | that something happens only the first time in a round, decided halfway (`first`) | [quayXe](../../src/engine/skills/quay-xe.ts) |
 | what happens when a reaction is declined, cancelled or no longer possible (`otherwise`) | [beLai](../../src/engine/skills/be-lai.ts) |
 
-It can also listen for three moments that are not events, because nothing changes on the table: `turnNext`, right before a turn,
-`battleNext`, right before two hands are compared in a battle or a duel, and `battleClosed`, once a battle is over for good.
+It can also listen for two moments that are not events, because nothing changes on the table: `turnNext`, right before a turn, and
+`battleNext`, right before two hands are compared in a battle or a duel.
 
 ## Trying it out
 
@@ -84,5 +84,7 @@ does the same with `gifts` in the rules.
 - [Quỷ Nhập](../game/skills.md#quỷ-nhập) can make somebody use any skill. Every question that skill asks its owner goes to
   another player then, who cannot see the cards. So a question whose list of cards says something about them needs a `blind` one
   as well: [choVay](../../src/engine/skills/cho-vay.ts) is the example.
+- Nobody is out of a round. Somebody who was dealt a Xì dách has stood, and
+  [every skill works on them](../game/skills.md#true-for-all-of-them).
 - Not checked by the compiler, because not everything needs one: a line in the log
   ([describe](../../src/client/game/log.ts)) and a hint above the buttons ([#hint](../../src/client/game/controls.ts)).

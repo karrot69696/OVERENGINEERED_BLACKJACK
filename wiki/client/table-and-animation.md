@@ -32,13 +32,14 @@ flowchart LR
 | ĐANG CÓ LƯỢT, floating slowly over someone and pointing at them | It is their turn. A chance to react is not a turn. |
 | A bar under a name, burning from green to red | They are being asked something, and this is their time. A bot's bar is only for show: it answers at once. |
 | A twisted gold frame with a crown and rubies | The host |
-| The number on a player card | Their points. The closer to 15, the harder it glows and beats and the more sparks it throws. From 15 on it is red. |
+| The number on a player card | Their points. The closer to [what wins](../game/rules.md#winning), the harder it glows and beats and the more sparks it throws. From there on it is red. The beads on the card count up to the same number. |
 | +3 or −3 in the lower left corner of a card | Points a skill added or took. That corner is never covered by the next card. A card that gained shimmers as well. |
 | A red cross and a 0 on a card | [Xoá Sổ](../game/skills.md#xoá-sổ) struck it out |
 | A card in pink and gold, or a violet back with a star | A [fake ace](../game/skills.md#biến-hình) |
-| A strip of yellow paper on a forehead | A talisman: somebody else decides what this player does first |
+| A strip or two of yellow paper on a forehead | Talismans: for each of them somebody else decides one thing that this player does |
 | A heart beside a portrait | A crush. Only its owner sees it until it is out in the open |
-| Crossed swords beside two portraits | They have a duel to settle after the last battle |
+| A gold XÌ DÁCH over a portrait | Their cards lie open and are a Xì dách that has yet to be battled. If a skill spoils it, QUẮC or NON may take its place |
+| VỪA NHẬN on one of your own cards | It came back from [Lừa Đảo](../game/skills.md#lừa-đảo) last time, and you cannot put it in again. Only you see this |
 | A small girl with a scythe next to somebody | They used [Án Tử](../game/skills.md#án-tử): somebody loses a card before the host's first battle |
 | A small maid with a blade in the middle, and a card floating before her | [Chí Mạng](../game/skills.md#chí-mạng) has stopped the card that was just drawn, and somebody is deciding where it goes. It is not in a hand yet, and no total counts it |
 | A red thread tied around a card, on its front or its back | [Duyên](../game/skills.md#duyên): whoever loses it gets another one of its rank |
@@ -56,12 +57,23 @@ flowchart LR
   its seat in the gold frame. Then everyone picks, and all four
   turn into the girl of their skill in the same flash, with its name beside them.
 - **Chí Mạng's three cards** are held up in the middle for their owner, over a darkened table, until they press BỎ QUA. After
-  that the ranks stay as small numbers next to the deck, with a question mark for a card that went on top since.
+  that the ranks stay as small numbers next to the deck, with a question mark for a card that went on top since. Whoever puts a
+  card there with Giấu Bài, or has seen it before, has the same numbers for as long as it lies there.
 - **Lừa Đảo's cards** lie face-down in the middle of the table. Whoever chooses sees them large, open and with names. The one
   they take is held up for everyone, and the rest is mixed as a pile before it is dealt back.
-- **Tiên Tri's three cards** lie beside [her girl](#tiên-tri), and the own hand is lit as well. A card that is swapped flies to the place of the other one,
-  the total changes when both have landed, and the one that will have Duyên wears the thread already. Everybody else sees as many backs there until the choice
-  is made, and nothing of the swapping.
+- **Tiên Tri's three cards** lie beside [her girl](#tiên-tri), and the own hand is lit as well. For whoever swaps them they are
+  in the upper of two rows, ĐỈNH CHỒNG BÀI, and dashed frames below are for ĐÁY CHỒNG BÀI. A card that is swapped flies to the
+  place of the other one, the total changes when both have landed, and the one that will have Duyên wears the thread already.
+  Everybody else sees one row of backs there until the choice is made, and nothing of the swapping. How many cards went to the
+  bottom is said afterwards.
+- **The crush's hand** (Chiếm Hữu) is held up in the middle for whoever swaps cards with it, over a darkened table, with BÀI
+  CỦA, the name and the total. The others see nothing of that. Afterwards a pink beam joins the two portraits and says ĐỔI BÀI
+  VỚI CRUSH!, and for everybody else the two hands cross the table and change places, whichever cards have really moved.
+- **A lost crush:** −1 flies off the portrait in red, with CRUSH ƠI LÀ CRUSH!
+- **A duel** ([Khô Máu](../game/skills.md#khô-máu)) looks like a battle. Only the two players see the faces and the totals count
+  up. For everybody else the cards stay face-down, and ĂN!, THUA or HÒA is all they get to read.
+- **The end of a round** says how many are left once somebody has enough points, in gold: ĐỦ ĐIỂM RỒI! CÒN 2 VÁN NỮA!, and
+  before the last one CÒN 1 VÁN CUỐI!
 - **Duyên at work:** a red beam runs from the deck to whoever lost the card, and a new one flies after it. Whoever knows the card
   reads its rank, the others only that one came.
 - **In a battle with tags** both hands are counted first, and the tags are added at the end, with the verdict.
@@ -183,7 +195,8 @@ flowchart LR
 - When Chí Mạng's or Đoạt Mệnh's girl holds a card in the middle, she stands on the side where there is room.
 - Fetching a portrait takes 0.9 seconds, giving it back 0.3 and wrecking it 2.3. The cuffs snap shut and the tiger strikes on a beat. Whoever comes to
   the table while she waits finds her there.
-- She does not come when nobody could cancel the skill: without a use or a card left, or when the talisman of whoever uses it is on Tố Giác.
+- She does not come when nobody could cancel the skill: for Án Tử, without a use or a card left, or when the talisman of whoever
+  uses it is on Tố Giác.
 
 ## Tiên Tri
 
@@ -209,8 +222,9 @@ flowchart LR
 
 ## Quyết Đấu
 
-- **Before every battle and duel of her player** a small gunslinger jumps out of their portrait and stands next to them. The first time
-  that is right after the mask is off. She breathes and blinks, and spins her gun now and then, while they decide about Cuồng Nộ.
+- **Before every battle of her player with the host** a small gunslinger jumps out of their portrait and stands next to them.
+  The first time that is right after the mask is off. She breathes and blinks, and spins her gun now and then, while they decide
+  about Cuồng Nộ.
 - **If they get rid of a card**, it flies to the middle. She jumps there too, spins her gun, turns, and blows it back to the deck with
   one shot. Whoever could not see that card before sees only its back.
 - **During the battle** she stands between the two hands, and VS makes room for her. She rolls there when it begins.
@@ -224,6 +238,7 @@ flowchart LR
 - Three shots take 1.5 seconds, and the one for a single card takes 1.1. The one after a win takes no extra time, it fits into the end
   of the battle.
 - If Tố Giác cancels the second battle, she does not come for the lost hand. Once Suy Luận has found Quyết Đấu out, she does not come at all.
+- She stays away from a duel, which does not unmask her player.
 - Whoever comes to the table while she waits finds her standing there.
 - Browsers fetch her pictures only once they know who has Quyết Đấu, so that nothing gives the disguise away.
 
@@ -231,6 +246,7 @@ flowchart LR
 
 - Her portrait pops up, the wand swings, and a ribbon of stars finds its way to the hand. The ace spins in the air, bursts into
   stars and lands. It takes a second and a half.
+- When she turns a card into one, the ribbon finds that card instead. It stays as it is until the star lands in its place.
 - The ace looks like none of the 52: pink, violet and gold, with a star, bows on the corners, a slow shimmer and a light behind it.
   Its back has a star as well and glows less, because everyone may know that it is there.
 - When it would have to go into the deck, it breaks into stars.
@@ -303,7 +319,8 @@ landed, however slow the device. A log line appears when its event is over, and 
 | Chí Mạng's three cards | [#holdUp](../../src/client/game/stage.ts) |
 | Lừa Đảo's pool | [#chooseFromPool](../../src/client/game/stage.ts), [#shuffle](../../src/client/game/stage.ts), [poolSpots](../../src/client/game/layout.ts) |
 | Points moving from card to card | [#lend](../../src/client/game/stage.ts) |
-| Tiên Tri's swaps, the thread of Duyên | [#layPeeked](../../src/client/game/stage.ts), [tie](../../src/client/game/cardView.ts) |
+| Swapping cards: what a tap does, the two rows, the thread of Duyên | [Trade](../../src/client/game/trade.ts), [#layTrade](../../src/client/game/stage.ts), [rowSpots](../../src/client/game/layout.ts), [tie](../../src/client/game/cardView.ts) |
+| The crush's hand in the middle, and how two hands change places | [#court](../../src/client/game/stage.ts), [courtSpots](../../src/client/game/layout.ts), [#rename](../../src/client/game/stage.ts) |
 | The tags of Áp Chế | [#stampTags](../../src/client/game/stage.ts) |
 | Quyết Đấu showing itself | [#unmask](../../src/client/game/stage.ts) |
 | How long each part of the big effects takes | [EFFECTS](../../src/protocol/pacing.ts) |
@@ -366,7 +383,8 @@ landed, however slow the device. A log line appears when its event is over, and 
 - **Owner:** when her player comes back, she shoots the lost hand away with the whole series and stays with them, blinking and
   spinning her gun. The owner supplied her pictures.
 - She is as tall as the other two and fights twice as fast as she was drawn, like the maid.
-- She does the same in a duel, where nobody has asked for anything else.
+- **Owner:** a duel does not unmask Quyết Đấu, so she has no part in it.
+- **Owner:** nobody but the two players sees the cards of a duel. The rest sees who has won.
 - The host's cards come back after her shot. They are still the host's hand for the battles that follow.
 - **Owner:** she also stops a card that somebody draws, like the maid: she shows up, and the card is tied up. If both could, the game decides who
   is first. The maid stops it, jumps away, and then the card is tied up, or the other way round.
@@ -396,7 +414,12 @@ landed, however slow the device. A log line appears when its event is over, and 
   clock, the times and three sounds. She and the clock are never mirrored, and nothing in front of the clock gets darker.
 - She only comes for going back, stands in the same spot for everybody and stays until the turn is over, like Tiên Tri's girl.
 - The cards keep the pace they always had, on the beat. So the clock runs for longer than in the owner's film when there are many of them.
-- **Owner:** cards are swapped one by one, and the player sees them change places and their total change. A button takes everything back.
+- **Owner:** cards are swapped one by one, and the player sees them change places and their total change. A button takes
+  everything back. That goes for a crush's hand as well.
+- **Owner:** Tiên Tri's cards have two rows over the hand, the top of the deck first and then the bottom, which is empty at
+  first.
+- **Owner:** Lừa Đảo marks the card that cannot be put in again, and Giấu Bài shows its owner what they have put on the deck for
+  as long as it lies there.
 - What has been swapped is only on that player's screen until they are done. So reloading the page takes it back.
 - On a phone the cards lie a little higher than on a desk, because the question is below them.
 - Only one of the maid's frozen pictures is bright, and it is gone after a twentieth of a second. The other blows light up nothing but the card.

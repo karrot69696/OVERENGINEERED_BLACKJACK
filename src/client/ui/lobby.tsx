@@ -7,7 +7,7 @@ import { session } from '../net/api.ts';
 import { useStore } from '../store.ts';
 import { AgentInfo, InviteDialog, RemoveAgent } from './agents.tsx';
 import { ChatCorner } from './chat.tsx';
-import { AskTimeSetting } from './dialogs.tsx';
+import { AskTimeSetting, WinPointsSetting } from './dialogs.tsx';
 import { FeedbackBox } from './feedback.tsx';
 import { Btn, Dialog, Icon, Portrait, useCopied } from './parts.tsx';
 
@@ -64,6 +64,7 @@ export function Lobby({ room, game, onLeave }: { room: RoomView; game: Game; onL
               <input type="checkbox" role="switch" data-id="allow-agents" checked={room.agents} disabled={!leads} onChange={(e) => game.send({ t: 'options', agents: e.target.checked })} />
             </label>
             <AskTimeSetting inRoom={{ room, game }} note={false} />
+            <WinPointsSetting inRoom={{ room, game }} note={false} />
             {import.meta.env.DEV && leads && <RigSetting room={room} game={game} />}
           </div>
           <span className="gap" />

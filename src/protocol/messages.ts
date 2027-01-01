@@ -5,7 +5,7 @@
  * before anything reads them. Server messages are only typed.
  */
 import * as v from 'valibot';
-import { MINIGAME_IDS, SKILL_IDS, type Ask, type Seat, type SkillId, type Table, type TableEvent, type Tally } from '../engine/index.ts';
+import { DEFAULT_RULES, MINIGAME_IDS, SKILL_IDS, type Ask, type Face, type Seat, type SkillId, type Table, type TableEvent, type Tally } from '../engine/index.ts';
 import { DIRS, type Turn } from '../engine/minigames/grid.ts';
 import type { Runner } from '../engine/minigames/runner.ts';
 import type { AgentCard, Language } from './agents.ts';
@@ -22,6 +22,8 @@ export const CODE_PATTERN = new RegExp(`^[${CODE_ALPHABET}]{${CODE_LENGTH}}$`);
 /** What the room leader can choose. All times to answer are multiplied by it, so 1 is how the rules have them. */
 export const ASK_TIMES = [0.5, 1, 1.5, 2, 3] as const;
 export type AskTime = (typeof ASK_TIMES)[number];
+/** The same for how many points win a match. It counts from the next match on. */
+export const WIN_POINTS = { least: 10, most: 30 } as const;
 
 /** Phrases for whoever would rather tap than type. They go out as chat like anything else. */
 export const EMOTES = ['lendi', 'runtay', 'ngon', 'thoixong', 'bao', 'cay', 'tinhqua', 'hehe'] as const;
@@ -46,11 +48,14 @@ export type Opinion = v.InferOutput<typeof Opinion>;
 const seat = v.pipe(v.number(), v.integer(), v.minValue(0), v.maxValue(SEATS - 1));
 const id = v.pipe(v.number(), v.safeInteger(), v.minValue(0));
 
+const some = v.pipe(v.array(id), v.maxLength(8));
 const Choice = v.variant('kind', [
   v.strictObject({ kind: v.literal('card'), card: id }),
-  v.strictObject({ kind: v.literal('seats'), seats: v.pipe(v.array(seat), v.maxLength(SEATS)) }),
-  v.strictObject({ kind: v.literal('mode'), mode: v.picklist(['snapshot', 'rewind', 'raise', 'light', 'accept', 'fold', 'hit', 'skill', 'bust', 'alive', 'liar', ...MINIGAME_IDS]) }),
-  v.strictObject({ kind: v.literal('exchange'), give: v.pipe(v.array(id), v.maxLength(8)), take: v.pipe(v.array(id), v.maxLength(8)) }),
+  v.strictObject({ kind: v.literal('seats'), seats: v.pipe(v.array(seat), v.maxLength(SEATS)), times: v.optional(v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(8))) }),
+  v.strictObject({ kind: v.literal('mode'), mode: v.picklist(['snapshot', 'rewind', 'raise', 'light', 'court', 'accept', 'fold', 'top', 'bottom', 'hit', 'skill', 'bust', 'alive', 'liar', ...MINIGAME_IDS]) }),
+  v.strictObject({ kind: v.literal('exchange'), give: some, take: some, top: some, bottom: some }),
+  /** A hand can grow long, so this is as many as anybody could ever hold. */
+  v.strictObject({ kind: v.literal('swap'), give: v.pipe(v.array(id), v.maxLength(24)), take: v.pipe(v.array(id), v.maxLength(24)) }),
   v.strictObject({ kind: v.literal('tags'), plus: v.nullable(seat), minus: v.nullable(seat) }),
 ]);
 
@@ -82,13 +87,15 @@ const Rig = v.strictObject({
 export type Rig = v.InferOutput<typeof Rig>;
 
 const AskTime = v.picklist(ASK_TIMES);
-export const NewRoom = v.object({ askTime: v.optional(AskTime, 1) });
+const WinPoints = v.pipe(v.number(), v.integer(), v.minValue(WIN_POINTS.least), v.maxValue(WIN_POINTS.most));
+export const NewRoom = v.object({ askTime: v.optional(AskTime, 1), winPoints: v.optional(WinPoints, DEFAULT_RULES.winPoints) });
+export type NewRoom = v.InferOutput<typeof NewRoom>;
 
 export const ClientMessage = v.variant('t', [
   v.strictObject({ t: v.literal('answer'), ask: id, answer: Answer }),
   /** "Stop asking me until the next turn." */
   v.strictObject({ t: v.literal('autoPass'), on: v.boolean() }),
-  v.strictObject({ t: v.literal('options'), shuffleSkills: v.optional(v.boolean()), askTime: v.optional(AskTime), agents: v.optional(v.boolean()) }),
+  v.strictObject({ t: v.literal('options'), shuffleSkills: v.optional(v.boolean()), askTime: v.optional(AskTime), winPoints: v.optional(WinPoints), agents: v.optional(v.boolean()) }),
   v.strictObject({ t: v.literal('start') }),
   v.strictObject({ t: v.literal('leave') }),
   v.strictObject({ t: v.literal('chat'), text: ChatText }),
@@ -168,6 +175,8 @@ export interface RoomView {
   watching: number;
   shuffleSkills: boolean;
   askTime: AskTime;
+  /** What the match that is on is played for, or else the next one. */
+  winPoints: number;
   /** Whether AIs may join. */
   agents: boolean;
   /** Which lines in the chat are yours. */
@@ -209,7 +218,8 @@ export interface Clock {
 export type ServerMessage =
   | { t: 'room'; room: RoomView }
   /** The whole table as you may see it. Sent on joining and reconnecting. */
-  | { t: 'sync'; table: Table; waiting: Waiting }
+  /** `foreseen`: what you know of the top of the deck, if anything. */
+  | { t: 'sync'; table: Table; waiting: Waiting; foreseen?: (Face | null)[] }
   | { t: 'events'; events: TableEvent[]; waiting: Waiting }
   /** One line at a time, or everything that is remembered when you join. */
   | { t: 'chat'; lines: ChatLine[]; history?: true }

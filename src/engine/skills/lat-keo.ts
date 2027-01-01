@@ -7,10 +7,10 @@ const heldByOther = (g: Ctx, cardId: number): boolean => ![null, g.me].includes(
 export const latKeo: Skill = {
   id: 'latKeo',
   active: {
-    price: (rules) => rules.robbery,
+    price: ({ rules }) => rules.robbery,
     // Nobody misses a card once they have been battled, and theirs lie open.
     choices: ({ me, table }) => {
-      const cards = table.seats.flatMap(({ hand, status, battled }, seat) => (seat === me || status === 'out' || battled ? [] : cardIds(hand)));
+      const cards = table.seats.flatMap(({ hand, battled }, seat) => (seat === me || battled ? [] : cardIds(hand)));
       return cards.length > 0 ? { kind: 'card', cards } : null;
     },
     run: (g, choice) => g.steal(cardIn(choice)),

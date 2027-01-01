@@ -1,5 +1,6 @@
 /** Things that skills bring to the table: chains, butterflies, a wand, a talisman, and stars. */
 import type { Texture } from 'pixi.js';
+import { CARD } from './cards.ts';
 import { pixels, steps } from './light.ts';
 import { C } from './palette.ts';
 import { Pix, type Bitmap } from './pix.ts';
@@ -75,9 +76,16 @@ const KNOT: Bitmap = ['.kkk...kkk.', 'krrrk.krrrk', 'krwrrkrwrrk', '.krrrrrrrk.'
 /** Tiên Tri: the red thread around a card with Duyên is tied like this. */
 export const knot = once(() => new Pix(11, 8).bitmap(0, 0, KNOT, C.ink, { k: C.wine, r: '#ff3b52', w: '#ffb3bd' }));
 
+/** An empty place for a card, in the two rows that Tiên Tri sorts. */
+export const berth = once(() => {
+  const { w, h } = CARD.big;
+  const p = new Pix(w, h);
+  p.panel(0, 0, w, h, '#0b061499', [3, 2, 1]);
+  const dash = (x: number, y: number): boolean => (x + y) % 12 < 7;
+  return p.shape(0, 0, w, h, '#8fd6ff', (x, y) => dash(x, y) && (x < 2 || y < 2 || x > w - 2 || y > h - 2) && Math.min(x, w - x) + Math.min(y, h - y) > 5);
+});
+
 const HEART: Bitmap = ['.kkk.kkk.', 'kiiikiiik', 'kiwiiiiik', 'kiiiiiiik', '.kiiiiik.', '..kiiik..', '...kik...', '....k....'];
-const SWORDS: Bitmap = ['kk.......kk', 'kwk.....kwk', '.kwk...kwk.', '..kwk.kwk..', '...kwkwk...', '....kwk....', 'kk.kwkwk.kk', 'kykwk.kwkyk', '.kyk...kyk.', 'kbkyk.kykbk', 'kkk.k.k.kkk'];
-/** Small signs next to a portrait: somebody's crush, and a duel to come. */
+/** A small sign next to a portrait: somebody's crush. */
 const plate = (p: Pix, x: number, y: number, colour: string): Pix => p.panel(x, y, 19, 17, C.ink, [2, 1]).panel(x + 1, y + 1, 17, 15, colour, [1]);
 export const drawHeart = (p: Pix, x: number, y: number): Pix => plate(p, x, y, '#ffd3e4').bitmap(x + 5, y + 5, HEART, C.ink, { k: C.wine, i: '#ff4f8b', w: C.white });
-export const drawSwords = (p: Pix, x: number, y: number): Pix => plate(p, x, y, C.violet).bitmap(x + 4, y + 3, SWORDS, C.ink, { k: C.ink, w: C.white, y: C.gold, b: C.brown });

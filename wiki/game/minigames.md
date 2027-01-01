@@ -144,8 +144,8 @@ it. The published game has no such switch, and its server ignores the message.
 - **Owner:** art and names of our own, none from the games that gave the idea.
 - **Owner:** a score of 0 earns nothing, no bot takes over, the waiting time changes nothing here, and a minigame that everybody
   left starts over.
-- **Owner:** 15 points still win, although a minigame gives away about 7. Matches between bots now take 4.3 rounds instead of
-  5.2.
+- **Owner:** the [limit](rules.md#winning) is no higher because of them, although a minigame gives away about 7 points. To 15, a
+  match between bots takes about 6 rounds, and most are over after 4 or 8.
 - The course has to be hard enough that two perfect runs are rare, because they are a tie.
 - The server does not send the board six times a second, although it might: turns are far fewer, and nobody has to wait for an
   answer to see their own cube obey.

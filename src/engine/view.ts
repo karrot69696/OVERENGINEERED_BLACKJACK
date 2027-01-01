@@ -21,6 +21,8 @@ const fromOutside = ({ skill, uses, disguise }: Held): Held => ({ ...(disguise ?
 export function redact(e: TableEvent, viewer: number, { knownBy, table }: MatchState): TableEvent | null {
   const mask = <T extends { cardId: number }>(ref: T): T =>
     knownBy[ref.cardId]?.includes(viewer) ? ref : { ...ref, face: null };
+  /** Which card came back from Lừa Đảo is up to its owner to remember, or the mark would tell where it went in a swap. */
+  const unmark = <T extends { seat: Seat; pooled?: true }>({ pooled, ...ref }: T) => (pooled && ref.seat === viewer ? { ...ref, pooled } : ref);
 
   switch (e.t) {
     case 'skillsDealt': {
@@ -39,10 +41,19 @@ export function redact(e: TableEvent, viewer: number, { knownBy, table }: MatchS
       return mask(e);
     case 'cardsSwapped':
       return { ...e, a: mask(e.a), b: mask(e.b) };
-    case 'cardsPooled':
+    case 'handsTraded': {
+      const inside = e.by === viewer || e.with === viewer;
+      return { ...e, cards: e.cards.map(mask).map(unmark).map((c) => (inside || c.was === c.cardId ? c : { ...c, was: null })) } as typeof e;
+    }
     case 'poolDealt':
+      return { ...e, cards: e.cards.map(mask).map(unmark) } as typeof e;
+    case 'cardsPooled':
+    case 'duelStarted':
       return { ...e, cards: e.cards.map(mask) } as typeof e;
+    case 'duelResolved': // what they have stays between the two of them
+      return e.by === viewer || e.foe === viewer ? e : { ...e, byValue: null, foeValue: null, young: [] };
     case 'cardPeeked':
+    case 'handPeeked':
       return e.viewer === viewer ? e : null;
     case 'deckPeeked':
       return e.viewer === viewer ? e : { ...e, faces: null };
@@ -67,6 +78,7 @@ export function redact(e: TableEvent, viewer: number, { knownBy, table }: MatchS
     case 'battleStarted':
     case 'battleResolved':
     case 'pointsGained':
+    case 'pointsLost':
     case 'roundEnded':
     case 'matchEnded':
     case 'cardReturned':
@@ -91,6 +103,7 @@ export function redact(e: TableEvent, viewer: number, { knownBy, table }: MatchS
     case 'cardFated':
     case 'handsTagged':
     case 'fakeAdded':
+    case 'cardTransformed':
     case 'fakeBroken':
     case 'pointsMoved':
     case 'crushShown':
@@ -98,8 +111,6 @@ export function redact(e: TableEvent, viewer: number, { knownBy, table }: MatchS
     case 'possessed':
     case 'duelAnswered':
     case 'battleFolded':
-    case 'duelStarted':
-    case 'duelResolved':
     case 'scytheRaised':
     case 'scytheSwung':
     case 'severedTaken':
@@ -117,10 +128,9 @@ export function redact(e: TableEvent, viewer: number, { knownBy, table }: MatchS
 const DEPTH = 6;
 
 /** The top of the deck as far as this player knows it, the next card first. For somebody who may have forgotten. */
-export function foreseen({ deck, foreseenBy, rules, table }: MatchState, seat: Seat): (Face | null)[] {
-  // Nobody hears which places somebody else's Tiên Tri has changed, so from then on this would say too much.
-  if (table.seats.some((s, other) => other !== seat && s.skill === 'tienTri' && s.uses < rules.uses.tienTri)) return [];
-  const top = deck.slice(-DEPTH).reverse().map((face) => (foreseenBy[faceKey(face)]?.includes(seat) ? face : null));
+export function foreseen({ deck, foreseenBy, laidFor }: MatchState, seat: Seat): (Face | null)[] {
+  const knows = (face: Face): boolean => foreseenBy[faceKey(face)]?.includes(seat) === true && laidFor[faceKey(face)]?.includes(seat) !== false;
+  const top = deck.slice(-DEPTH).reverse().map((face) => (knows(face) ? face : null));
   return top.slice(0, top.findLastIndex((face) => face !== null) + 1);
 }
 
@@ -133,6 +143,7 @@ export function viewOf(state: MatchState, viewer: number): Table {
   table.seats.forEach((seat, i) => {
     if (i === viewer) return;
     Object.assign(seat, fromOutside(seat));
+    for (const card of seat.hand) delete card.pooled;
     if (seat.snapshot) seat.snapshot.ranks = null;
     if (!seat.crush?.shown) seat.crush = null;
   });

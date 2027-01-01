@@ -71,6 +71,6 @@ async function createRoom(request: Request, env: Env): Promise<Response> {
   if (!(await whoIs(request, env))) return fail('signedOut', 401);
   const wish = v.safeParse(NewRoom, await request.json().catch(() => null));
   if (!wish.success) return fail('badRequest', 400);
-  const code = await openRoom(env, wish.output.askTime);
+  const code = await openRoom(env, wish.output);
   return code ? Response.json({ code }) : fail('busy', 503);
 }

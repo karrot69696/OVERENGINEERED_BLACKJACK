@@ -6,7 +6,7 @@
  * on screen. They wait in a queue and play one at a time, and a question only
  * appears once everything before it has been shown.
  */
-import { applyEvent, DEFAULT_RULES, findCard, isRace, type Face, type Minigame, type Seat, type SkillId, type Table, type TableAnswer, type TableCard, type TableAsk, type TableEvent } from '../../engine/index.ts';
+import { applyEvent, findCard, isRace, type Face, type Minigame, type Seat, type SkillId, type Table, type TableAnswer, type TableCard, type TableAsk, type TableEvent } from '../../engine/index.ts';
 import type { Turn } from '../../engine/minigames/grid.ts';
 import type { Runner } from '../../engine/minigames/runner.ts';
 import type { ChatLine, ClientMessage, RoomView, ServerMessage, Waiting } from '../../protocol/messages.ts';
@@ -17,7 +17,7 @@ import { hush, speak } from '../audio/voice.ts';
 import { MEMORY } from './art/film.ts';
 import { isCalm, settings } from '../settings.ts';
 import { Store } from '../store.ts';
-import { Controls, type Panel, type Swaps } from './controls.ts';
+import { Controls, type Panel } from './controls.ts';
 import { describe } from './log.ts';
 import type { Contest } from './minigame/contest.ts';
 import { CrownHunt } from './minigame/crownHunt.ts';
@@ -25,6 +25,7 @@ import { LandRush } from './minigame/landRush.ts';
 import { Race } from './minigame/race.ts';
 import { Scramble } from './minigame/scramble.ts';
 import type { Stage, Stop } from './stage.ts';
+import { isTrade, type Swaps, type Zone } from './trade.ts';
 
 type Step = { event: TableEvent } | { waiting: Waiting; at: number } | { room: RoomView } | { line: ChatLine };
 
@@ -51,7 +52,7 @@ export interface Snapshot {
   plain: boolean;
   /** Chí Mạng's glimpse of the deck: the cards still to come, next one first. null is one you know nothing about. */
   foresight: readonly (Face | null)[];
-  /** Your hand, the way it would be with what you have swapped with the deck so far. */
+  /** Your hand, the way it would be with what you have swapped so far. */
   swapped: readonly TableCard[] | null;
   /** A minigame has taken over the screen. */
   contest: Contest | null;
@@ -73,7 +74,7 @@ const shownFor = (e: TableEvent): number => {
 /** What there still is to see of it for somebody who has seen enough of her film. */
 const restOf = (e: TableEvent): number => (e.t === 'timeTurned' ? EFFECTS.turnBack.ticks : EFFECTS.vision.clear);
 
-/** What the table will look like once a trade with the deck has gone through. */
+/** What the table will look like once a trade has gone through. */
 interface Preview {
   swaps: Swaps;
   hand: readonly TableCard[];
@@ -116,8 +117,10 @@ export class Game {
   #watchdog = 0;
   /** Ends the wait for the event on screen, for somebody who has seen enough of it. */
   #enough: (() => void) | null = null;
-  /** What you have swapped with the deck and sent off. It stays that way until the table says the same. */
+  /** What you have swapped and sent off. It stays that way until the table says the same. */
   #sent: Preview | null = null;
+  /** The question that was the answer to. */
+  #sentFor: number | null = null;
   /** Rings when the time for swapping is up. */
   #bell = 0;
 
@@ -153,7 +156,7 @@ export class Game {
         }
         this.#halt();
         this.#table = message.table;
-        this.#foresight = [];
+        this.#foresight = message.foreseen ?? [];
         this.#stage.reset(message.table);
         this.#settle(message.waiting, performance.now());
         break;
@@ -179,6 +182,7 @@ export class Game {
   tapCard = (id: number): void => this.#controls.tapCard(id);
   tapSeat = (seat: Seat): boolean => this.#controls.tapSeat(seat);
   tapPeeked = (index: number): void => this.#controls.tapPeeked(index);
+  tapSlot = (slot: number): void => this.#controls.tapSlot(slot);
 
   /** The button with this key, if there is one to press. */
   press(key: string): boolean {
@@ -331,7 +335,7 @@ export class Game {
   /** For how long this screen shows an event. What you have swapped is where it belongs already, and only the others still have to see it go there. */
   #lasts(event: TableEvent): number {
     const { t } = event;
-    if (this.#sent && (t === 'cardReturned' || t === 'fakeBroken' || t === 'cardDrawn') && event.seat === this.#sent.swaps.seat) return 0;
+    if (this.#sent?.swaps.other === null && (t === 'cardReturned' || t === 'fakeBroken' || t === 'cardDrawn') && event.seat === this.#sent.swaps.seat) return 0;
     return shownFor(event);
   }
 
@@ -374,6 +378,7 @@ export class Game {
     const next = this.#queue.find((step) => 'event' in step);
     this.#stage.brace(event, this.#stopper(event), next !== undefined && 'event' in next && next.event.t === 'seatCuffed');
     applyEvent(table, event);
+    if (event.t === 'handsTraded') this.#sent = null; // now the cards are where they belong
     if (event.t === 'minigameStarted') this.#contest = this.#newContest(event);
     else if (event.t !== 'minigameEnded') this.#contest = null; // its results have been seen
     this.#showing = event.t === 'skillUsed' && event.mode === 'snapshot' ? null : event.t; // saving a hand is no show
@@ -404,11 +409,10 @@ export class Game {
   /** Keeps the glimpse honest: draws use it up, a new card can go on top, and a rewind may have dug up any of them. */
   #recall(e: TableEvent, before: Table): readonly (Face | null)[] {
     const known = this.#foresight;
-    if (e.t === 'deckPeeked') return e.faces ?? known;
+    if (e.t === 'deckPeeked') return e.faces ? [...e.faces, ...known.slice(e.faces.length)] : known;
     if (e.t === 'deckTraded') {
       // Whoever traded knows what lies there now. The others cannot tell which of these cards are new.
-      if (e.count === 0 && !e.top.some(Boolean)) return known;
-      const now = [...e.top, ...known.slice(e.top.length)];
+      const now = [...e.top, ...known.slice(e.top.length + e.sunk)];
       return now.some(Boolean) ? now : [];
     }
     if (e.t === 'cardDrawn' && e.reason === 'fate' && e.face) {
@@ -419,13 +423,17 @@ export class Game {
     }
     if (e.t === 'roundStarted' || (e.t === 'cardDrawn' && e.from === null)) return [];
     if (e.t === 'cardDrawn' && e.from === 'top') return known.slice(1);
-    if (e.t === 'cardReturned' && e.to === 'top' && known.length > 0) return [findCard(before, e.cardId)?.card.face ?? null, ...known];
+    if (e.t === 'cardReturned' && e.to === 'top') {
+      const face = findCard(before, e.cardId)?.card.face ?? null;
+      return face || known.length > 0 ? [face, ...known] : known;
+    }
     return known;
   }
 
   /** Everything before this question has been shown, so now it can be asked. */
   #settle(waiting: Waiting, at: number): void {
     this.#autoPass = waiting.autoPass;
+    if (!waiting.asks.some((a) => a.id === this.#sentFor)) this.#sent = null; // answered, or the answer came too late
     const ask = waiting.asks[0] ?? null;
     this.#contestAsk = ask?.kind === 'game' ? ask.id : null;
     this.#ask = ask?.kind === 'game' ? null : ask;
@@ -436,7 +444,7 @@ export class Game {
     this.#clocks = waiting.clocks.map((c) => ({ seat: c.seat, ends: at + c.endsIn - NETWORK_GRACE, ms: c.ms, skill: c.skill }));
     clearTimeout(this.#bell);
     const mine = this.#clocks.find((c) => c.seat === ask?.seat);
-    if (mine && this.#ask?.kind === 'pick' && this.#ask.step === 'exchange') {
+    if (mine && this.#ask?.kind === 'pick' && isTrade(this.#ask.choices)) {
       const { id } = this.#ask;
       this.#bell = window.setTimeout(() => this.#controls.timeUp(id), mine.ends - performance.now());
     }
@@ -493,10 +501,9 @@ export class Game {
 
   #submit(ask: TableAsk, answer: TableAnswer): void {
     clearTimeout(this.#bell);
-    if (ask.kind === 'pick' && answer.do === 'pick' && answer.choice.kind === 'exchange') {
-      const { give, take } = answer.choice;
-      this.#sent = this.#preview({ seat: ask.by, pairs: give.map((card, i) => ({ card, index: take[i]! })), picked: null, open: false });
-    } else this.#peek = null;
+    const { traded } = this.#controls;
+    if (traded && answer.do === 'pick') [this.#sent, this.#sentFor] = [this.#preview(traded), ask.id];
+    if (!traded || traded.other !== null || answer.do !== 'pick') this.#peek = null;
     this.#ask = null;
     this.#clocks = this.#clocks.filter((c) => c.seat !== ask.seat);
     this.send({ t: 'answer', ask: ask.id, answer });
@@ -508,14 +515,18 @@ export class Game {
 
   /** The hand and the top of the deck, the way they would be after these swaps. */
   #preview(swaps: Swaps): Preview {
-    const { hand } = this.#table!.seats[swaps.seat]!;
-    const given = new Map(swaps.pairs.map(({ card, index }) => [index, hand.find((c) => c.id === card)!]));
-    const taken = new Map(swaps.pairs.map(({ card, index }) => [card, index]));
+    const { seats } = this.#table!;
+    const cards = [swaps.seat, ...(swaps.other === null ? [] : [swaps.other])].flatMap((seat) => seats[seat]!.hand);
+    const lying = (zone: Zone): TableCard[] => swaps.slots.flatMap(({ zone: z, holds }): TableCard[] => {
+      if (z !== zone || !holds) return [];
+      return 'card' in holds ? cards.filter((c) => c.id === holds.card) : [{ id: -1 - holds.index, face: this.#peek?.[holds.index] ?? null, bonus: 0, faceUp: false }];
+    });
+    const held = this.#peek?.length ?? 0;
     return {
       swaps,
-      hand: hand.map((c) => (taken.has(c.id) ? { id: c.id, face: this.#peek?.[taken.get(c.id)!] ?? null, bonus: 0, faceUp: false } : c)),
+      hand: lying('hand'),
       // A false one leaves a gap.
-      foresight: this.#foresight.flatMap((face, i) => (given.get(i)?.fake ? [] : [given.has(i) ? given.get(i)!.face : face])),
+      foresight: swaps.other === null ? [...lying('top').filter((c) => !c.fake).map((c) => c.face), ...this.#foresight.slice(held)] : this.#foresight,
     };
   }
 
@@ -533,9 +544,9 @@ export class Game {
       you,
       seats: room?.seats ?? [],
       plain: this.plain,
-      goal: DEFAULT_RULES.winPoints,
-      cards: new Set(spec?.kind === 'card' || spec?.kind === 'exchange' ? spec.cards : []),
-      targets: new Set(spec?.kind === 'seats' ? spec.seats : []),
+      goal: room?.winPoints ?? 0,
+      cards: new Set(spec?.kind === 'swap' ? [...spec.mine, ...spec.theirs] : spec && 'cards' in spec ? spec.cards : []),
+      targets: new Set(spec?.kind === 'seats' || spec?.kind === 'target' ? spec.seats : []),
       chosenCards: cards,
       chosenSeats: seats,
       about: this.#controls.about,

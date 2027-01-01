@@ -17,20 +17,27 @@
 - **Non:** once they have stood, a hand with too few points is worth as little to them as one over 21, so they give a card away for one that lifts it to 16.
 - **As the host:** the player with the most cards is battled first, because a long hand has most likely gone over 21.
 - **Skills:** they use one when it improves their own hand or hurts an enemy, with some chance involved.
-- **Giấu Bài** throws away what is in the way, like Giả Kim Thuật. **Nợ Máu** saves a hand that is just over 21, or pushes an
-  enemy over. **Lừa Đảo** is for any hand below 18 or over 21, with as many guests as possible. **Tố Giác** is used when the
-  card it costs was in the way, or now and then to stop an enemy.
+- **Giấu Bài** throws away what is in the way, like Giả Kim Thuật. With nothing in the way it takes a card from a strong enemy,
+  and top or bottom is left to chance. **Nợ Máu** saves a hand that is just over 21, or pushes an enemy over. **Lừa Đảo** is for
+  any hand below 18 or over 21, with as many guests as possible. **Tố Giác** is used when the card it costs was in the way, or
+  now and then to stop an enemy.
 - **Vũ Hội** is used at the first chance: there are points to win and nothing to lose. Which game it is, is left to chance.
-- **Quỷ Nhập** goes on an enemy who has not played yet, and makes them hit if they seem to have enough already. When it
-  can answer for somebody's skill it mostly does, aiming at anyone but itself. **Xoá Sổ** saves a hand
-  that is over 21, or hits a strong enemy. **Biến Hình** is only for its own hand. **Khô Máu** needs a hand that
-  is not hopeless, because its tags do the rest, and accepting one needs a very good hand. **Án Tử** is used
-  at the first chance, because it cannot hit them.
-- **Tiên Tri** is used below 18. Of all the ways to swap they take the one that leaves the best hand, and swap nothing when none is
-  better. They do not collect Duyên on purpose.
+- **Quỷ Nhập** goes on an enemy who has not played yet, now and then with two talismans, and makes them hit if they seem to have
+  enough already. When it can answer for somebody's skill it mostly does, aiming at anyone but itself. **Xoá Sổ** saves a hand
+  that is over 21, or hits a strong enemy. **Biến Hình** is only for its own hand, and turns a card into an ace only when that
+  saves it. **Khô Máu** challenges with 17 or more, because a duel is fought at once. As the host a hand that is not hopeless
+  will do, because the tags do the rest. Accepting one needs a very good hand. **Án Tử** is used at the first chance, because it
+  cannot hit them.
+- **Chiếm Hữu:** the crush is left to chance. Once a bot does not want to hit any more, it looks at the crush's cards if its own
+  hand could be better, and swaps one or two so that both hands are as good as they can be. Its own counts for a little more. It does not pay to see the
+  same cards twice.
+- **Vùng Ký Ức** goes back for a better hand, or to turn an open Xì dách or Ngũ linh face-down before somebody takes from it.
+- **Tiên Tri** is used below 18. Of all the ways to swap they take the one that leaves the best hand, and swap nothing when none
+  is better. If they are still going to hit, cards that would be too much go to the bottom. They do not collect Duyên on purpose.
 - **Đoạt Mệnh** steals only with room for another card, from an enemy. **Áp Chế** goes where it wins against what the other hand looks
   like, and **Cuồng Nộ** drops a card only when that helps.
-- **Suy Luận** goes by the number of cards: a hand that would have to be over 21 with sevens probably is. Bots never accuse
+- **Suy Luận** goes by the number of cards: five hidden ones are probably over 21. Four are not worth the risk, because a wrong
+  guess opens the whole hand. Bots never accuse
   anybody of being a Quyết Đấu.
 - **Picking a skill** is left to chance, because they have not seen any cards yet.
 - **After a Quyết Đấu** they draw until the half of their hand beats the host's cards, which lie open by then.

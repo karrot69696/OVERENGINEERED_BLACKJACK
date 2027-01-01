@@ -5,20 +5,31 @@ import type { Mode, Seat, SkillId } from './table.ts';
 /** What a player has to choose from. The engine lists every legal option up front. */
 export type ChoiceSpec =
   | { kind: 'card'; cards: number[] }
-  /** Exactly `count` players, or anything from `atLeast` up to that. */
-  | { kind: 'seats'; seats: Seat[]; count: number; atLeast?: number }
+  /** Exactly `count` players, or anything from `atLeast` up to that. `times`: for how many uses at most, where more of them do more. */
+  | { kind: 'seats'; seats: Seat[]; count: number; atLeast?: number; times?: number }
+  /** One of these players or one of these cards. */
+  | { kind: 'target'; seats: Seat[]; cards: number[] }
   | { kind: 'mode'; modes: Mode[] }
-  /** Some of these for as many of the next `count` cards of the deck. */
+  /** Some of these for as many of the next `count` cards of the deck, and where each of the cards goes that are left. */
   | { kind: 'exchange'; cards: number[]; count: number }
+  /** Cards of one hand for as many of another. */
+  | { kind: 'swap'; mine: number[]; theirs: number[] }
   /** Points to add to one of these hands, and to take off one of them. */
   | { kind: 'tags'; seats: Seat[]; amount: number };
 
 export type Choice =
   | { kind: 'card'; card: number }
-  | { kind: 'seats'; seats: Seat[] }
+  /** `times`: for so many uses, when that is not one. */
+  | { kind: 'seats'; seats: Seat[]; times?: number }
   | { kind: 'mode'; mode: Mode }
-  /** As many of the one as of the other. `take` counts from the top of the deck, and the last one gets Duyên. */
-  | { kind: 'exchange'; give: number[]; take: number[] }
+  /**
+   * As many of the one as of the other. `take` counts from the top of the deck, and the last one gets Duyên. Each card that is given lies where the one was
+   * that is taken for it. `top` and `bottom` say where every one of those places ends up, in the order in which the deck has them: the next card comes
+   * first, and the very last card of the deck last.
+   */
+  | { kind: 'exchange'; give: number[]; take: number[]; top: number[]; bottom: number[] }
+  /** As many of the one as of the other, pair by pair. */
+  | { kind: 'swap'; give: number[]; take: number[] }
   /** Either of them can stay unused. */
   | { kind: 'tags'; plus: Seat | null; minus: Seat | null };
 
@@ -94,7 +105,7 @@ export type PickStep =
   | 'take' // Lừa Đảo: the card to take out
   | 'drop' // Tố Giác: one of three to give up
   | 'crush' // Chiếm Hữu: whom
-  | 'trade' // Chiếm Hữu: the card to give away
+  | 'swap' // Chiếm Hữu: which cards change places
   | 'puppet' // Quỷ Nhập: what somebody else's skill is aimed at
   | 'duel' // Khô Máu: accept, or pay to get out of it
   | 'stake' // Khô Máu as the host: the same for a battle
@@ -104,7 +115,7 @@ export type PickStep =
   | 'give' // Án Tử: the card to leave for it
   | 'guess' // Suy Luận: what to accuse them of
   | 'toss' // Suy Luận, right: a card to get rid of
-  | 'expose' // Suy Luận, wrong: a card to show
+  | 'place' // Giấu Bài: where somebody else's card goes
   | 'exchange'; // Tiên Tri: which cards change places
 
 /** Cards only you may see. The table waits until you pass, which here means "seen enough". */
@@ -155,16 +166,29 @@ export function choiceFits(spec: ChoiceSpec, choice: Choice): boolean {
       return choice.kind === 'card' && spec.cards.includes(choice.card);
     case 'mode':
       return choice.kind === 'mode' && spec.modes.includes(choice.mode);
+    case 'target':
+      return choice.kind === 'card' ? spec.cards.includes(choice.card) : choice.kind === 'seats' && choice.times === undefined && choice.seats.length === 1 && spec.seats.includes(choice.seats[0]!);
     case 'exchange': {
-      if (choice.kind !== 'exchange' || choice.give.length !== choice.take.length || choice.give.length === 0) return false;
-      const apart = (xs: readonly number[]): boolean => new Set(xs).size === xs.length;
-      return apart(choice.give) && apart(choice.take) && choice.give.every((id) => spec.cards.includes(id)) && choice.take.every((i) => Number.isInteger(i) && i >= 0 && i < spec.count);
+      if (choice.kind !== 'exchange') return false;
+      const places = [...Array(spec.count).keys()];
+      const left = [...choice.top, ...choice.bottom];
+      return paired(choice, spec.cards, places) && left.length === spec.count && places.every((i) => left.includes(i));
     }
+    case 'swap':
+      return choice.kind === 'swap' && choice.give.length > 0 && paired(choice, spec.mine, spec.theirs);
     case 'tags':
       return choice.kind === 'tags' && [choice.plus, choice.minus].every((s) => s === null || spec.seats.includes(s));
     case 'seats':
-      return choice.kind === 'seats' && enough(spec, choice.seats) && choice.seats.every((s) => spec.seats.includes(s));
+      return choice.kind === 'seats' && enough(spec, choice.seats) && choice.seats.every((s) => spec.seats.includes(s)) && fewEnough(spec, choice.times);
   }
+}
+
+const fewEnough = ({ times: most = 1 }: { times?: number }, times = 1): boolean => Number.isInteger(times) && times >= 1 && times <= most;
+
+/** As many of the one as of the other, and nothing twice. */
+function paired({ give, take }: { give: readonly number[]; take: readonly number[] }, from: readonly number[], to: readonly number[]): boolean {
+  const some = (chosen: readonly number[], all: readonly number[]): boolean => new Set(chosen).size === chosen.length && chosen.every((x) => all.includes(x));
+  return give.length === take.length && some(give, from) && some(take, to);
 }
 
 /** As many different players as the question wants. */
@@ -208,15 +232,29 @@ export function timeoutAnswer(ask: Ask, random: () => number): Answer {
 
 export function randomChoice(spec: ChoiceSpec, random: () => number): Choice {
   const pick = <T>(xs: readonly T[]): T => xs[Math.floor(random() * xs.length)]!;
+  const some = (from: readonly number[], n: number): number[] => {
+    const left = [...from];
+    return Array.from({ length: n }, () => left.splice(Math.floor(random() * left.length), 1)[0]!);
+  };
   switch (spec.kind) {
     case 'card':
       return { kind: 'card', card: pick(spec.cards) };
     case 'mode':
       return { kind: 'mode', mode: pick(spec.modes) };
+    case 'target': {
+      const i = Math.floor(random() * (spec.seats.length + spec.cards.length));
+      return i < spec.seats.length ? { kind: 'seats', seats: [spec.seats[i]!] } : { kind: 'card', card: spec.cards[i - spec.seats.length]! };
+    }
     case 'exchange': {
-      const some = (from: number[], n: number): number[] => Array.from({ length: n }, () => from.splice(Math.floor(random() * from.length), 1)[0]!);
-      const n = 1 + Math.floor(random() * Math.min(spec.cards.length, spec.count));
-      return { kind: 'exchange', give: some(spec.cards.slice(), n), take: some([...Array(spec.count).keys()], n) };
+      const places = [...Array(spec.count).keys()];
+      const n = Math.floor(random() * (1 + Math.min(spec.cards.length, spec.count)));
+      const left = some(places, spec.count);
+      const sunk = Math.floor(random() * (spec.count + 1));
+      return { kind: 'exchange', give: some(spec.cards, n), take: some(places, n), top: left.slice(sunk), bottom: left.slice(0, sunk) };
+    }
+    case 'swap': {
+      const n = 1 + Math.floor(random() * Math.min(spec.mine.length, spec.theirs.length));
+      return { kind: 'swap', give: some(spec.mine, n), take: some(spec.theirs, n) };
     }
     case 'tags':
       return { kind: 'tags', plus: pick([null, ...spec.seats]), minus: pick([null, ...spec.seats]) };
@@ -228,7 +266,8 @@ export function randomChoice(spec: ChoiceSpec, random: () => number): Choice {
       while (seats.length < wanted) {
         seats.push(left.splice(Math.floor(random() * left.length), 1)[0]!);
       }
-      return { kind: 'seats', seats };
+      const times = 1 + Math.floor(random() * (spec.times ?? 1));
+      return { kind: 'seats', seats, ...(times > 1 && { times }) };
     }
   }
 }

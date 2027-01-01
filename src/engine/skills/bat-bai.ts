@@ -14,7 +14,7 @@ export const batBai: Skill = {
     // been paid, so a 21 made by choosing is a normal one, for the host too.
     onEvent('handsDealt', {
       id: 'batBai.choose',
-      when: (g) => g.table.seats[g.me]!.status !== 'out',
+      when: (g) => g.table.seats[g.me]!.status !== 'stood', // dealt a blackjack
       *run(g) {
         g.draw(1);
         const hand = g.hand();

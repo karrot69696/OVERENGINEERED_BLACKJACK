@@ -12,6 +12,7 @@
 import {
   answersTo,
   botAnswer,
+  DEFAULT_RULES,
   emptyTable,
   foreseen,
   Match,
@@ -47,6 +48,7 @@ import {
   type ChatLine,
   type ClientMessage,
   type Feedback,
+  type NewRoom,
   type Opinion,
   type Result,
   type Rig,
@@ -142,8 +144,8 @@ export interface AgentCall {
   feedback?: Opinion;
   /** The leader's button. */
   start?: true;
-  /** `swaps` for Tiên Tri: places in the hand and in the row of cards. */
-  play?: { ask: number; answer: number | { swaps: [number, number][] } };
+  /** `swaps` for Tiên Tri and Chiếm Hữu: places in the hand, and in the row of cards or the other hand. `bottom`: which places of the row sink to the bottom. */
+  play?: { ask: number; answer: number | { swaps: [number, number][]; bottom: number[] } };
   leave?: true;
   /** Wait for something to happen, if nothing has. */
   hold: boolean;
@@ -187,6 +189,8 @@ export interface RoomState {
   shuffleSkills: boolean;
   /** Stretches or shortens every time to answer. */
   askTime: AskTime;
+  /** What a match is played for. Missing in rooms from before it could be chosen. */
+  winPoints?: number;
   /** Whether AIs may join. Missing in rooms from before there were any. */
   agents?: boolean;
   /** In order of arrival. The first one seated and online leads the room. */
@@ -281,11 +285,12 @@ const BOTS = [
   'Bot Tất Tay',
 ];
 
-export function newRoomState(code: string, now: number, askTime: AskTime = 1): RoomState {
+export function newRoomState(code: string, now: number, { askTime = 1, winPoints = DEFAULT_RULES.winPoints }: Partial<NewRoom> = {}): RoomState {
   return {
     code,
     shuffleSkills: true,
     askTime,
+    winPoints,
     agents: true,
     members: [],
     match: null,
@@ -297,7 +302,7 @@ export function newRoomState(code: string, now: number, askTime: AskTime = 1): R
   };
 }
 
-type Newer = 'decoys' | 'runs' | 'turns' | 'agents' | 'cuts' | 'thought' | 'deeds' | 'last' | 'feedback' | 'chat' | 'said' | 'met';
+type Newer = 'winPoints' | 'decoys' | 'runs' | 'turns' | 'agents' | 'cuts' | 'thought' | 'deeds' | 'last' | 'feedback' | 'chat' | 'said' | 'met';
 
 /** For finding a name in what somebody typed, with or without its accents. */
 const plain = (text: string): string => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('đ', 'd');
@@ -309,7 +314,7 @@ export class RoomCore {
 
   constructor(state: RoomState, ports: RoomPorts) {
     // Rooms saved before these existed lack them.
-    const later = { askTime: 1, decoys: {}, runs: {}, turns: {}, agents: true, cuts: {}, thought: 0, deeds: [], last: null, feedback: [], chat: [], said: 0, met: state.members.length } as const;
+    const later = { askTime: 1, winPoints: DEFAULT_RULES.winPoints, decoys: {}, runs: {}, turns: {}, agents: true, cuts: {}, thought: 0, deeds: [], last: null, feedback: [], chat: [], said: 0, met: state.members.length } as const;
     this.state = { ...structuredClone(later), ...state } as RoomCore['state'];
     this.state.members.forEach((m, i) => (m.who ??= i));
     this.#ports = ports;
@@ -467,9 +472,14 @@ export class RoomCore {
   /** Which move an AI means. The rules still have to allow it. */
   #meant(member: Member, ask: NonNullable<Briefing['ask']>, answer: NonNullable<AgentCall['play']>['answer']): Move | null {
     if (typeof answer === 'number') return this.#movesFor(member, ask)[answer] ?? null;
-    if (ask.kind !== 'pick' || ask.choices.kind !== 'exchange') return null;
-    const { cards } = ask.choices;
-    return { do: 'pick', choice: { kind: 'exchange', give: answer.swaps.map(([mine]) => cards[mine] ?? -1), take: answer.swaps.map(([, top]) => top) } };
+    if (ask.kind !== 'pick') return null;
+    const { choices } = ask;
+    const give = (from: readonly number[]): number[] => answer.swaps.map(([mine]) => from[mine] ?? -1);
+    if (choices.kind === 'swap') return { do: 'pick', choice: { kind: 'swap', give: give(choices.mine), take: answer.swaps.map(([, theirs]) => choices.theirs[theirs] ?? -1) } };
+    if (choices.kind !== 'exchange') return null;
+    const { bottom } = answer;
+    const top = Array.from({ length: choices.count }, (_, i) => i).filter((i) => !bottom.includes(i));
+    return { do: 'pick', choice: { kind: 'exchange', give: give(choices.cards), take: answer.swaps.map(([, place]) => place), top, bottom } };
   }
 
   /** What an AI has to decide. The rest is done for it: minigames, a look at some cards, and pretending to think. */
@@ -681,10 +691,10 @@ export class RoomCore {
         this.#advance(now);
         return true;
       case 'options': {
-        const { shuffleSkills = state.shuffleSkills, askTime = state.askTime, agents = state.agents } = message;
+        const { shuffleSkills = state.shuffleSkills, askTime = state.askTime, winPoints = state.winPoints, agents = state.agents } = message;
         // The time can change halfway through a match, the rules of the match cannot.
-        if (!leads || (state.match && shuffleSkills !== state.shuffleSkills)) return false;
-        [state.shuffleSkills, state.agents] = [shuffleSkills, agents];
+        if (!leads || (state.match && (shuffleSkills !== state.shuffleSkills || winPoints !== state.winPoints))) return false;
+        [state.shuffleSkills, state.winPoints, state.agents] = [shuffleSkills, winPoints, agents];
         if (askTime !== state.askTime) {
           state.askTime = askTime;
           // Whoever is being asked right now gets the whole new time. A minigame always takes as long as it takes.
@@ -865,7 +875,7 @@ export class RoomCore {
     const names = mixed(BOTS);
     const free = mixed(PORTRAIT_IDS.filter((id) => players.every((p) => p?.portrait !== id))); // nobody at the table looks like a bot
     this.#match = new Match(
-      newMatchState({ seats: SEATS, key: this.#ports.key(), rules: { shuffleSkills: state.shuffleSkills, ...this.#rigged() } }),
+      newMatchState({ seats: SEATS, key: this.#ports.key(), rules: { shuffleSkills: state.shuffleSkills, winPoints: state.winPoints, ...this.#rigged() } }),
     );
     state.match = {
       id: this.#ports.newId(),
@@ -1126,7 +1136,8 @@ export class RoomCore {
   #sendTable(member: Member, now: number): void {
     if (!this.#match) return;
     const table = viewOf(this.#match.state, member.seat ?? SEATS);
-    this.#ports.send(member.id, { t: 'sync', table, waiting: this.#waiting(member, now) });
+    const known = member.seat === null ? [] : foreseen(this.#match.state, member.seat);
+    this.#ports.send(member.id, { t: 'sync', table, waiting: this.#waiting(member, now), ...(known.length > 0 && { foreseen: known }) });
   }
 
   #waiting(member: Member, now: number): Waiting {
@@ -1171,6 +1182,7 @@ export class RoomCore {
       watching: state.members.filter((m) => m.seat === null && m.awaySince === null && !m.desk).length,
       shuffleSkills: state.shuffleSkills,
       askTime: state.askTime,
+      winPoints: state.winPoints,
       agents: state.agents,
       who: member.who,
       results: state.results,

@@ -11,7 +11,7 @@ The browser sends choices. The server sends what happened. All of them are in
 | `run` | Where your cube is in [a race](../game/minigames.md#who-moves-what): twice a second, and at once after a crash. Anything impossible is ignored. |
 | `turn` | On [the board](../game/minigames.md#who-moves-what): which way you turn, and in which beat. |
 | `autoPass` | "Don't ask me until the next turn" |
-| `start` `options` `remove` | Room leader only. `start`, whether skills change every round and whether AIs may join, only between matches. The waiting time, and sending an AI away, at any moment. |
+| `start` `options` `remove` | Room leader only. `start`, whether skills change every round, how many points win and whether AIs may join, only between matches. The waiting time, and sending an AI away, at any moment. |
 | `chat` | Up to 200 characters, see [chat](../server/rooms.md#chat) |
 | `feedback` | One to five stars and a text, once after a match you played |
 | `leave` | |
@@ -21,7 +21,7 @@ The browser sends choices. The server sends what happened. All of them are in
 | From the server | |
 |---|---|
 | `room` | Who is here, who leads, the options, the last results and what people thought of the game |
-| `sync` | The whole table as you may see it, when you join, come back or ask for it |
+| `sync` | The whole table as you may see it, and what you know of the top of the deck, when you join, come back or ask for it |
 | `events` | What happened, then who the table is waiting for |
 | `run` | Where somebody else's cube is in a race |
 | `turn` | Somebody turns on the board. You hear about your own turns too, because the server decides from which beat on they count. |

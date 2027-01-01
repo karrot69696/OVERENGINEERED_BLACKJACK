@@ -9,10 +9,10 @@ export const liDon: Skill = {
   neverHost: true, // there would be nobody to lose to
   disguises: ['latKeo', 'beLai', 'quayXe'],
   triggers: [
-    // Cuồng Nộ, before every battle and duel: the mask comes off, and one card may go. For free, so nobody can cancel it.
+    // Cuồng Nộ, before every battle with the host: the mask comes off, and one card may go. For free, so nobody can cancel it. A duel leaves it on.
     onEvent('battleNext', {
       id: 'liDon.rage',
-      when: (g, e) => [e.a, e.b].includes(g.me) && !g.table.seats[g.me]!.spoiled,
+      when: (g, e) => !e.duel && [e.a, e.b].includes(g.me) && !g.table.seats[g.me]!.spoiled,
       *run(g) {
         g.expose(g.me, false);
         g.drawGun();

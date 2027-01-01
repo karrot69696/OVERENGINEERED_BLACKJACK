@@ -1,6 +1,6 @@
 import { DEFAULT_RULES } from '../../engine/index.ts';
 
-const { least } = DEFAULT_RULES;
+const { least, winPoints } = DEFAULT_RULES;
 
 /** What the coach says in the tutorial. The other numbers are those of the stacked cards in game/lesson.ts. */
 export const LESSON = {
@@ -26,9 +26,9 @@ export const LESSON = {
   blackjack: 'XÌ DÁCH! Bạn có đúng 2 lá với tổng 21 nút và được thưởng ngay 3 điểm mà không cần xét bài. Dùng kỹ năng đúng lúc có thể biến bài quắc thành bài thắng.',
 
   end: {
-    title: 'VÁN CUỐI: AI NHIỀU ĐIỂM NHẤT THÌ THẮNG',
-    rule: 'Khi có người đạt 15 điểm trở lên, ván đang chơi trở thành VÁN CUỐI. Hết ván đó, người có nhiều điểm nhất thắng cả trận.',
-    tie: 'Nếu có nhiều người cùng dẫn đầu với số điểm bằng nhau, cả bàn chơi thêm ván nữa.',
+    title: 'HẾT VÒNG CÁI: AI NHIỀU ĐIỂM NHẤT THÌ THẮNG',
+    rule: `Mỗi ván có 1 người làm cái, xoay vòng. Khi ai cũng đã làm cái số lần bằng nhau và có người đạt ${winPoints} điểm trở lên, trận đấu kết thúc: người có nhiều điểm nhất thắng cả trận.`,
+    tie: 'Nếu có nhiều người cùng dẫn đầu với số điểm bằng nhau, cả bàn chơi thêm từng ván cho tới khi chỉ còn 1 người dẫn đầu.',
     again: 'HỌC LẠI',
     play: 'CHƠI THÔI!',
   },

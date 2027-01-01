@@ -21,7 +21,7 @@ import type { Face } from './cards.ts';
 import type { AskDraft, Answer, Choice, ChoiceSpec, PickStep } from './asks.ts';
 import type { MinigameId } from './minigames/index.ts';
 import type { Rules } from './rules.ts';
-import type { DebtReason, DeckEnd, Guess, Mode, PointReason, RevealReason, Seat, SkillId, Table, TableCard, TableEvent } from './table.ts';
+import type { BonusHand, DebtReason, DeckEnd, Guess, Mode, PointReason, RevealReason, Seat, SkillId, Table, TableCard, TableEvent } from './table.ts';
 
 /** Steps of play. Yields questions and is resumed with the answers, in order. */
 export type Flow<T = void> = Generator<AskDraft[], T, Answer[]>;
@@ -49,9 +49,8 @@ export interface Question {
  * Moments that only skills care about. They change nothing on the table, so no browser hears of them.
  *   turnNext      this player's turn is about to start
  *   battleNext    these two are about to compare their hands, in a battle or in a duel
- *   battleClosed  a battle is over for good: nobody comes back from this one with a Quyết Đấu
  */
-export type Signal = { t: 'turnNext'; seat: Seat } | { t: 'battleNext'; a: Seat; b: Seat } | { t: 'battleClosed'; host: Seat; foe: Seat; winner: Seat | null };
+export type Signal = { t: 'turnNext'; seat: Seat } | { t: 'battleNext'; a: Seat; b: Seat; duel?: true };
 type Cause = TableEvent | Signal;
 
 /**
@@ -72,8 +71,12 @@ export interface Ctx {
   seats(): Seat[];
   /** What the owner could do with a snapshot right now. */
   timeModes(): Mode[];
+  /** The hand that pays on the spot, if somebody has one that lies open. */
+  shows(seat?: Seat): BonusHand | null;
 
   returnToDeck(cardId: number, to?: DeckEnd): void;
+  /** The same with somebody else's card. */
+  stash(cardId: number, to: DeckEnd): void;
   /** The same, to the bottom, but Giả Kim Thuật's chemist blasts it there. */
   blast(cardId: number): void;
   /** Hands the owner cards from the top of the deck. Nobody can react to these. */
@@ -99,6 +102,8 @@ export interface Ctx {
   /** Shuffles what is left in the middle and deals these players one card each. */
   dealPool(seats: readonly Seat[]): void;
   peekCard(cardId: number): void;
+  /** Every card in somebody's hand, for the owner. */
+  peekHand(seat: Seat): void;
   /** Shows the owner the top of the deck, and waits until they have seen enough. */
   peekDeck(count: number): Flow;
   gainUses(amount: number): void;
@@ -128,13 +133,19 @@ export interface Ctx {
   setCrush(target: Seat): void;
   /** From now on everyone knows. */
   showCrush(): void;
-  /** One card each. Everyone sees the one that the owner gets. */
-  swapOpen(myCardId: number, theirCardId: number): void;
-  haunt(target: Seat): void;
+  /** The owner sees what the crush has, and may swap as many cards with them as they like. */
+  courtship(crush: Seat): Flow;
+  /** The owner loses points, as far as they have any. */
+  lose(amount: number, reason: 'crush'): void;
+  haunt(target: Seat, count: number): void;
   /** Strikes a card out: worth nothing from now on. */
   strikeOut(cardId: number): void;
   addFake(target: Seat): void;
+  /** Makes a fake ace out of a card that is there already. */
+  transform(cardId: number): void;
   answerDuel(from: Seat, accepted: boolean): void;
+  /** Two hands are compared right now, and nobody but those two sees the cards. */
+  duel(foe: Seat): Flow;
   /** As the host: a battle for several times the points, if the other side does not back out. */
   battle(foe: Seat, stakes: number): Flow;
   raiseScythe(): void;
@@ -166,8 +177,6 @@ interface Reaction<Cause> {
   about?(cause: Cause): number;
   /** Uses spent. Defaults to 1 when the owner is asked, 0 for passives. */
   cost?(choice?: Choice): number;
-  /** At most once a round. */
-  once?: true;
   /** What the table sees right before the owner is asked, whoever answers for them. If nothing comes of it, `otherwise` has to undo it. */
   before?(g: Ctx, cause: Cause): void;
   run(g: Ctx, cause: Cause, choice?: Choice): Flow | void;
@@ -187,11 +196,11 @@ export function onChange<V extends Watched>(watch: (g: Ctx) => V, reaction: Reac
 }
 
 export interface ActiveSkill {
-  /** Every legal target right now, or null when there is none. */
+  /** Every legal target right now, or null when there is none. What the owner cannot pay for is not one. */
   choices(g: Ctx): ChoiceSpec | null;
-  /** Uses spent, when that is not one. */
-  price?(rules: Readonly<Rules>): number;
-  /** The same, when it depends on what the owner chooses. Then some of it is free. */
+  /** Uses spent, when that is not always one. Without a choice: the least it can cost. */
+  price?(g: Ctx, choice?: Choice): number;
+  /** The same, when some of it is free. */
   cost?(choice?: Choice): number;
   run(g: Ctx, choice: Choice): Flow | void;
 }
@@ -216,6 +225,8 @@ export interface Skill {
   disguises?: readonly SkillId[];
   /** Skills that can do nothing to whoever has this one. */
   immune?: readonly SkillId[];
+  /** Nobody can cancel it. */
+  unstoppable?: true;
   triggers: Trigger[];
 }
 
@@ -229,6 +240,8 @@ export function seatsIn(choice: Choice | undefined): Seat[] {
   if (choice?.kind !== 'seats') throw new Error('expected a seat choice');
   return choice.seats;
 }
+/** For how many uses. */
+export const timesIn = (choice: Choice | undefined): number => (choice?.kind === 'seats' ? (choice.times ?? 1) : 1);
 export function modeIn(choice: Choice | undefined): Mode {
   if (choice?.kind !== 'mode') throw new Error('expected a mode choice');
   return choice.mode;

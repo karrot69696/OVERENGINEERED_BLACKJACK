@@ -1,8 +1,10 @@
+import * as v from 'valibot';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { CLOSE, parseClientMessage } from '../src/protocol/messages.ts';
+import { CLOSE, NewRoom, parseClientMessage, WIN_POINTS } from '../src/protocol/messages.ts';
 import { NETWORK_GRACE } from '../src/protocol/pacing.ts';
-import { ABANDONED_TTL, AWAY_GRACE, EMPTY_ROOM_TTL, LOBBY_GRACE, RoomCore, type RoomPorts, type RoomState } from '../src/server/room-core.ts';
+import { ABANDONED_TTL, AWAY_GRACE, EMPTY_ROOM_TTL, LOBBY_GRACE, newRoomState, RoomCore, type RoomPorts, type RoomState } from '../src/server/room-core.ts';
 import { World, type Client } from './world.ts';
+import { cardId, rig, say, skill } from './helpers.ts';
 
 let w: World;
 beforeEach(() => {
@@ -116,6 +118,93 @@ describe('the time to answer', () => {
     const { askTime: _, ...older } = structuredClone(w.core.save());
     const core = new RoomCore(older as RoomState, { ...({} as RoomPorts), send: () => {} });
     expect(core.state.askTime).toBe(1);
+  });
+});
+
+describe('the points that win a match', () => {
+  const played = () => w.truthful().state.rules.winPoints;
+
+  it('are what the rules say, unless the leader chooses otherwise, and everybody hears of it', () => {
+    const an = w.join('an');
+    const binh = w.join('binh');
+    expect([an.room.winPoints, binh.room.winPoints]).toEqual([15, 15]);
+    expect(w.tell('binh', { t: 'options', winPoints: 20 })).toBe(false);
+    expect(w.tell('an', { t: 'options', winPoints: 20 })).toBe(true);
+    expect([an.room.winPoints, binh.room.winPoints]).toEqual([20, 20]);
+    expect(an.room).toMatchObject({ shuffleSkills: true, askTime: 1 });
+    w.tell('an', { t: 'options', askTime: 2 });
+    expect(w.join('chi').room).toMatchObject({ winPoints: 20, askTime: 2 });
+    w.tell('an', { t: 'start' });
+    expect(played()).toBe(20);
+  });
+
+  it('stay what they are until the match is over', () => {
+    const an = w.join('an');
+    w.join('binh');
+    w.tell('an', { t: 'options', winPoints: 10 });
+    w.tell('an', { t: 'start' });
+    expect(w.tell('an', { t: 'options', winPoints: 30 })).toBe(false);
+    expect(w.tell('an', { t: 'options', winPoints: 30, askTime: 2 })).toBe(false);
+    expect([an.room.winPoints, an.room.askTime, played()]).toEqual([10, 1, 10]);
+    expect(w.tell('an', { t: 'options', winPoints: 10, askTime: 2 })).toBe(true); // that is what they are
+    w.play(['an', 'binh']);
+    expect(w.tell('an', { t: 'options', winPoints: 30 })).toBe(true);
+    expect(an.room.winPoints).toBe(30);
+    w.tell('an', { t: 'start' });
+    expect(played()).toBe(30);
+  });
+
+  it.each([10, 30])('end a match at %i, and not before everyone has been the host equally often', (winPoints) => {
+    const decided = (points: number[]): boolean => {
+      const [best, second] = points.toSorted((a, b) => b - a) as [number, number];
+      return best >= winPoints && best > second;
+    };
+    let early = 0;
+    for (let seed = 1; seed <= 4; seed++) {
+      w = new World(seed, { sleepy: false });
+      const an = w.join('an');
+      w.tell('an', { t: 'options', winPoints });
+      w.tell('an', { t: 'start' });
+      const points = () => an.table!.seats.map((s) => s.points);
+      let overtime = false;
+      let round = 1;
+      w.play(['an'], () => {
+        if (an.table!.round === round) return false;
+        // Another round has begun, so nobody has won after the last one.
+        if (round % 4 === 0) expect(decided(points())).toBe(false);
+        else if (decided(points()) && !overtime) early++;
+        overtime ||= round % 4 === 0 && Math.max(...points()) >= winPoints;
+        round = an.table!.round;
+        return false;
+      });
+      expect(decided(points())).toBe(true);
+      expect(points()[an.table!.winner!]).toBe(Math.max(...points()));
+      expect(overtime || round % 4 === 0).toBe(true);
+    }
+    expect(early).toBeGreaterThan(0); // somebody had enough, and the others still got to be the host
+  });
+
+  it('can only be one of those on offer', () => {
+    expect(WIN_POINTS).toEqual({ least: 10, most: 30 });
+    for (const winPoints of [9, 31, 0, -15, 15.5, '15', null]) {
+      expect(parseClientMessage(JSON.stringify({ t: 'options', winPoints })), `${winPoints}`).toBeNull();
+      expect(v.safeParse(NewRoom, { winPoints }).success, `${winPoints}`).toBe(false);
+    }
+    for (const winPoints of [10, 15, 30]) expect(parseClientMessage(JSON.stringify({ t: 'options', winPoints }))).toEqual({ t: 'options', winPoints });
+  });
+
+  it('come with a new room, or are what the rules say', () => {
+    expect(v.parse(NewRoom, {})).toEqual({ askTime: 1, winPoints: 15 });
+    const wish = v.parse(NewRoom, { askTime: 0.5, winPoints: 25 });
+    expect(newRoomState('ABCDE', w.now, wish)).toMatchObject({ askTime: 0.5, winPoints: 25 });
+    expect(newRoomState('ABCDE', w.now)).toMatchObject({ askTime: 1, winPoints: 15 });
+  });
+
+  it('are what the rules say in a room saved before they could be chosen', () => {
+    w.join('an');
+    const { winPoints: _, ...older } = structuredClone(w.core.save());
+    const core = new RoomCore(older as RoomState, { ...({} as RoomPorts), send: () => {} });
+    expect(core.state.winPoints).toBe(15);
   });
 });
 
@@ -271,4 +360,38 @@ it('ignores anything that is not a well-formed message', () => {
     expect(parseClientMessage(junk)).toBeNull();
   }
   expect(parseClientMessage('{"t":"start"}')).toEqual({ t: 'start' });
+});
+
+it('reads answers with more than one part, and no half of one', () => {
+  const read = (choice: unknown) => parseClientMessage(JSON.stringify({ t: 'answer', ask: 1, answer: { do: 'pick', choice } }));
+  const fine = [
+    { kind: 'exchange', give: [7], take: [0], top: [1, 2], bottom: [0] },
+    { kind: 'swap', give: [7, 8], take: [9, 10] },
+    { kind: 'seats', seats: [1] },
+    { kind: 'seats', seats: [1], times: 2 },
+    ...['court', 'top', 'bottom'].map((mode) => ({ kind: 'mode', mode })),
+  ];
+  for (const choice of fine) expect(read(choice)).toEqual({ t: 'answer', ask: 1, answer: { do: 'pick', choice } });
+  for (const choice of [
+    { kind: 'exchange', give: [7], take: [0] }, // from a page that is older than the second row
+    { kind: 'exchange', give: [7], take: [0], top: [1.5], bottom: [] },
+    { kind: 'swap', give: [7] },
+    { kind: 'swap', give: ['7'], take: [9] },
+    { kind: 'swap', give: Array.from({ length: 25 }, (_, i) => i), take: [] },
+    { kind: 'seats', seats: [1], times: 0 },
+    { kind: 'seats', seats: [1], times: 1.5 },
+    { kind: 'mode', mode: 'middle' },
+  ]) expect(read(choice), JSON.stringify(choice)).toBeNull();
+});
+
+it('tells somebody who reloads what they know of the deck, and nobody else', () => {
+  const w = new World(1);
+  for (const id of ['an', 'binh']) w.join(id);
+  w.tell('an', { t: 'start' });
+  const match = rig({ hands: ['TS 8S', '5H 6H', 'TD 4D', 'TC 9C'], skills: ['gatGio', 'traHang', 'hackNao', 'traHang'] });
+  say(match, 0, skill(cardId(match, 0, 'TS')));
+  w.deal(match);
+  const known = (id: string) => (JSON.parse(w.clients.get(id)!.raw.findLast((m) => m.startsWith('{"t":"sync"'))!) as { foreseen?: unknown }).foreseen;
+  expect(known('an')).toEqual([{ rank: 10, suit: 'S' }]);
+  expect(known('binh')).toBeUndefined();
 });

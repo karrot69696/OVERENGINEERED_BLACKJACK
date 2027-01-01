@@ -12,13 +12,14 @@ Per day, counted from 07:00 in Vietnam. Past a limit the game gives errors until
 
 | Limit | Allowance | A match with four people uses |
 |---|---|---|
-| Writes to room storage | 100,000 | about 250, so roughly **400 matches a day** |
-| Requests | 100,000 | about 45. Twenty messages count as one |
+| Writes to room storage | 100,000 | about 320, so roughly **300 matches a day** |
+| Requests | 100,000 | about 60. Twenty messages count as one |
 | Time rooms are awake | 13,000 GB-s | a few seconds. A sleeping room costs nothing. |
 | Writes to the database | 100,000 | about 20 |
 
 The first row was measured with simulated matches, minigames included. A race with four people takes about 260 messages and 10
-writes, a game on the board about 200 and 7, but a match with minigames is over sooner.
+writes, a game on the board about 200 and 7, but a match with minigames is over sooner. All of this is for a match to 15 points. One to 30 takes
+nearly twice as long, and one to 10 two thirds of the time.
 
 An [AI](ai-players.md) needs 20 to 50 requests for a match, one per call, and everything it does is saved as seldom as what a person does.
 So matches with AIs do not write more, and a day has room for more than a thousand of them in requests. What takes the time in a call is

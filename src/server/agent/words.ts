@@ -21,8 +21,8 @@ const SUIT = { S: '♠', H: '♥', D: '♦', C: '♣' } as const;
 const faceText = (face: Face | null): string => (face ? RANK_TEXT[face.rank] + SUIT[face.suit] : '?');
 
 /** With what skills have done to it, and whether the others know it. */
-function cardText({ face, bonus, zero, fake, fate, faceUp }: TableCard, mine: boolean): string {
-  const marks = [bonus !== 0 && vi.table.tag(bonus), zero && 'counts 0', fake && 'fake ace', fate && 'Duyên', mine && faceUp && 'face-up'].filter(Boolean);
+function cardText({ face, bonus, zero, fake, fate, faceUp, pooled }: TableCard, mine: boolean): string {
+  const marks = [bonus !== 0 && vi.table.tag(bonus), zero && 'counts 0', fake && 'fake ace', fate && 'Duyên', pooled && mine && 'cannot go into the next Lừa Đảo', mine && faceUp && 'face-up'].filter(Boolean);
   return faceText(face) + (marks.length > 0 ? `(${marks.join(', ')})` : '');
 }
 
@@ -71,7 +71,7 @@ function wholeText({ hand, halved }: TableSeat): string {
 
 function seatText(table: Table, seat: Seat, you: Seat | null, names: readonly string[], kind: string): string {
   const s = table.seats[seat]!;
-  const { status, battled, disguise, talisman, duel, snapshot, crush } = s;
+  const { status, battled, disguise, talisman, snapshot, crush } = s;
   const mine = seat === you;
   const name = names[seat] ?? '';
   const facts = [
@@ -79,10 +79,8 @@ function seatText(table: Table, seat: Seat, you: Seat | null, names: readonly st
     seat === table.host && 'HOST (nhà cái)',
     table.turn === seat && status !== 'stood' && 'has the turn', // until the next turn starts, it is still theirs
     status === 'stood' && 'stood',
-    status === 'out' && 'was dealt a Xì dách, already paid, out of this round',
     battled && 'already battled',
-    talisman !== null && 'has a talisman (Quỷ Nhập) on',
-    duel !== null && 'has a duel coming',
+    talisman !== null && `has ${talisman.count === 1 ? 'a talisman' : `${talisman.count} talismans`} (Quỷ Nhập) on`,
     crush && `has a crush on ${crush.seat === you ? 'you' : names[crush.seat]} (Chiếm Hữu)${crush.shown ? '' : ', which nobody else knows'}`,
     snapshot && (snapshot.ranks ? `saved hand: ${snapshot.ranks.map((r) => RANK_TEXT[r]).join(' ')}` : 'has saved a hand'),
   ].filter(Boolean);
@@ -103,13 +101,14 @@ export function tableText({ table, room, you, names, ahead }: Briefing): string 
     table.severed && `Cut off by Án Tử: ${table.severed.cards.map((c) => cardText(c, false)).join(' ')}`,
     table.scythe !== null && `Án Tử of ${names[table.scythe]} strikes before the host's first battle.`,
   ].filter(Boolean);
-  return [`TABLE, round ${table.round}, a match score of ${DEFAULT_RULES.winPoints} wins, ${table.deckCount} cards in the deck. "?" is a card you cannot see.`, ...lines, ...middle].join('\n');
+  return [`TABLE, round ${table.round}, a match score of ${room.winPoints} wins once everybody has been the host equally often, ${table.deckCount} cards in the deck. "?" is a card you cannot see.`, ...lines, ...middle].join('\n');
 }
 
 // ------------------------------------------------------------------- answers
 
 const GLOSS: Partial<Record<Mode, string>> = {
-  snapshot: 'save your hand for later', rewind: 'go back to the saved hand', accept: 'accept', fold: `back out, which costs ${DEFAULT_RULES.foldPoints} point`,
+  court: 'look at the hand of your crush, and swap cards with it if you like', top: 'on top of the deck', bottom: 'to the bottom of the deck',
+  snapshot: 'save your hand for later', rewind: 'go back to the saved hand, in new cards that lie face-down, also when yours are open now', accept: 'accept', fold: `back out, which costs ${DEFAULT_RULES.foldPoints} point`,
   hit: 'they have to draw a card first', skill: 'they have to use their skill first, the way you say', bust: 'accuse them of being over 21', alive: 'say they are not over 21', liar: 'say they secretly have Quyết Đấu',
 };
 
@@ -132,7 +131,7 @@ function choiceText(choice: Choice, table: Table, you: Seat, names: Names, fresh
       return (card ? cardText(card, false) : '?') + place;
     }
     case 'seats':
-      return choice.seats.map((seat) => whom(seat, you, names)).join(' and ');
+      return choice.seats.map((seat) => whom(seat, you, names)).join(' and ') + (choice.times ? `, ${choice.times} talismans for ${choice.times} uses` : '');
     case 'mode': {
       const { mode } = choice;
       if (isGame(mode)) return vi.minigames[mode].name + (fresh.includes(mode) ? `, ${GAMES[mode]}` : '');
@@ -144,8 +143,20 @@ function choiceText(choice: Choice, table: Table, you: Seat, names: Names, fresh
       return parts.join(' and ') || 'no tags at all';
     }
     case 'exchange':
+    case 'swap':
       return '';
   }
+}
+
+/** The dearer way to use a skill, and what is different about it. With Quỷ Nhập it is somebody else who pays. */
+function dearText(choice: Choice, seat: Seat, table: Table, driven = false): string {
+  if (choice.kind !== 'card') return '';
+  const { skill, hand } = table.seats[seat]!;
+  const { stash, transformation } = DEFAULT_RULES;
+  const uses = (n: number): string => (driven ? `for ${n} of their uses` : `for ${n} uses`);
+  if (skill === 'bienHinh') return `: it turns into an ace, ${uses(transformation)}`;
+  if (skill !== 'gatGio') return '';
+  return hand.some((c) => c.id === choice.card) ? (driven ? `: onto the deck, ${uses(1)}` : '') : `: into the deck, ${uses(stash)}`;
 }
 
 /** Skills that get rid of one card for every use, and nothing else. */
@@ -168,7 +179,9 @@ function dropsCard(ask: Question, table: Table): boolean {
 /** The adding up is done for them. Which card is best is still theirs to find out. */
 function leftText(choice: Choice, ask: Question, table: Table): string {
   if (choice.kind !== 'card' || !dropsCard(ask, table)) return '';
-  const rest = table.seats[ask.seat]!.hand.filter((c) => c.id !== choice.card);
+  const { hand } = table.seats[ask.seat]!;
+  const rest = hand.filter((c) => c.id !== choice.card);
+  if (rest.length === hand.length) return ''; // somebody else's
   return rest.length > 0 ? `, leaves ${totalOf(table, ask.seat, rest)}` : ', leaves no cards';
 }
 
@@ -186,9 +199,9 @@ function movesText({ ask, moves, fresh }: Briefing, table: Table, names: Names):
   return moves.map((move, i) => {
     if (move.do === 'aim') {
       const { name } = vi.skills[onHand(table.seats[ask!.seat]!).skill];
-      return i < moves.length - 1 ? `Or use ${name} on one of these:` : `${i + 1}. use ${name}: then you get the list of cards to choose from`;
+      return i < moves.length - 1 ? `Or use ${name} on one of these:` : `${i + 1}. use ${name} on a card: then you get the list of cards to choose from`;
     }
-    return `${i + 1}. ${aims && move.do === 'skill' ? choiceText(move.choice, table, ask!.seat, names, fresh) : moveText(move, ask!, table, names, fresh)}`;
+    return `${i + 1}. ${aims && move.do === 'skill' && move.choice.kind === 'card' ? choiceText(move.choice, table, ask!.seat, names, fresh) + dearText(move.choice, ask!.seat, table) + leftText(move.choice, ask!, table) : moveText(move, ask!, table, names, fresh)}`;
   });
 }
 
@@ -207,9 +220,13 @@ function moveText(answer: Exclude<Move, { do: 'aim' }>, ask: Question, table: Ta
     case 'mute':
       return 'BỎ QUA for the whole turn: do nothing now, and you are not asked again until the next turn starts';
     case 'skill':
-      return `use ${vi.skills[onHand(table.seats[ask.seat]!).skill].name}: ${choiceText(answer.choice, table, ask.seat, names, fresh)}${leftText(answer.choice, ask, table)}`;
+      return `use ${vi.skills[onHand(table.seats[ask.seat]!).skill].name}: ${choiceText(answer.choice, table, ask.seat, names, fresh)}${dearText(answer.choice, ask.seat, table)}${leftText(answer.choice, ask, table)}`;
     case 'pick':
-      return choiceText(answer.choice, table, ask.seat, names, fresh) + leftText(answer.choice, ask, table);
+      return (
+        choiceText(answer.choice, table, ask.seat, names, fresh) +
+        (ask.kind === 'pick' && ask.step === 'puppet' ? dearText(answer.choice, ask.puppet!, table, true) : '') +
+        leftText(answer.choice, ask, table)
+      );
   }
 }
 
@@ -237,14 +254,22 @@ function questionText(briefing: Briefing): string {
   controls.ask(ask, table, name);
   const { hint } = controls.panel!;
   const seconds = Math.max(1, Math.round((endsIn - NETWORK_GRACE) / 1000));
-  const about = ask.kind === 'react' && !ask.puppet ? ` Your ${vi.skills[ask.skill].name} can react, which costs a use.` : '';
+  const free = ask.kind === 'react' && ask.choices.kind === 'mode' && ask.choices.modes.every((mode) => mode === 'snapshot');
+  const about = ask.kind === 'react' && ask.puppet === undefined ? ` Your ${vi.skills[ask.skill].name} can react, which ${free ? 'is free' : 'costs a use'}.` : '';
   const lines = movesText(briefing, table, name);
   if (moves.some((move) => move.do === 'draft' && !fresh.includes(move.skill))) lines.push(AGAIN);
   if (ask.kind === 'pick' && ask.choices.kind === 'exchange') {
     const { cards } = ask.choices;
     const hand = cards.map((id, i) => `[${i + 1}] ${cardText(table.seats.flatMap((s) => s.hand).find((c) => c.id === id)!, false)}`);
     lines.push(`Or swap: hand ${hand.join(' ')} with the deck, next card first: ${(ask.faces ?? []).map((f, i) => `[${i + 1}] ${faceText(f)}`).join(' ')}`);
-    lines.push('For that leave out `move` and send `swaps` as [hand, deck] pairs, for example [[1, 3], [2, 1]]. The last card you take gets Duyên.');
+    lines.push('For that leave out `move` and send `swaps` as [hand, deck] pairs, for example [[1, 3], [2, 1]]. The last card you take gets Duyên. Your card then lies in the place of the one you took.');
+    lines.push('With or without that, `bottom` sends places of the deck row to the bottom of the deck, for example [3, 1]: the last one you name becomes the very last card. The others stay on top.');
+  }
+  if (ask.kind === 'pick' && ask.choices.kind === 'swap') {
+    const all = table.seats.flatMap((s) => s.hand);
+    const list = (ids: readonly number[]): string => ids.map((id, i) => `[${i + 1}] ${cardText(all.find((c) => c.id === id)!, false)}`).join(' ');
+    lines.push(`Or swap: ${ask.puppet === undefined ? 'your hand' : `the hand of ${name(ask.puppet)}`} ${list(ask.choices.mine)} with the hand of ${name(ask.target!)} ${list(ask.choices.theirs)}`);
+    lines.push('For that leave out `move` and send `swaps` as [first hand, second hand] pairs, for example [[1, 3], [2, 1]].');
   }
   lines.push(...[limitText(ask, table)].filter(Boolean));
   if (fresh.some((topic) => topic in GAMES)) lines.push('(Everybody plays it at the same time. A bot plays it for you.)');
@@ -269,7 +294,9 @@ function eventText(news: Extract<News, { t: 'event' }>, name: Names, you: Seat |
       if (e.viewer === you && e.faces) return `You see the next cards of the deck, the next one first: ${e.faces.map(faceText).join(' ')}`;
       break;
     case 'cardPeeked':
-      return e.face ? `You see the card that ${name(e.seat)} has drawn: ${faceText(e.face)}` : null;
+      return e.face ? `You see a card of ${name(e.seat)}: ${faceText(e.face)}` : null;
+    case 'handPeeked':
+      return `You see the hand of ${name(e.seat)}: ${e.cards.map((c) => faceText(c.face)).join(' ')}`;
     case 'cardDrawn':
       if (e.seat === you && e.reason !== 'deal') return `You draw ${faceText(e.face)}`;
       break;

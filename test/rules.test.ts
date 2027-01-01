@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { handValue, type Face } from '../src/engine/index.ts';
+import { handValue, timeoutAnswer, type EventOf, type Face, type Match, type Rules } from '../src/engine/index.ts';
 import { askFor, battle, cardId, cards, events, gains, hand, hit, pickCard, points, rig, say, skill, stand } from './helpers.ts';
+import { dice, playMatch } from './simulate.ts';
 
 const value = (text: string, bonus = 0): number =>
   handValue(cards(text).map((face: Face, i) => ({ face, bonus: i === 0 ? bonus : 0 })));
@@ -33,14 +34,27 @@ describe('dealing', () => {
     expect(m.asks[0]!.seat).toBe(2);
   });
 
-  it('pays a dealt blackjack 3, skips that turn and that battle', () => {
+  it('pays a dealt blackjack 3 and skips that turn, but not that battle', () => {
     const m = rig({ hands: ['AS KS', '5S 6S', '7S 8S', '9S TS'] });
     expect(points(m)).toEqual([3, 0, 0, 0]);
-    expect(m.table.seats[0]!.status).toBe('out');
+    expect(m.table.seats[0]!.status).toBe('stood');
     expect(m.table.seats[0]!.hand.every((c) => c.faceUp)).toBe(true);
     say(m, 1, stand);
     say(m, 2, stand);
-    expect(askFor(m, 3)).toMatchObject({ battle: [1, 2], stand: false });
+    expect(events(m).flatMap((e) => (e.t === 'turnStarted' ? [e.seat] : []))).toEqual([1, 2, 3]);
+    expect(askFor(m, 3)).toMatchObject({ battle: [0, 1, 2], stand: false });
+    say(m, 3, battle(0));
+    expect(events(m).find((e) => e.t === 'battleResolved')).toMatchObject({ foe: 0, foeValue: 21, hostValue: 19, winner: 0 });
+    expect(points(m)).toEqual([5, 0, 0, 0]);
+  });
+
+  it('a dealt blackjack is no better than any other 21', () => {
+    const m = rig({ hands: ['AS KS', '5S 6S', '7S 8S', '9S 7D'], next: '5C' });
+    say(m, 1, stand);
+    say(m, 2, stand);
+    say(m, 3, hit);
+    say(m, 3, battle(0));
+    expect(points(m)).toEqual([4, 0, 0, 1]);
   });
 
   it('pays the host 6 for a dealt blackjack and ends the round, and still pays the others', () => {
@@ -50,10 +64,12 @@ describe('dealing', () => {
     expect(gains(m)).toEqual([3, 0, 0, 6]);
   });
 
-  it('skips the host turn when every player was dealt a blackjack', () => {
+  it('goes straight to the host when every player was dealt a blackjack', () => {
     const m = rig({ hands: ['AS KS', 'AH KH', 'AD KD', '9S TS'] });
+    expect(m.asks).toMatchObject([{ seat: 3, kind: 'action', hit: true, stand: false, battle: [0, 1, 2] }]);
+    for (const seat of [0, 1, 2]) say(m, 3, battle(seat));
     expect(m.table.round).toBe(2);
-    expect(gains(m)).toEqual([3, 3, 3, 0]);
+    expect(gains(m)).toEqual([5, 5, 5, 0]);
   });
 });
 
@@ -231,31 +247,139 @@ describe('bonus hands', () => {
 });
 
 describe('winning', () => {
-  const finish = (start: number[]) => {
-    const m = rig({ hands: ['TS 8S', 'TH 6H', 'TD KD', 'TC 9C'], points: start });
+  type Ended = EventOf<'roundEnded'>;
+  const ended = (m: Match): Ended => events(m).find((e) => e.t === 'roundEnded')!;
+  /** The fourth round is the first one after which everyone has been the host once. */
+  const finish = (start: number[], { round = 4, overtime = false, rules = {} }: { round?: number; overtime?: boolean; rules?: Partial<Rules> } = {}) => {
+    const m = rig({ hands: ['TS 8S', 'TH 6H', 'TD KD', 'TC 9C'], points: start, rules });
+    m.table.round = round;
+    m.state.overtime = overtime;
     for (const s of [0, 1, 2]) say(m, s, stand);
     for (const s of [0, 1, 2]) say(m, 3, battle(s)); // +4 to the host, +2 to seat 2
     return m;
+  };
+  /** Nobody answers anything until this round is over, or the match. */
+  const sleepThrough = (m: Match): void => {
+    const { round } = m.table;
+    while (m.asks.length > 0 && m.table.round === round) say(m, m.asks[0]!.seat, timeoutAnswer(m.asks[0]!, dice(1)));
   };
 
   it('ends at 15 or more with a single leader', () => {
     const m = finish([0, 0, 0, 11]);
     expect(m.table.winner).toBe(3);
     expect(m.asks).toEqual([]);
+    expect(events(m).slice(-2)).toEqual([{ t: 'roundEnded', reason: 'battles', overtime: false, left: 0 }, { t: 'matchEnded', winner: 3 }]);
   });
 
   it('the highest score wins, not the first to pass 15', () => {
     expect(finish([15, 0, 0, 12]).table.winner).toBe(3);
   });
 
-  it('plays another round when the lead is tied', () => {
-    const m = finish([15, 0, 0, 11]);
-    expect(m.table.winner).toBeNull();
-    expect(events(m).find((e) => e.t === 'roundEnded')).toMatchObject({ overtime: true });
-    expect(m.table.round).toBe(2);
+  it('keeps going below 15, without a word about how long', () => {
+    for (const round of [1, 4]) {
+      const m = finish([0, 0, 0, 10], { round });
+      expect(m.table.winner).toBeNull();
+      expect(ended(m)).toMatchObject({ overtime: false, left: 0 });
+    }
   });
 
-  it('keeps going below 15', () => {
-    expect(finish([0, 0, 0, 10]).table.winner).toBeNull();
+  it.each([[1, 3], [2, 2], [3, 1], [5, 3], [7, 1]])('goes on after round %i, because %i more are left until everyone has been the host equally often', (round, left) => {
+    const m = finish([0, 0, 0, 11], { round });
+    expect([m.table.winner, m.table.round]).toEqual([null, round + 1]);
+    expect(ended(m)).toMatchObject({ overtime: false, left });
+  });
+
+  it('can end after any full cycle, not only the first', () => {
+    for (const round of [8, 12]) expect(finish([0, 0, 0, 11], { round }).table.winner).toBe(3);
+  });
+
+  it('counts the rounds that a host ends with a blackjack as well', () => {
+    const m = rig({ hands: ['TS 8S', 'TH 6H', 'TD KD', 'AC KC'], points: [0, 0, 0, 9] });
+    expect(points(m)).toEqual([0, 0, 0, 15]);
+    expect(ended(m)).toEqual({ t: 'roundEnded', reason: 'hostBlackjack', overtime: false, left: 3 });
+    expect(m.table.winner).toBeNull();
+  });
+
+  it('lets whoever has enough be overtaken before the cycle is over', () => {
+    const m = finish([0, 0, 0, 11], { round: 3 });
+    m.table.seats[1]!.points = 60;
+    sleepThrough(m);
+    expect(m.table.winner).toBe(1);
+  });
+
+  it('has everyone host once in the shortest match there is', () => {
+    const m = rig({ hands: ['TS 8S', 'TH 6H', 'TD KD', 'TC 9C'], points: [60, 0, 0, 0] });
+    const seen = events(m);
+    for (let round = 1; round <= 4; round++) {
+      expect(m.table).toMatchObject({ round, winner: null });
+      sleepThrough(m);
+      seen.push(...events(m));
+    }
+    expect(seen.flatMap((e) => (e.t === 'roundStarted' ? [e.host] : []))).toEqual([3, 0, 1, 2]);
+    expect(seen.flatMap((e) => (e.t === 'roundEnded' ? [[e.left, e.overtime]] : []))).toEqual([[3, false], [2, false], [1, false], [0, false]]);
+    expect(seen.at(-1)).toEqual({ t: 'matchEnded', winner: 0 });
+  });
+
+  describe('with a tie at the top', () => {
+    it('plays another round when everyone has been the host', () => {
+      const m = finish([15, 0, 0, 11]);
+      expect(ended(m)).toMatchObject({ overtime: true, left: 0 });
+      expect([m.table.winner, m.table.round]).toEqual([null, 5]);
+    });
+
+    it('calls it a tie only then', () => {
+      const m = finish([15, 0, 0, 11], { round: 3 });
+      expect(ended(m)).toMatchObject({ overtime: false, left: 1 });
+      expect(m.state.overtime).toBe(false);
+    });
+
+    it('needs only that one round if somebody leads after it', () => {
+      const m = finish([15, 0, 0, 11]);
+      m.table.seats[1]!.points = 60;
+      m.takeOutput();
+      sleepThrough(m);
+      expect(m.table).toMatchObject({ round: 5, winner: 1 });
+      expect(ended(m)).toMatchObject({ overtime: false, left: 0 });
+    });
+
+    it('goes on round by round for as long as it lasts', () => {
+      for (const round of [5, 6, 7, 8]) {
+        const tied = finish([20, 0, 0, 16], { round, overtime: true });
+        expect(ended(tied)).toMatchObject({ overtime: true, left: 0 });
+        expect([tied.table.winner, tied.state.overtime]).toEqual([null, true]);
+        expect(finish([20, 0, 0, 17], { round, overtime: true }).table.winner).toBe(3);
+      }
+    });
+  });
+
+  it.each([10, 15, 30])('takes %i points where the room wants that many', (winPoints) => {
+    const rules = { winPoints };
+    expect(finish([0, 0, 0, winPoints - 4], { rules }).table.winner).toBe(3);
+    expect(finish([0, 0, 0, winPoints - 5], { rules }).table.winner).toBeNull();
+    expect(ended(finish([0, 0, 0, winPoints - 4], { rules, round: 2 }))).toMatchObject({ left: 2 });
+    expect(ended(finish([0, 0, 0, winPoints - 5], { rules, round: 2 }))).toMatchObject({ left: 0 });
+  });
+
+  it.each([10, 30])('whole matches to %i end after a full cycle, or after a tie at the end of one', (winPoints) => {
+    for (const seed of [1, 2, 3, 16]) { // the last one has a tie
+      const ends: Ended[] = [];
+      const hosted = [0, 0, 0, 0];
+      let last: Match | undefined;
+      for (const { match, output } of playMatch(seed, { rules: { winPoints } })) {
+        last = match;
+        for (const { event: e } of output) {
+          if (e.t === 'roundStarted') hosted[e.host]!++;
+          if (e.t === 'roundEnded') ends.push(e);
+        }
+      }
+      const { seats, winner } = last!.table;
+      const all = seats.map((s) => s.points);
+      const top = Math.max(...all);
+      expect(top).toBeGreaterThanOrEqual(winPoints);
+      expect(all.filter((p) => p === top)).toEqual([all[winner!]]);
+      const tie = ends.findIndex((e) => e.overtime);
+      if (tie < 0) expect(new Set(hosted).size).toBe(1);
+      else expect([(tie + 1) % 4, ends.slice(tie, -1).every((e) => e.overtime)]).toEqual([0, true]);
+    }
   });
 });

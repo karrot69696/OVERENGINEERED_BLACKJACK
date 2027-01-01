@@ -130,7 +130,7 @@ export class Lesson {
     this.#screen.receive({
       t: 'room',
       room: {
-        code: '', playing: true, you: YOU, leader: null, watching: 0, shuffleSkills: false, askTime: 1, agents: false, who: 0, results: null, feedback: [], asksFeedback: false, ranked: false, rig: null,
+        code: '', playing: true, you: YOU, leader: null, watching: 0, shuffleSkills: false, askTime: 1, winPoints: DEFAULT_RULES.winPoints, agents: false, who: 0, results: null, feedback: [], asksFeedback: false, ranked: false, rig: null,
         seats: [chair('human', this.#player.name, this.#player.portrait), chair('bot', LESSON.rival, 'orange')],
       },
     });

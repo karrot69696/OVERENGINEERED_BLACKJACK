@@ -41,7 +41,7 @@ import {
 import { redact } from './view.ts';
 
 /** Bump when a change would make old answers replay differently. */
-export const ENGINE_VERSION = 12;
+export const ENGINE_VERSION = 13;
 
 /** Per-player counts for the end screen and saved statistics. */
 export interface Tally {
@@ -68,6 +68,8 @@ export interface MatchState {
   knownBy: Record<number, number[]>;
   /** Who knows where a card lies in the deck, by its face. They recognise it once it is drawn. */
   foreseenBy: Record<string, number[]>;
+  /** Who can tell where a card lies that Tiên Tri has put there, by its face. Anybody else may know the card, but not its place. */
+  laidFor: Record<string, number[]>;
   /** Last settled value of every `onChange` trigger. */
   watched: Record<string, Watched>;
   /** Bonus hands each player has already had this round, by the actual cards in them. */
@@ -78,6 +80,8 @@ export interface MatchState {
   helpedTo: BonusHand[][];
   /** What happens only once a round and already has. */
   fired: string[];
+  /** Several players led with enough points when everyone had been the host equally often. From then on every round can be the last one. */
+  overtime: boolean;
   tally: Tally[];
 }
 
@@ -116,11 +120,13 @@ export function newMatchState(options: { seats?: number; key: readonly number[];
     nextAskId: 1,
     knownBy: {},
     foreseenBy: {},
+    laidFor: {},
     watched: {},
     paidHands: [],
     helped: [],
     helpedTo: [],
     fired: [],
+    overtime: false,
     tally: Array.from({ length: seats }, () => ({
       blackjacks: 0,
       fiveCards: 0,
@@ -147,6 +153,7 @@ function setUpRound(state: MatchState): void {
   state.deck = shuffle(rng, freshDeck());
   state.knownBy = {};
   state.foreseenBy = {};
+  state.laidFor = {};
   state.watched = {};
   state.fired = [];
   forgetBonuses(state);
@@ -205,6 +212,8 @@ function redeal(state: MatchState): MatchState {
   const { table, rules } = state;
   state.offers = table.round === 1 || rules.shuffleSkills ? dealOffers(state, table.host) : null;
   state.deck = shuffle(state.rng, freshDeck());
+  state.foreseenBy = {};
+  state.laidFor = {}; // saves from before version 13 have none
   state.fired = [];
   forgetBonuses(state);
   return state;
@@ -322,10 +331,9 @@ export class Match {
     this.#emit({ t: 'playStarted' });
     yield* this.#settle();
     for (const seat of order) {
-      if (seat !== host && table.seats[seat]!.status !== 'out') yield* this.#playerTurn(seat);
+      if (seat !== host && table.seats[seat]!.status === 'waiting') yield* this.#playerTurn(seat); // not after a blackjack
     }
     yield* this.#hostTurn(order.filter((s) => s !== host));
-    yield* this.#settleDuel();
     this.#endRound('battles');
   }
 
@@ -385,8 +393,7 @@ export class Match {
 
   *#hostTurn(others: Seat[]): Flow {
     const { host, seats } = this.table;
-    const left = (): Seat[] => others.filter((s) => seats[s]!.status !== 'out' && !seats[s]!.battled);
-    if (left().length === 0) return;
+    const left = (): Seat[] => others.filter((s) => !seats[s]!.battled);
     yield* this.#signal({ t: 'turnNext', seat: host });
     this.#emit({ t: 'turnStarted', seat: host, role: 'host' });
     yield* this.#settle();
@@ -414,6 +421,7 @@ export class Match {
       }
       yield* this.#pressure(host, foe);
     }
+    if (seats[foe]!.skill === 'khoMau') yield* this.#pressure(foe, host);
     yield* this.#signal({ t: 'battleNext', a: host, b: foe });
     yield* this.#battle(foe, stakes);
     if (seats[foe]!.battled) return;
@@ -424,8 +432,8 @@ export class Match {
   }
 
   /**
-   * Áp Chế: whoever asked for this fight can add points to one hand and take some off one, before anybody gets to
-   * change their cards. That does not help, because the points are on the hand as a whole.
+   * Áp Chế: whoever has Khô Máu can add points to one hand and take some off one, before anybody gets to change their
+   * cards. That does not help, because the points are on the hand as a whole.
    */
   *#pressure(by: Seat, foe: Seat): Flow {
     const { answerMs, pressure } = this.state.rules;
@@ -443,10 +451,25 @@ export class Match {
     return { seat, value, total, flaw: flawOf(this.#hand(seat), value, leastOf(this.table, seat, this.state.rules)) };
   }
 
-  /** Whoever wears a talisman does one thing that somebody else decides, and is free after that. */
+  /** Whoever wears talismans does one thing for each that somebody else decides, and is free after that. */
   *#possess(seat: Seat): Flow {
-    const by = this.table.seats[seat]!.talisman;
-    if (by === null) return;
+    const { rules } = this.state;
+    let forced = false;
+    for (;;) {
+      const by = this.table.seats[seat]!.talisman?.by;
+      if (by === undefined) return;
+      const hit = (yield* this.#drive(seat, by)) === 'hit';
+      // The whole table hears from this that they are not over 21. That is the price of it.
+      if (hit && !forced && battleValue(this.#hand(seat), this.table.seats[seat]!.halved).value <= BUST_OVER) {
+        this.#emit({ t: 'usesGained', seat: by, amount: rules.goad, uses: this.table.seats[by]!.uses + rules.goad });
+        yield* this.#settle();
+      }
+      forced ||= hit;
+    }
+  }
+
+  /** One talisman: what `by` makes them do. */
+  *#drive(seat: Seat, by: Seat): Flow<Deed | null> {
     const { rules } = this.state;
     // A false skill is offered like the real one, or this question would give it away.
     const { disguise, ...real } = this.table.seats[seat]!;
@@ -465,9 +488,10 @@ export class Match {
     if (deed === 'skill') {
       const { choices } = option as { choices: ChoiceSpec };
       const choice = yield* this.#decide(by, seat, skill, choices);
-      if (disguise && SKILLS[skill].active!.cost?.(choice) !== 0) return; // it only looks like that skill
-      yield* this.#hitOrSkill(seat, { do: 'skill', choice }, by);
+      // In a disguise it only looks like that skill.
+      if (!disguise || SKILLS[skill].active!.cost?.(choice) === 0) yield* this.#hitOrSkill(seat, { do: 'skill', choice }, by);
     }
+    return deed;
   }
 
   /** One player chooses for another, if there is anything to choose. */
@@ -483,7 +507,7 @@ export class Match {
     const { rng, rules } = state;
     const by = table.scythe;
     if (by === null) return;
-    const checked = this.#seatsFrom(table.host + 1).filter((s) => s !== by && s !== table.host && table.seats[s]!.status !== 'out' && !this.#immune(s, 'chemDau'));
+    const checked = this.#seatsFrom(table.host + 1).filter((s) => s !== by && s !== table.host && !this.#immune(s, 'chemDau'));
     const alive = checked.filter((s) => this.#hand(s).length > 0 && this.#value(s) <= BUST_OVER);
     const top = Math.max(...alive.map((s) => this.#value(s)));
     const cuts = alive.filter((s) => this.#value(s) === top).map((seat) => {
@@ -517,15 +541,13 @@ export class Match {
     yield* this.#settle();
   }
 
-  /** Khô Máu: two players who had a duel to settle. Their hands are what is left of them after every battle. */
-  *#settleDuel(): Flow {
-    const by = this.table.seats.findIndex((s) => s.duel !== null);
-    if (by < 0) return;
-    const foe = this.table.seats[by]!.duel!;
+  /** Khô Máu: two players compare their hands on the spot. They see each other's cards, and the others only hear who has won. */
+  *#duel(by: Seat, foe: Seat): Flow {
     yield* this.#pressure(by, foe);
-    yield* this.#signal({ t: 'battleNext', a: by, b: foe });
-    this.#emit({ t: 'duelStarted', by, foe });
-    this.#reveal([...this.#hand(by), ...this.#hand(foe)].map((c) => c.id), 'battle');
+    yield* this.#signal({ t: 'battleNext', a: by, b: foe, duel: true });
+    const both = [by, foe].flatMap((seat) => this.#refs(seat));
+    for (const { cardId } of both) for (const seat of [by, foe]) this.#learn(cardId, seat);
+    this.#emit({ t: 'duelStarted', by, foe, cards: both });
     const [mine, theirs] = [this.#final(by), this.#final(foe)];
     const winner = better(mine, theirs);
     this.#emit({ t: 'duelResolved', by, foe, byValue: mine.value, foeValue: theirs.value, young: youngOf(mine, theirs), winner });
@@ -541,8 +563,9 @@ export class Match {
     } else if (answer.do === 'skill') {
       const { skill, worn } = onHand(this.table.seats[seat]!);
       const active = SKILLS[skill].active!;
-      if (yield* this.#use(seat, skill, active.cost?.(answer.choice) ?? active.price?.(this.state.rules) ?? 1, answer.choice)) {
-        yield* active.run(this.#ctx(seat, worn, driver), answer.choice) ?? [];
+      const g = this.#ctx(seat, worn, driver);
+      if (yield* this.#use(seat, skill, active.cost?.(answer.choice) ?? active.price?.(g, answer.choice) ?? 1, answer.choice)) {
+        yield* active.run(g, answer.choice) ?? [];
       }
     }
     yield* this.#settle();
@@ -564,17 +587,21 @@ export class Match {
       this.#gain(winner, rules.battle * stakes, 'battle');
     }
     yield* this.#settle();
-    if (seats[foe]!.battled) yield* this.#signal({ t: 'battleClosed', host, foe, winner });
   }
 
+  /** Being the host is worth more than being a player, so the match can only end when everyone has been it equally often. A tie at the top goes on round by round. */
   #endRound(reason: 'battles' | 'hostBlackjack'): void {
-    const points = this.table.seats.map((s) => s.points);
+    const { round, seats } = this.table;
+    const points = seats.map((s) => s.points);
     const top = Math.max(...points);
     const leaders = this.#seatsFrom(0).filter((s) => points[s] === top);
     const reached = top >= this.state.rules.winPoints;
-    this.#emit({ t: 'roundEnded', reason, overtime: reached && leaders.length > 1 });
+    const left = this.state.overtime ? 0 : (seats.length - (round % seats.length)) % seats.length;
+    const overtime = reached && left === 0 && leaders.length > 1;
+    this.state.overtime ||= overtime;
+    this.#emit({ t: 'roundEnded', reason, overtime, left: reached ? left : 0 });
     for (const seat of this.#seatsFrom(0)) this.#unmask(seat); // whoever got away with it still gets found out
-    if (reached && leaders.length === 1) this.#emit({ t: 'matchEnded', winner: leaders[0]! });
+    if (reached && left === 0 && leaders.length === 1) this.#emit({ t: 'matchEnded', winner: leaders[0]! });
   }
 
   // ------------------------------------------------------------- triggers
@@ -625,8 +652,7 @@ export class Match {
   /** Says whether the trigger got to do what it does. */
   *#react({ seat, trigger, worn, cause }: Hit): Flow<boolean> {
     const g = this.#ctx(seat, worn);
-    const once = `${seat}:${trigger.id}`;
-    const ready = (): boolean => !(trigger.once && this.state.fired.includes(once)) && trigger.when(g, cause);
+    const ready = (): boolean => trigger.when(g, cause);
     // An earlier reaction in this same list may have changed the answer.
     if (!ready()) return false;
     const skill = worn?.skill ?? this.table.seats[seat]!.skill;
@@ -638,9 +664,9 @@ export class Match {
       const about = cardId === undefined ? null : { seat: g.holderOf(cardId)!, cardId };
       const choices = trigger.ask(g, cause);
       trigger.before?.(g, cause);
-      const by = this.table.seats[seat]!.talisman;
-      const paid = by === null ? null : forPay(choices, cost);
-      if (by !== null && paid && !isEmpty(paid)) {
+      const by = this.table.seats[seat]!.talisman?.by;
+      const paid = by === undefined ? null : forPay(choices, cost);
+      if (by !== undefined && paid && !isEmpty(paid)) {
         // Quỷ Nhập answers this one, and pays with the use of whoever wears the talisman. A false skill does nothing, for them either.
         const driven = yield* this.#haunted(seat, by, { kind: 'react', seat: by, ms: this.state.rules.reactMs, skill, choices: paid, about, puppet: seat }, () => !worn && ready());
         if (!driven || !(yield* this.#use(seat, skill, cost(driven), driven))) return false;
@@ -662,12 +688,11 @@ export class Match {
       choice = answer.choice;
     }
     if ((trigger.ask || trigger.cost) && !(yield* this.#use(seat, skill, cost(choice), choice))) return false;
-    if (trigger.once) this.state.fired.push(once);
     yield* trigger.run(g, cause, choice) ?? [];
     return true;
   }
 
-  /** Somebody else gets to say whether a skill reacts, and how. Whatever they say, the talisman is used up. */
+  /** Somebody else gets to say whether a skill reacts, and how. Whatever they say, a talisman is used up. */
   *#haunted(seat: Seat, by: Seat, question: Omit<ReactAsk, 'id'>, works: () => boolean): Flow<Choice | null> {
     const [answer] = yield [question];
     const choice = answer?.do === 'pick' && works() ? answer.choice : null;
@@ -757,7 +782,7 @@ export class Match {
     const { active, counter, triggers } = SKILLS[skill];
     const g = this.#ctx(seat, worn);
     if (!active) return { blocked: counter || triggers.some((t) => t.ask) ? 'reactiveOnly' : 'automatic' };
-    if (!active.cost && g.uses < (active.price?.(this.state.rules) ?? 1)) return { blocked: g.uses < 1 ? 'noUses' : 'fewUses' };
+    if (!active.cost && g.uses < (active.price?.(g) ?? 1)) return { blocked: g.uses < 1 ? 'noUses' : 'fewUses' };
     const all = active.choices(g);
     const choices = all && worn && !driven ? forFree(all, active.cost) : all;
     return choices && !isEmpty(choices) ? { choices } : { blocked: 'noTarget' };
@@ -770,12 +795,12 @@ export class Match {
   *#use(seat: Seat, skill: SkillId, cost: number, choice?: Choice): Flow<boolean> {
     if (cost > 0) this.#unmask(seat);
     this.#pay(seat, skill, cost, choice);
-    if (cost === 0) return true; // what is free cannot be cancelled
+    if (cost === 0 || SKILLS[skill].unstoppable) return true; // what is free cannot be cancelled either
     for (const other of this.#seatsFrom(seat + 1)) {
       const { counter, id } = SKILLS[this.table.seats[other]!.skill];
       const g = this.#ctx(other);
       if (other === seat || !counter || g.uses < 1 || !counter.when(g)) continue;
-      const by = this.table.seats[other]!.talisman;
+      const by = this.table.seats[other]!.talisman?.by;
       const question = { kind: 'react' as const, seat: by ?? other, ms: this.state.rules.reactMs, skill: id, choices: counter.ask(g), about: null, against: { seat, skill } };
       let choice: Choice | null;
       if (by !== seat) this.#emit({ t: 'seatCuffed', seat, by: other });
@@ -783,7 +808,7 @@ export class Match {
         // Nobody would cancel their own skill, so there is nothing to ask.
         this.#emit({ t: 'possessed', seat: other, by, deed: null });
         choice = null;
-      } else if (by !== null) {
+      } else if (by !== undefined) {
         choice = yield* this.#haunted(other, by, { ...question, puppet: other }, () => true);
       } else {
         const [answer] = yield [question];
@@ -831,9 +856,9 @@ export class Match {
     });
   }
 
-  /** A choice that somebody can also do without. */
-  *#offer(by: Seat, skill: SkillId, { ms = this.state.rules.pickMs, ...question }: Question): Flow<Choice | null> {
-    const [answer] = yield [{ kind: 'pick', skill, by, ms, ...question, optional: true }];
+  /** A choice that somebody can also do without. `driver` makes it for them. */
+  *#offer(by: Seat, skill: SkillId, { ms = this.state.rules.pickMs, ...question }: Question, driver = by): Flow<Choice | null> {
+    const [answer] = yield [{ kind: 'pick', skill, by, ms, ...question, optional: true, ...(driver !== by && { seat: driver, puppet: by }) }];
     return answer?.do === 'pick' ? answer.choice : null;
   }
 
@@ -867,11 +892,42 @@ export class Match {
   /** Cards with Duyên that this event takes out of somebody's hand. On the way into the deck they lose it, so that does not count. */
   #fatesIn(e: TableEvent): { seat: Seat; rank: Rank }[] {
     const gone: { seat: Seat; cardId: number }[] =
-      e.t === 'cardMoved' ? [{ seat: e.from, cardId: e.cardId }] : e.t === 'cardsSwapped' ? [e.a, e.b] : e.t === 'cardsPooled' ? e.cards : e.t === 'scytheSwung' ? e.cuts : [];
+      e.t === 'cardMoved' ? [{ seat: e.from, cardId: e.cardId }] : e.t === 'cardsSwapped' ? [e.a, e.b] : e.t === 'handsTraded' ? this.#moved(e) : e.t === 'cardsPooled' ? e.cards : e.t === 'scytheSwung' ? e.cuts : [];
     return gone.flatMap(({ seat, cardId }) => {
       const { card } = findCard(this.table, cardId)!;
       return card.fate ? [{ seat, rank: card.face!.rank }] : [];
     });
+  }
+
+  /** The cards of a trade that are not where they were. */
+  #moved({ cards }: EventOf<'handsTraded'>): { seat: Seat; cardId: number }[] {
+    return cards.flatMap(({ seat, was }) => {
+      const from = findCard(this.table, was!)!.seat;
+      return from === seat ? [] : [{ seat: from, cardId: was! }];
+    });
+  }
+
+  /** Chiếm Hữu: cards of two hands change places. The two of them know which, and the others only hear that it has happened. */
+  *#courtship(me: Seat, driver: Seat, crush: Seat): Flow {
+    this.#peekHand(me, crush);
+    const ids = (seat: Seat): number[] => this.#hand(seat).map((c) => c.id);
+    const question: Question = { seat: me, step: 'swap', ms: this.state.rules.answerMs, choices: { kind: 'swap', mine: ids(me), theirs: ids(crush) }, target: crush };
+    const choice = yield* this.#offer(me, 'chiemHuu', question, driver);
+    if (choice?.kind !== 'swap') return;
+    const { knownBy } = this.state;
+    /** What lies in the place of each card that moves. */
+    const swapped = new Map(choice.give.flatMap((mine, i) => [[mine, choice.take[i]!], [choice.take[i]!, mine]]));
+    const cards = [me, crush].flatMap((seat) => this.#hand(seat).map(({ id }) => {
+      const was = swapped.get(id) ?? id;
+      const { seat: from, card: { id: _, face, faceUp, pooled, ...marks } } = findCard(this.table, was)!;
+      const stays = from === seat;
+      // Anybody would know one of these again.
+      const cardId = (stays && faceUp) || marks.fake ? was : this.state.nextCardId++;
+      if (cardId !== was) knownBy[cardId] = [...new Set([me, from, seat])];
+      return { seat, cardId, face, ...marks, faceUp: stays && faceUp, ...(stays && pooled && { pooled }), was };
+    }));
+    this.#emit({ t: 'handsTraded', by: me, with: crush, cards });
+    for (const { cardId, was } of cards) if (cardId !== was) delete knownBy[was];
   }
 
   /** Duyên: another card of the same rank comes out of the deck, the one that lies closest to the top. If there is any. */
@@ -896,25 +952,28 @@ export class Match {
         choices: { kind: 'exchange', cards: this.#hand(me).map((c) => c.id), count: faces.length }, faces: puppet ? faces.map(() => null) : faces, ...(puppet && { puppet: me }),
       },
     ];
-    const { give, take } = answer?.do === 'pick' && answer.choice.kind === 'exchange' ? answer.choice : { give: [], take: [] };
-    // Every card goes exactly where the one that comes for it was. A fake one leaves a gap.
+    const untouched: Omit<Extract<Choice, { kind: 'exchange' }>, 'kind'> = { give: [], take: [], top: [...faces.keys()], bottom: [] };
+    const { give, take, top: up, bottom: down } = answer?.do === 'pick' && answer.choice.kind === 'exchange' ? answer.choice : untouched;
+    // Every card lies in the place of the one that comes for it, and then those places go where they are wanted. A fake card leaves a gap.
     const row: (Face | null)[] = [...faces];
     give.forEach((cardId, i) => (row[take[i]!] = findCard(this.table, cardId)!.card.fake ? null : findCard(this.table, cardId)!.card.face));
-    const top = row.filter((f) => f !== null);
+    const [top, bottom] = [up, down].map((places) => places.map((i) => row[i]!).filter((f) => f !== null)) as [Face[], Face[]];
     deck.splice(-faces.length, faces.length, ...top.toReversed());
-    for (const cardId of give) {
+    deck.unshift(...bottom.toReversed());
+    for (const face of [...top, ...bottom]) this.state.laidFor[faceKey(face)] = [me];
+    for (const [i, cardId] of give.entries()) {
       const { card } = findCard(this.table, cardId)!;
       if (card.fake) this.#emit({ t: 'fakeBroken', seat: me, cardId });
       else {
         foreseenBy[faceKey(card.face!)] = [...new Set([...knownBy[cardId]!, me])];
-        this.#emit({ t: 'cardReturned', seat: me, cardId, to: 'top', reason: 'trade' });
+        this.#emit({ t: 'cardReturned', seat: me, cardId, to: down.includes(take[i]!) ? 'bottom' : 'top', reason: 'trade' });
       }
       delete knownBy[cardId];
     }
     if (take.length > 0) helped[me] = true; // they have seen what comes, so it is not down to luck
     for (const i of take) this.#take(me, faces[i]!, 'hit', 'top');
     if (take.length > 0) this.#emit({ t: 'cardFated', seat: me, cardId: this.state.nextCardId - 1 });
-    this.#emit({ t: 'deckTraded', seat: me, count: take.length, top });
+    this.#emit({ t: 'deckTraded', seat: me, count: take.length, top, sunk: down.filter((i) => !take.includes(i)).length });
   }
 
   #draw(seat: Seat, reason: DrawReason): void {
@@ -930,6 +989,7 @@ export class Match {
     const key = faceKey(face);
     knownBy[cardId] = [...new Set([seat, ...(foreseenBy[key] ?? [])])];
     delete foreseenBy[key];
+    delete this.state.laidFor[key];
     if (reason === 'hit') this.#inAir = cardId;
     this.#emit({ t: 'cardDrawn', seat, cardId, face, reason, from });
   }
@@ -955,6 +1015,7 @@ export class Match {
     if (to === 'top') deck.push(face);
     else deck.unshift(face);
     foreseenBy[faceKey(face)] = known;
+    delete this.state.laidFor[faceKey(face)];
     this.#emit({ t: 'cardReturned', seat, cardId, to, reason });
   }
 
@@ -979,14 +1040,33 @@ export class Match {
     if (amount > 0) this.#emit({ t: 'pointsMoved', from, to, amount, left: seats[from]!.points - amount, points: seats[to]!.points + amount, reason });
   }
 
+  /** The cards of a hand, for an event. */
+  #refs(seat: Seat): { seat: Seat; cardId: number; face: Face }[] {
+    return this.#hand(seat).map(({ id, face }) => ({ seat, cardId: id, face }));
+  }
+
   #learn(cardId: number, seat: Seat): void {
     const known = this.state.knownBy[cardId]!;
     if (!known.includes(seat)) known.push(seat);
   }
 
+  /** Two cards that are about to change hands. Both players get to know both of them. */
+  #pair(a: number, b: number): { mine: EventOf<'cardsSwapped'>['a']; theirs: EventOf<'cardsSwapped'>['b'] } {
+    const [mine, theirs] = [findCard(this.table, a)!, findCard(this.table, b)!];
+    this.#learn(a, theirs.seat);
+    this.#learn(b, mine.seat);
+    return { mine: { seat: mine.seat, cardId: a, face: mine.card.face }, theirs: { seat: theirs.seat, cardId: b, face: theirs.card.face } };
+  }
+
+  #peekHand(viewer: Seat, seat: Seat): void {
+    const cards = this.#refs(seat);
+    for (const { cardId } of cards) this.#learn(cardId, viewer);
+    if (cards.length > 0) this.#emit({ t: 'handPeeked', viewer, seat, cards });
+  }
+
   /** Every hand as one text, to see which ones an event has changed. */
   #hands(): string[] {
-    return this.table.seats.map(({ hand }) => hand.map((c) => `${c.id}+${c.zero ? 'x' : c.bonus}`).join());
+    return this.table.seats.map(({ hand }) => hand.map((c) => `${c.id}+${c.zero ? 'x' : c.bonus}${c.fake ? '*' : ''}`).join());
   }
 
   #hand(seat: Seat): KnownCard[] {
@@ -1016,26 +1096,14 @@ export class Match {
     const usesLeft = (): number => (worn ?? seatState).uses;
     const holderOf = (cardId: number): Seat | null => findCard(table, cardId)?.seat ?? null;
     const returnToDeck = this.#returnToDeck.bind(this);
-    const swap = (mine: number, theirs: number, open: boolean): void => {
-      const other = holderOf(theirs)!;
-      this.#learn(mine, other);
-      this.#learn(theirs, me);
-      if (open) knownBy[theirs] = this.#everyone();
-      const face = (id: number): Face | null => findCard(table, id)!.card.face;
-      this.#emit({
-        t: 'cardsSwapped',
-        a: { seat: me, cardId: mine, face: face(mine) },
-        b: { seat: other, cardId: theirs, face: face(theirs) },
-        ...(open && { open: theirs }),
-      });
-    };
     const timeModes = (): Mode[] => {
       const hand = this.#hand(me);
       const ranks = hand.filter((c) => !c.fake).map((c) => c.face.rank); // no deck could give a fake one back
       const saved = seatState.snapshot?.ranks ?? null;
       const modes: Mode[] = [];
       if (ranks.length > 0 && !(saved && sameRanks(saved, ranks))) modes.push('snapshot');
-      if (saved && usesLeft() > 0 && (!sameRanks(saved, ranks) || hand.some((c) => c.bonus !== 0 || c.zero || c.fake))) {
+      // Cards that lie open come back face-down, which is a change as well.
+      if (saved && usesLeft() > 0 && (!sameRanks(saved, ranks) || hand.some((c) => c.bonus !== 0 || c.zero || c.fake || c.faceUp))) {
         // Your current hand goes back first, so its cards are available too.
         const pool = countRanks([...ranks, ...state.deck.map((f) => f.rank)]);
         if ([...countRanks(saved)].every(([rank, n]) => (pool.get(rank) ?? 0) >= n)) modes.push('rewind');
@@ -1056,14 +1124,18 @@ export class Match {
       holderOf,
       seats: () => [...table.seats.keys()],
       timeModes,
+      shows: (seat = me) => (this.#hand(seat).every((c) => c.faceUp) ? bonusHand(this.#hand(seat)) : null),
 
       returnToDeck: (cardId, to = 'bottom') => returnToDeck(cardId, to, 'skill'),
+      stash: (cardId, to) => returnToDeck(cardId, to, 'stash'),
       blast: (cardId) => returnToDeck(cardId, 'bottom', 'blast'),
       draw: (count) => {
         for (let i = 0; i < count && state.deck.length > 0; i++) this.#draw(me, 'extra');
       },
-      swap: (mine, theirs) => swap(mine, theirs, false),
-      swapOpen: (mine, theirs) => swap(mine, theirs, true),
+      swap: (mine, theirs) => {
+        const { mine: a, theirs: b } = this.#pair(mine, theirs);
+        this.#emit({ t: 'cardsSwapped', a, b });
+      },
       move: (cardId, to) => {
         const { seat: from, card } = findCard(table, cardId)!;
         this.#learn(cardId, to);
@@ -1113,18 +1185,24 @@ export class Match {
           // A single card cannot get mixed up with another, so whoever knew it still does.
           knownBy[cardId] = fake ? this.#everyone() : [...new Set([seat, ...(left.length === 1 ? knownBy[id]! : [])])];
           delete knownBy[id];
-          return { seat, cardId, face, bonus, ...(zero && { zero }), ...(fake && { fake }), ...(fate && { fate }) };
+          return { seat, cardId, face, bonus, ...(zero && { zero }), ...(fake && { fake }), ...(fate && { fate }), pooled: true as const };
         });
         this.#emit({ t: 'poolDealt', cards });
       },
       peekCard: (cardId) => {
-        const { seat, card } = findCard(table, cardId)!;
+        const found = findCard(table, cardId);
+        if (!found) return; // it has changed hands since, and nobody can tell which one it is
+        const { seat, card } = found;
         if (!worn) this.#learn(cardId, me);
         this.#emit({ t: 'cardPeeked', viewer: me, seat, cardId, face: worn ? null : card.face });
       },
+      peekHand: (seat) => this.#peekHand(me, seat),
       peekDeck: function* (n) {
         const top = state.deck.slice(-n).reverse();
-        if (!worn) for (const face of top) (foreseenBy[faceKey(face)] ??= []).push(me);
+        for (const key of worn ? [] : top.map(faceKey)) {
+          (foreseenBy[key] ??= []).push(me);
+          state.laidFor[key]?.push(me);
+        }
         const faces = worn ? top.map(() => null) : top;
         emit({ t: 'deckPeeked', viewer: me, faces });
         yield [{ kind: 'look', seat: me, ms: rules.lookMs, skill: (worn ?? seatState).skill, faces, ...(worn && { decoy: true }) }];
@@ -1139,7 +1217,8 @@ export class Match {
         // This digs through the deck, and from then on nobody can tell what is where.
         for (const key of Object.keys(foreseenBy)) delete foreseenBy[key];
         this.#emit({ t: 'timeStopped', seat: me });
-        for (const rank of wanted) {
+        // Mixed, because everybody may have seen in which order they lay there.
+        for (const rank of shuffle(state.rng, wanted)) {
           // From the bottom up, so the cards just returned come back first.
           const i = state.deck.findIndex((f) => f.rank === rank);
           this.#take(me, state.deck.splice(i, 1)[0]!, 'rewind', null);
@@ -1172,7 +1251,7 @@ export class Match {
       },
 
       askEach: (questions) => this.#askEach(me, driver, questions),
-      offer: (question) => this.#offer(me, seatState.skill, question),
+      offer: (question) => this.#offer(me, seatState.skill, question, driver),
 
       reacts: (seat) => {
         const { disguise, ...real } = table.seats[seat]!;
@@ -1196,14 +1275,24 @@ export class Match {
         const { crush } = seatState;
         if (crush && !crush.shown) emit({ t: 'crushShown', seat: me, target: crush.seat });
       },
-      haunt: (target) => emit({ t: 'talismanSet', seat: target, by: me }),
+      courtship: (crush) => this.#courtship(me, driver, crush),
+      lose: (wanted, reason) => {
+        const amount = Math.min(wanted, seatState.points);
+        if (amount > 0) emit({ t: 'pointsLost', seat: me, amount, points: seatState.points - amount, reason });
+      },
+      haunt: (target, times) => emit({ t: 'talismanSet', seat: target, by: me, count: times }),
       strikeOut: (cardId) => emit({ t: 'cardVoided', seat: holderOf(cardId)!, cardId }),
       addFake: (target) => {
         const cardId = state.nextCardId++;
         knownBy[cardId] = this.#everyone();
         emit({ t: 'fakeAdded', seat: target, cardId, face: { rank: 1, suit: 'H' } });
       },
+      transform: (cardId) => {
+        knownBy[cardId] = this.#everyone();
+        emit({ t: 'cardTransformed', seat: holderOf(cardId)!, cardId, face: { rank: 1, suit: 'H' } });
+      },
       answerDuel: (from, accepted) => emit({ t: 'duelAnswered', seat: from, by: me, accepted }),
+      duel: (foe) => this.#duel(me, foe),
       battle: (foe, stakes) => this.#meet(foe, stakes),
       raiseScythe: () => emit({ t: 'scytheRaised', seat: me }),
       foretell: (count) => this.#foretell(me, driver, count),
@@ -1219,8 +1308,12 @@ function isEmpty(spec: ChoiceSpec): boolean {
       return spec.seats.length === 0;
     case 'mode':
       return spec.modes.length === 0;
+    case 'target':
+      return spec.seats.length === 0 && spec.cards.length === 0;
     case 'exchange':
       return spec.count === 0 || spec.cards.length === 0;
+    case 'swap':
+      return spec.mine.length === 0 || spec.theirs.length === 0;
     case 'tags':
       return spec.seats.length === 0;
   }
@@ -1252,9 +1345,11 @@ function forFree(spec: ChoiceSpec, cost: (choice: Choice) => number = () => 1): 
       return { ...spec, cards: spec.cards.filter((card) => cost({ kind: 'card', card }) === 0) };
     case 'seats':
       return { ...spec, seats: spec.seats.filter((seat) => cost({ kind: 'seats', seats: [seat] }) === 0) };
+    case 'target':
     case 'exchange':
+    case 'swap':
     case 'tags':
-      return spec; // never offered before a use is paid
+      return spec; // no disguise asks for any of these
   }
 }
 

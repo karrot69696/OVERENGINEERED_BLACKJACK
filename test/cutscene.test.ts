@@ -8,13 +8,13 @@ import { BLAST, curve, flown } from '../src/client/game/chemist.ts';
 import { GRAB, progress } from '../src/client/game/grappler.ts';
 import { turned } from '../src/client/game/art/clock.ts';
 import { racing, TURN } from '../src/client/game/keeper.ts';
-import { cuffSpot, deckSpot, maidSpot, mySpots, seatSpot, seerSpot, theirSpots, tieSpot, visionSpots, type Bounds, type Place } from '../src/client/game/layout.ts';
+import { courtSpots, cuffSpot, deckSpot, maidSpot, mySpots, rowSpots, seatSpot, seerSpot, theirSpots, tieSpot, visionSpots, type Bounds, type Place } from '../src/client/game/layout.ts';
 import { ARREST, CUFFS } from '../src/client/game/police.ts';
 import { VISION } from '../src/client/game/seer.ts';
 import figure from '../src/client/assets/figures/antu.json';
 import maid from '../src/client/assets/figures/chimang.json';
 import gunslinger from '../src/client/assets/figures/quyetdau.json';
-import { battle, cards, hand, hit, pass, pickSeat, rig, say, skill, stand } from './helpers.ts';
+import { battle, cards, hand, hit, pass, pickSeat, rig, say, skill, stand, swap } from './helpers.ts';
 import { World, type Client } from './world.ts';
 
 const PEOPLE = ['an', 'binh', 'chi', 'dung'];
@@ -205,6 +205,63 @@ describe('Tiên Tri', () => {
       expect(y).toBeGreaterThan(190); // her circle is as far above her feet
     }
   });
+
+  it('has room for two rows of cards on every screen, one below the other and clear of everybody', () => {
+    const { w: wide, h: high } = CARD.big;
+    for (const [w, h] of [[640, 360], [667, 375], [723, 334], [853, 480], [640, 480], [844, 390]] as const) {
+      const b: Bounds = { w, h, left: 0, right: 0 };
+      const [top, bottom] = [rowSpots('top', 3, b), rowSpots('bottom', 3, b)];
+      expect(top[0]!.y - high / 2, `${w}x${h}`).toBeGreaterThanOrEqual(0);
+      expect(bottom[0]!.y - top[0]!.y).toBeGreaterThan(high);
+      expect(bottom[0]!.y + high / 2).toBeLessThan(mySpots(2, b)[0]!.y - high / 2);
+      for (const row of [top, bottom]) {
+        expect(row[1]!.x - row[0]!.x).toBeGreaterThan(wide);
+        expect(row[0]!.x - wide / 2).toBeGreaterThan(seatSpot('left', b).x + 24);
+        expect(row[2]!.x + wide / 2).toBeLessThan(seerSpot(b).x - 24);
+      }
+    }
+  });
+});
+
+describe('Chiếm Hữu', () => {
+  it('holds up the hand of the crush between the players on both sides, however many cards they have', () => {
+    const { w: wide, h: high } = CARD.big;
+    for (const [w, h] of [[640, 360], [667, 375], [723, 334], [853, 480], [640, 480], [844, 390]] as const) {
+      const b: Bounds = { w, h, left: 0, right: 0 };
+      for (let count = 1; count <= 11; count++) {
+        const spots = courtSpots(count, b);
+        expect(spots).toHaveLength(count);
+        expect(spots[0]!.x - wide / 2, `${w}x${h}, ${count} cards`).toBeGreaterThan(seatSpot('left', b).x + 24);
+        expect(spots.at(-1)!.x + wide / 2).toBeLessThan(seatSpot('right', b).x - 24);
+        expect(spots[0]!.y - high / 2).toBeGreaterThanOrEqual(0);
+        expect(spots[0]!.y + high / 2).toBeLessThan(mySpots(2, b)[0]!.y - high / 2);
+      }
+    }
+  });
+
+  it('shows two hands that have traded to whoever comes back meanwhile, and nobody else learns which cards have moved', () => {
+    const all = beforeTheStrike(ONE_HIT, '2S', ['chiemHuu', 'traHang', 'hackNao', 'traHang'], (m) => say(m, 0, pickSeat(1)));
+    const ids = (): number[][] => [0, 1].map((seat) => all.w.truth(seat).seats[seat]!.hand.map((c) => c.id));
+    const [mine, theirs] = ids() as [number[], number[]];
+    all.w.answer('an', skill('court'));
+    expect(all.an.log).toEqual(['skillUsed', 'crushShown', 'handPeeked']);
+    expect(all.chi.log).toEqual(['skillUsed', 'crushShown']);
+    all.w.answer('an', swap([mine[0]!], [theirs[1]!]));
+    for (const c of [all.an, all.binh, all.chi, all.dung]) expect(c.log.at(-1)).toBe('handsTraded');
+    expect(ids().flat().filter((id) => [...mine, ...theirs].includes(id))).toEqual([]);
+    const told = (c: Client) => sent(c).flatMap((e) => (e.t === 'handsTraded' ? e.cards.map((card) => card.was) : []));
+    expect(told(all.an)).toEqual([theirs[1], mine[1], theirs[0], mine[0]]);
+    expect(told(all.binh)).toEqual(told(all.an));
+    expect([told(all.chi), told(all.dung)]).toEqual([[null, null, null, null], [null, null, null, null]]);
+    all.w.wait(500);
+    for (const [seat, id] of PEOPLE.entries()) {
+      all.w.drop(id);
+      const { table } = all.w.join(id);
+      expect(table).toEqual(all.w.truth(seat));
+      const faces = table!.seats.slice(0, 2).flatMap((s) => s.hand.map((c) => c.face !== null));
+      expect(faces).toEqual(seat === 0 ? [true, true, true, true] : seat === 1 ? [true, false, true, true] : [false, false, false, false]);
+    }
+  });
 });
 
 describe('Vùng Ký Ức', () => {
@@ -256,8 +313,6 @@ describe('Đoạt Mệnh', () => {
     fits(stolen, GRAB.over * 1000);
     onBeat(leadOf(swapped) + (GRAB.breaks - GRAB.tight) * 1000); // on her string already
     fits(swapped, (GRAB.over - GRAB.tight) * 1000);
-    // Chiếm Hữu swaps two cards as well, and has nobody to fetch them.
-    expect(durationOf({ ...swapped, open: 2 })).toBeCloseTo(beats(3));
   });
 
   it('stops a card as quickly as the maid, and whoever comes second gets the time to get there', () => {
@@ -542,6 +597,19 @@ describe('Biến Hình', () => {
     all.w.wait(500);
     all.w.drop('chi');
     expect(all.w.join('chi').table!.seats[1]!.hand[2]).toMatchObject({ fake: true, faceUp: false, face: { rank: 1 } });
+    inStep(all);
+  });
+
+  it('takes as long to change a card of somebody, and everybody can see from then on what it is', () => {
+    const all = beforeTheStrike(ONE_HIT, '2S', ['bienHinh', 'traHang', 'hackNao', 'traHang'], () => {});
+    const { id } = all.w.truth(1).seats[1]!.hand[0]!;
+    all.w.answer('an', skill(id));
+    expect(all.an.log).toEqual(['skillUsed', 'cardTransformed']);
+    const [changed, added] = [{ t: 'cardTransformed', seat: 1, cardId: id, face: { rank: 1, suit: 'H' } }, { t: 'fakeAdded', seat: 1, cardId: id, face: { rank: 1, suit: 'H' } }] as const satisfies TableEvent[];
+    expect(durationOf(changed)).toBe(durationOf(added));
+    expect(all.an.waiting.clocks[0]!.endsIn).toBeGreaterThanOrEqual(durationOf(changed) + all.an.waiting.clocks[0]!.ms);
+    all.w.drop('chi');
+    expect(all.w.join('chi').table!.seats[1]!.hand).toMatchObject([{ id, fake: true, faceUp: false, face: { rank: 1 } }, { face: null }]);
     inStep(all);
   });
 });

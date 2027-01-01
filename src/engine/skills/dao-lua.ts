@@ -19,13 +19,18 @@ export const daoLua: Skill = {
     },
     *run(g, choice) {
       const invited = seatsIn(choice);
+      // Nobody who is invited can pass on what they got last time, unless they have nothing else.
+      const ownable = (seat: number): readonly KnownCard[] => {
+        const fresh = g.hand(seat).filter((c) => seat === g.me || !c.pooled);
+        return fresh.length > 0 ? fresh : g.hand(seat);
+      };
       const picks = yield* g.askEach(
         [g.me, ...invited].map((seat) => ({
           seat,
           step: 'pool' as const,
           ms: g.rules.poolMs,
-          choices: { kind: 'card' as const, cards: cardIds(g.hand(seat)) },
-          fallback: { kind: 'card' as const, card: best(g.hand(seat), (c) => cardValue(c, 11)).id },
+          choices: { kind: 'card' as const, cards: cardIds(ownable(seat)) },
+          fallback: { kind: 'card' as const, card: best(ownable(seat), (c) => cardValue(c, 11)).id },
         })),
       );
       g.pool(picks.map(cardIn));

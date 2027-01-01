@@ -75,6 +75,18 @@ describe('Quyết Đấu', () => {
     expect(asked(m)).toEqual([[0, 'action']]);
   });
 
+  it('comes back with a whole turn after a dealt xì dách as well, which left it none the first time', () => {
+    const m = setup('2C 5S 7S', { hands: ['AS KS', 'TH 6H', 'TD 4D', 'TC 9C'] });
+    for (const seat of [1, 2]) say(m, seat, stand);
+    say(m, 3, hit); // 21 against 21
+    fight(m);
+    expect(points(m)).toEqual([4, 0, 0, 1]);
+    expect([hand(m, 0), m.table.seats[0]!.status]).toEqual(['5S 7S', 'acting']);
+    expect(asked(m)).toEqual([[0, 'action']]);
+    say(m, 0, stand);
+    expect(m.asks).toMatchObject([{ seat: 3, battle: [0, 1, 2] }]);
+  });
+
   it('does nothing when somebody else loses', () => {
     const m = setup('5S 7S');
     for (const seat of [0, 1, 2]) say(m, seat, stand);
@@ -207,6 +219,13 @@ describe('Quyết Đấu', () => {
   });
 });
 
+/** Seat 1 has Khô Máu, and seat 0 accepts. Nobody gets any tags. */
+const duel = (m: Match): void => {
+  say(m, 1, skill([0]));
+  say(m, 0, pickMode('accept'));
+  say(m, 1, pass);
+};
+
 describe('Cuồng Nộ', () => {
   const start = (more: Options = {}, by: SkillId = 'traHang'): Match => {
     const m = setup('2D 5S 7S', { hands: ['TS 8S', 'TH 6H', 'TD 4D', 'TC 9C'], skills: ['liDon', 'traHang', 'hackNao', by], disguise: 'latKeo', ...more });
@@ -265,20 +284,24 @@ describe('Cuồng Nộ', () => {
     expect(resolved(m)).toMatchObject({ foeValue: 20 });
   });
 
-  it('works in a duel, also for somebody who only accepted it', () => {
-    const m = rig({ hands: ['TS 8S', 'TH 9H', 'TD 4D', 'TC 6C'], skills: ['liDon', 'khoMau', 'hackNao', 'hackNao'], disguise: 'latKeo' });
+  it('is not there in a duel, which it fights in disguise and with every card', () => {
+    const m = rig({ hands: ['TS 8S', 'TH 9H', 'TD 4D', 'TC 6C'], skills: ['liDon', 'khoMau', 'hackNao', 'hackNao'], disguise: 'latKeo', points: [5, 0, 0, 0] });
     say(m, 0, stand);
-    say(m, 1, skill([0]));
-    say(m, 0, pickMode('accept'));
-    for (const seat of [1, 2]) say(m, seat, stand);
-    fight(m); // 18 against 16
-    for (const seat of [1, 2]) say(m, 3, battle(seat));
-    say(m, 1, pass); // no tags
-    expect(kinds(m)).toContain('gunDrawn'); // no mask to take off any more, but she comes all the same
-    expect(m.asks).toMatchObject([{ seat: 0, step: 'rage' }]);
-    say(m, 0, pickCard(cardId(m, 0, '8S')));
-    expect(events(m).find((e) => e.t === 'duelResolved')).toMatchObject({ byValue: 19, foeValue: 10, winner: 1 });
+    m.takeOutput();
+    duel(m);
+    const seen = events(m);
+    expect(seen.map((e) => e.t)).toEqual(['skillUsed', 'duelAnswered', 'duelStarted', 'duelResolved', 'pointsMoved']);
+    expect(seen.find((e) => e.t === 'duelResolved')).toMatchObject({ byValue: 19, foeValue: 18, winner: 1 });
+    expect(hand(m, 0)).toBe('TS 8S');
+    expect(points(m)).toEqual([3, 2, 0, 0]);
     expect(m.table.gun).toBeNull();
+    expect(m.table.seats[0]).toMatchObject({ uses: 1, halved: false, disguise: { skill: 'latKeo', uses: 3 } }); // losing that is no reason to come back
+
+    for (const seat of [1, 2]) say(m, seat, stand);
+    m.takeOutput();
+    say(m, 3, battle(0));
+    expect(kinds(m)).toEqual(['unmasked', 'gunDrawn']);
+    expect(m.asks).toMatchObject([{ seat: 0, step: 'rage' }]);
   });
 
   it('is gone once Suy Luận has found it out', () => {
@@ -335,26 +358,59 @@ describe('its disguise', () => {
   const start = (first: SkillId, disguise: Mask): Match =>
     rig({ hands: ['TS 2D', '5H 6H', 'TD 4D', 'TC 9C'], next: '3S 4S 2S 7H', skills: [first, ...others], disguise, stopAtLook: true });
 
+  /** Everything that the other seats and the spectators see of this, from the deal on. */
+  const witness = (m: Match, play: (m: Match) => void): unknown[] => {
+    const seen: unknown[] = [];
+    const look = (): void => {
+      for (const { views } of m.takeOutput()) seen.push(views.slice(1));
+      for (const viewer of [1, 2, 3, 4]) seen.push(viewOf(m.state, viewer));
+      seen.push(m.asks.map((a) => [a.seat, a.kind, 'skill' in a && a.kind !== 'action' ? a.skill : null, a.ms])); // what the clocks show
+    };
+    look();
+    const submit = m.submit.bind(m);
+    m.submit = (...answer) => {
+      const fine = submit(...answer);
+      if (fine) look();
+      return fine;
+    };
+    play(m);
+    return seen;
+  };
+
   it.each(masks)('as %s looks exactly like the real thing from every other seat', (mask) => {
+    const [real, fake] = [mask, 'liDon' as const].map((first) => witness(start(first, mask), MASKS[mask]));
+    expect(real!.length).toBeGreaterThan(20);
+    expect(fake).toEqual(real);
+    expect(JSON.stringify(fake)).not.toContain('liDon');
+  });
+
+  it.each(masks)('as %s holds in a duel, for the one on the other side too', (mask) => {
     const [real, fake] = [mask, 'liDon' as const].map((first) => {
-      const m = start(first, mask);
-      const seen: unknown[] = [];
-      const look = (): void => {
-        for (const { views } of m.takeOutput()) seen.push(views.slice(1));
-        for (const viewer of [1, 2, 3, 4]) seen.push(viewOf(m.state, viewer));
-        seen.push(m.asks.map((a) => [a.seat, a.kind, 'skill' in a && a.kind !== 'action' ? a.skill : null, a.ms])); // what the clocks show
-      };
-      look();
-      const submit = m.submit.bind(m);
-      m.submit = (...answer) => {
-        const fine = submit(...answer);
-        look();
-        return fine;
-      };
-      MASKS[mask](m);
+      const m = rig({ hands: ['TS 2D', '5H 6H', 'TD 4D', 'TC 9C'], skills: [first, 'khoMau', 'hackNao', 'gatGio'], disguise: mask, points: [5, 5, 0, 0] });
+      return witness(m, () => {
+        say(m, 0, stand);
+        if (mask === 'quayXe') say(m, 0, pass); // could save its hand now
+        duel(m);
+      });
+    });
+    expect(JSON.stringify(real)).toContain('duelResolved');
+    expect(fake).toEqual(real);
+    expect(JSON.stringify(fake)).not.toContain('liDon');
+  });
+
+  it('as Vùng Ký Ức is asked about an open xì dách like the real one, and cannot turn it face-down', () => {
+    const [real, fake] = ['quayXe' as const, 'liDon' as const].map((first) => {
+      const m = rig({ hands: ['AS KS', '5H 6H', 'TD 4D', 'TC 9C'], skills: [first, ...others], disguise: 'quayXe' });
+      const seen = witness(m, () => {
+        say(m, 0, pickMode('snapshot'));
+        say(m, 1, stand);
+        expect(askFor(m, 0)).toMatchObject({ kind: 'react', skill: 'quayXe' });
+        if (first === 'liDon') expect(m.submit(askFor(m, 0).id, pickMode('rewind'))).toBe(false);
+        say(m, 0, pass);
+      });
+      expect(m.table.seats[0]!.hand.map((c) => c.faceUp)).toEqual([true, true]);
       return seen;
     });
-    expect(real!.length).toBeGreaterThan(20);
     expect(fake).toEqual(real);
     expect(JSON.stringify(fake)).not.toContain('liDon');
   });

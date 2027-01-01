@@ -38,12 +38,13 @@ So a card that is drawn, swapped and deflected in one go is **one** change to ea
 |---|---|---|
 | [onEvent](../../src/engine/skill.ts) | Something happened | Đoạt Mệnh: someone hit |
 | [onChange](../../src/engine/skill.ts) | Something is different now, whatever caused it | Vùng Ký Ức: my total changed |
-| [Signal](../../src/engine/skill.ts), with `onEvent` | A moment that changes nothing on the table, so no browser hears of it | Chiếm Hữu: a battle is over for good. Tiên Tri: my battle is about to start |
+| [Signal](../../src/engine/skill.ts), with `onEvent` | A moment that changes nothing on the table, so no browser hears of it | Quỷ Nhập: somebody's turn is about to start. Tiên Tri: my battle is |
 
 - The condition is checked before the question **and** again before the effect. If something else changed it in between,
   the reaction is dropped and costs nothing.
 - Paying for a skill and its effect are two steps, wherever it is used. In between, a skill with a
-  [counter](../../src/engine/skill.ts) may cancel it: Tố Giác.
+  [counter](../../src/engine/skill.ts) may cancel it: Tố Giác. An [unstoppable](../../src/engine/skill.ts) one goes straight on:
+  Án Tử.
 - Somebody in disguise listens twice, for the real skill and for the false one, whose code runs without telling them
   anything. See [a hidden skill](hidden-cards.md#a-hidden-skill).
 - Whoever pays for a skill is not always the one who chooses: with [Quỷ Nhập](../game/skills.md#quỷ-nhập) the questions of a skill go

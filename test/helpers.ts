@@ -95,8 +95,13 @@ export const pickCard = (card: number): TableAnswer => ({ do: 'pick', choice: { 
 export const pickSeat = (...seats: Seat[]): TableAnswer => ({ do: 'pick', choice: { kind: 'seats', seats } });
 export const pickMode = (mode: Mode): TableAnswer => ({ do: 'pick', choice: { kind: 'mode', mode } });
 
-/** Tiên Tri: these cards of the hand for those of the deck, by their number. */
-export const trade = (give: number[], take: number[]): TableAnswer => ({ do: 'pick', choice: { kind: 'exchange', give, take } });
+/** Tiên Tri: these cards of the hand for those of the deck, by their number. `bottom`: which of the places sink, the very last card of the deck last. */
+export const trade = (give: number[], take: number[], bottom: number[] = [], count = 3): TableAnswer => {
+  const top = Array.from({ length: count }, (_, i) => i).filter((i) => !bottom.includes(i));
+  return { do: 'pick', choice: { kind: 'exchange', give, take, top, bottom } };
+};
+/** Chiếm Hữu: these cards of one hand for those of the other. */
+export const swap = (give: number[], take: number[]): TableAnswer => ({ do: 'pick', choice: { kind: 'swap', give, take } });
 /** Khô Máu: whose hand gets the points, and whose hand loses them. */
 export const tag = (plus: Seat | null, minus: Seat | null): TableAnswer => ({ do: 'pick', choice: { kind: 'tags', plus, minus } });
 

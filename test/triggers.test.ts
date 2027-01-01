@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 import { SKILLS } from '../src/engine/index.ts';
 import { onChange, onEvent, type Skill } from '../src/engine/skill.ts';
-import { askFor, hit, pass, points, rig, say, skill, stand } from './helpers.ts';
+import { askFor, battle, hit, pass, pickMode, points, rig, say, skill, stand } from './helpers.ts';
 
 /** Shows that a new skill with an awkward condition needs its own file and nothing else. */
 const original = SKILLS.traHang;
@@ -78,6 +78,20 @@ describe('conditions that are watched, not announced', () => {
     say(m, 0, skill('snapshot'));
     say(m, 0, stand);
     expect(askFor(m, 0)).toMatchObject({ kind: 'react', skill: 'quayXe', choices: { kind: 'mode', modes: ['snapshot', 'rewind'] } });
+  });
+
+  it('hears of every fight before it begins, and whether that is a duel', () => {
+    const fights: unknown[] = [];
+    install({ triggers: [onEvent('battleNext', { id: 'toy.bell', when: () => true, run: (g, e) => void fights.push([e.a, e.b, e.duel === true, g.table.seats[e.b]!.met]) })] });
+    const m = rig({ ...deal, skills: ['hackNao', 'khoMau', 'traHang', 'hackNao'] });
+    say(m, 0, stand);
+    say(m, 1, skill([0]));
+    say(m, 0, pickMode('accept'));
+    say(m, 1, pass);
+    expect(fights).toEqual([[1, 0, true, false]]);
+    for (const seat of [1, 2]) say(m, seat, stand);
+    for (const foe of [0, 2]) say(m, 3, battle(foe));
+    expect(fights.slice(1)).toEqual([[3, 0, false, true], [3, 2, false, false]]);
   });
 
   it('stops with an error instead of hanging when two triggers feed each other', () => {

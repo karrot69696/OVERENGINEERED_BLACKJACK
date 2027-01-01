@@ -344,7 +344,9 @@ async function fourPeople(): Promise<void> {
   await an.withoutMinigames();
   await an.press('start');
   const chiIsAsked = (): Promise<boolean> => chi.page.evaluate(() => { const { panel } = lastdeal.game.view.value; return panel !== null && panel.screen === undefined; });
-  await Promise.all(everyone.map((p) => p.play(chiIsAsked)));
+  // The others go on until Chi has stopped. A question that Chi has answered meanwhile would leave nobody to play the next turn.
+  let waits = false;
+  await Promise.all(everyone.map((p) => p.play(async () => (p === chi ? (waits = await chiIsAsked()) : waits))));
   await chi.press('chat');
   const before = await chi.page.evaluate(() => JSON.stringify(lastdeal.game.view.value.panel));
   await chi.page.locator('[data-id="say"]').pressSequentially('12 srd l');

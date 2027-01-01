@@ -127,7 +127,7 @@ export function leadOf(e: TableEvent): number {
     case 'cardMoved':
       return before(e.stolen ? LATE + grapple.wrap + pull : combo.swing + combo.stops);
     case 'cardsSwapped':
-      return e.open === undefined ? before(pull) : 0;
+      return before(pull);
     case 'cardParried':
     case 'cardTied':
       return e.late ? before(LATE) : 0;
@@ -211,7 +211,7 @@ export function playTime(e: TableEvent): number {
       return beats(6);
     case 'cardReturned':
       if (e.reason === 'blast') return effect(EFFECTS.blast);
-      return beats({ skill: 2, trade: 0.5, rewind: 0.5, rage: 0, rematch: 0 }[e.reason]); // the last two have been seen to go
+      return beats({ skill: 2, stash: 2, trade: 0.5, rewind: 0.5, rage: 0, rematch: 0 }[e.reason]); // the last two have been seen to go
     case 'cardMoved':
       return effect(e.stolen ? EFFECTS.grapple : EFFECTS.combo);
     case 'cardParried':
@@ -221,7 +221,9 @@ export function playTime(e: TableEvent): number {
     case 'cardReleased':
       return lengthOf(EFFECTS.release);
     case 'cardsSwapped':
-      return e.open === undefined ? roundUp(leadOf(e) + REEL) : beats(3); // she has it on her string. Chiếm Hữu shows one of them, and has nobody to fetch it
+      return roundUp(leadOf(e) + REEL); // she has it on her string
+    case 'handsTraded':
+      return beats(4);
     case 'cardsRevealed':
       return beats({ battle: 2, skill: 4, blackjack: 5, fiveCards: 6, expose: 3 }[e.reason]);
     case 'cardsHidden':
@@ -246,9 +248,12 @@ export function playTime(e: TableEvent): number {
       return effect(EFFECTS.arrest);
     case 'pointsMoved':
       return beats(4);
+    case 'pointsLost':
+      return beats(3);
     case 'cardVoided':
       return beats(3);
     case 'fakeAdded':
+    case 'cardTransformed':
       return lengthOf(EFFECTS.star);
     case 'fakeBroken':
       return e.blast ? roundUp(leadOf(e) + BLAST_HITS) + beats(3) : beats(2); // it has no deck to fly to, but the explosion has to end
@@ -282,6 +287,7 @@ export function playTime(e: TableEvent): number {
     case 'deckTraded':
       return beats(e.count === 0 ? 2 : 1); // the cards themselves have been seen to move
     case 'cardFated':
+    case 'handPeeked':
       return beats(2);
     case 'handsTagged':
       return beats(4);

@@ -51,9 +51,10 @@ const GOLD: Metal = [C.gold, C.cream, C.amber, C.ink];
 const RED_HOT: Metal = [C.red, '#ffb08a', C.wine, C.cream];
 
 /** The chip with its number on it. */
-const chips = new Map<number, Texture>();
+const chips = new Map<string, Texture>();
 function chip(points: number, goal: number): Texture {
-  let made = chips.get(points);
+  const key = `${points}${points < goal ? '' : '!'}`; // the next match can have another goal
+  let made = chips.get(key);
   if (!made) {
     const text = String(points);
     const w = text.length * (DIGIT.w + 2) + 12;
@@ -61,7 +62,7 @@ function chip(points: number, goal: number): Texture {
     const p = new Pix(w, H).panel(0, 0, w, H, C.ink, [3, 2, 1]).panel(1, 1, w - 2, H - 2, body, [2, 1]);
     p.rect(3, 1, w - 6, 1, light).rect(1, 3, 1, H - 8, light).rect(2, H - 4, w - 4, 2, shade).rect(3, H - 2, w - 6, 1, shade);
     [...text].forEach((n, i) => digit(p, 7 + i * (DIGIT.w + 2), 4, n, ink));
-    chips.set(points, (made = pixels(p)));
+    chips.set(key, (made = pixels(p)));
   }
   return made;
 }

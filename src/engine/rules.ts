@@ -9,7 +9,7 @@ import type { Seat, SkillId } from './table.ts';
 
 export interface Rules {
   // ---- points
-  /** Leading with this many after a round wins the match. */
+  /** Leading with this many wins the match, once everyone has been the host equally often. */
   winPoints: number;
   battle: number;
   tie: number;
@@ -38,8 +38,11 @@ export interface Rules {
   foresight: number;
   /** Nút that Nợ Máu moves from one card to another. */
   loan: number;
-  /** Chiếm Hữu: for you when your crush beats the host. */
-  crushPoints: number;
+  /** Chiếm Hữu: what it costs you when your crush loses to the host. */
+  heartbreak: number;
+  /** Quỷ Nhập: so many talismans at once, and the uses it gets back for the first hit it forces in a turn, if that does not put them over 21. */
+  talismans: number;
+  goad: number;
   /** Khô Máu: what the loser of a duel pays, and what it costs to back out of one. */
   duelPoints: number;
   foldPoints: number;
@@ -51,6 +54,9 @@ export interface Rules {
   pressure: number;
   /** Uses Đoạt Mệnh pays to steal a card in its own turn. */
   robbery: number;
+  /** Uses Giấu Bài pays for somebody else's card, and Biến Hình for changing one that is there already. */
+  stash: number;
+  transformation: number;
   /** Uses Vùng Ký Ức gets back for going back outside its own turn, once a round. */
   echo: number;
   /** Vũ Hội: for whoever gives the party, whatever place they come in. */
@@ -109,13 +115,17 @@ export const DEFAULT_RULES: Rules = {
   restock: { player: 1, host: 2 }, // so a host has five uses in all
   foresight: 3,
   loan: 3,
-  crushPoints: 1,
+  heartbreak: 1,
+  talismans: 2,
+  goad: 1,
   duelPoints: 2,
   foldPoints: 1,
   stakes: 2,
   stealPoints: 1,
   pressure: 3,
   robbery: 2,
+  stash: 2,
+  transformation: 2,
   echo: 1,
   partyPoints: 1,
   visions: 3,

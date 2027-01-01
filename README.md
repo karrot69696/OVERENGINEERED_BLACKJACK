@@ -65,7 +65,7 @@ node -p "require('crypto').randomBytes(32).toString('hex')" | npx wrangler secre
 - The game is then at `https://lastdeal.<your-name>.workers.dev`. To publish changes, run `npm run deploy` again.
 - Later deploys find the database again by its name. `wrangler.jsonc` needs no id.
 
-The free plan covers roughly 400 full matches a day. See [what the free plan allows](wiki/server/hosting.md#what-the-free-plan-allows).
+The free plan covers roughly 300 full matches a day. See [what the free plan allows](wiki/server/hosting.md#what-the-free-plan-allows).
 
 `npm run feedback` shows what players have said about the game on the results screen.
 

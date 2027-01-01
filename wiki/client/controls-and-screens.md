@@ -7,15 +7,24 @@
 - Where the number of players is open, as in Lừa Đảo, tapping someone again lets go of them, and only the button confirms.
 - Picking a skill before the round works the same way: tap a girl, then CHỌN or her again. A skill with a long text gets more room
   for it and shows less of its girl. If that is still not enough, the text scrolls, and its lower edge glows until the end is reached.
-- Hitting, standing, passing, saving and going back take one tap. So does answering a duel, an accusation, and what
-  [Quỷ Nhập](../game/skills.md#quỷ-nhập) makes somebody do first.
-- Swapping with the deck (Tiên Tri): tap a card of your hand and one of the three beside her, in any order, and the two change places at once. Your total and
-  the small numbers next to the deck follow. Swap as often as you like. A card counts as lying where it is by then, so tapping the same two again takes
-  the swap back. The last card that you took is tied with the red thread of [Duyên](../game/skills.md#duyên).
+- Where either a player or a card will do (Biến Hình), tapping one lets go of the other, and the button says what it is going to
+  be: TẶNG LÁ A or BIẾN LÁ NÀY.
+- Hitting, standing, passing, saving and going back take one tap. So does answering a duel, an accusation, what
+  [Quỷ Nhập](../game/skills.md#quỷ-nhập) makes somebody do first, and whether Giấu Bài puts somebody else's card on top or at
+  the bottom.
+- Quỷ Nhập has one button for each number of talismans, YỂM 1 LÁ and YỂM 2 LÁ. Tapping the player again is for one.
+- **Swapping cards** (Tiên Tri, Chiếm Hữu): tap two places, in any order, and what lies there changes places at once. Your total
+  follows. Swap as often as you like. A card counts as lying where it is by then, so tapping the same two places again takes the
+  swap back. Every hand keeps its number of cards.
+  - **With the deck** there are two rows beside her, ĐỈNH CHỒNG BÀI for the top of the deck and below it ĐÁY CHỒNG BÀI for the
+    bottom. Both are read in the order in which the cards will be drawn. The three cards lie in the upper row at first and the
+    lower one is empty. Cards can go to an empty place, or change places within the rows. The small numbers next to the deck
+    follow. The last card that you took is tied with the red thread of [Duyên](../game/skills.md#duyên).
+  - **With a crush** their hand is held up in the middle, with its total. Tap a card of theirs and one of yours.
   - **VỀ BAN ĐẦU** takes everything back.
-  - The other button says GIỮ NGUYÊN BÀI, and XONG once something has been swapped. Nothing is final before that.
+  - The other button says GIỮ NGUYÊN BÀI, and once something has moved XONG, or with a crush how many cards it is, as in ĐỔI 2
+    LÁ. Nothing is final before that.
   - When the time runs out, what has been swapped by then counts.
-  - A card that is swapped a second time goes back to its own place first, because each card you give lies exactly where the one was that you took for it.
 - Putting tags on hands (Áp Chế): one button for each tag and hand. Pressing it again takes the tag off, and XONG is for being sure.
 - Picking the game for Vũ Hội works like picking a skill: tap a picture, then the button or the picture again.
 - On your turn as the host, tapping a player starts choosing them for a battle.
@@ -39,6 +48,8 @@ server. The buttons themselves are drawn by [Hud](../../src/client/ui/hud.tsx).
 | L | Save your hand (Vùng Ký Ức) |
 | 1, 2, 3 | Suy Luận: the three things to accuse somebody of. Vũ Hội: the four games |
 | 1 to 4 | Áp Chế: +3 for you, +3 for them, −3 for you, −3 for them |
+| 1, 2 | Giấu Bài, somebody else's card: on top, to the bottom |
+| 2 | Quỷ Nhập: two talismans. Enter is for one |
 | Enter | Confirm, or go on |
 | Esc | Cancel, or let a reaction go |
 
@@ -78,6 +89,8 @@ While you write in the chat, keys are only letters.
 - **Waiting time** (Thời gian chờ) is different, because it [belongs to the room](../server/rooms.md). In the menu it is what
   your next room starts with. In a room it is in the lobby and in the settings during a match, where only the room leader
   can change it and the others can read it. What a leader picks there is also remembered for their next room.
+- **Points to win** (Điểm để thắng), a slider from 10 to 30, is in the same places and works the same way. During a match it
+  cannot be moved.
 
 ## Chat
 

@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { botAnswer, isRace, type Table } from '../src/engine/index.ts';
+import { botAnswer, isRace, type SkillId, type Table, type TableAnswer, type TableEvent } from '../src/engine/index.ts';
 import { LATE_MS } from '../src/engine/minigames/grid.ts';
 import { CHAT_GAP, CHAT_KEPT, CLOSE, parseClientMessage } from '../src/protocol/messages.ts';
 import { NETWORK_GRACE, TURN_LIMIT, TURN_REST } from '../src/protocol/pacing.ts';
-import { DEEDS_KEPT, remember } from '../src/server/agent/hearing.ts';
-import { AGENT_CHAT_GAP, AGENT_GRACE, AGENT_LINES, AGENT_LOBBY_GRACE, AGENT_TIME, AWAY_GRACE, LOBBY_GRACE, RoomCore, type Briefing, type RoomPorts, type RoomState } from '../src/server/room-core.ts';
+import { DEEDS_KEPT, remember, stirs } from '../src/server/agent/hearing.ts';
+import { AGENT_CHAT_GAP, AGENT_GRACE, AGENT_LINES, AGENT_LOBBY_GRACE, AGENT_TIME, AWAY_GRACE, LOBBY_GRACE, RoomCore, type AgentCall, type Briefing, type RoomPorts, type RoomState } from '../src/server/room-core.ts';
+import { cardId, events, pickMode, pickSeat, rig, say, skill, swap } from './helpers.ts';
 import { World, type Agent } from './world.ts';
 
 let w: World;
@@ -18,13 +19,15 @@ const admit = (name: string): Agent => {
   return agent;
 };
 
-/** Where a bot's answer is on the list the AI has. */
-function choose({ ask, table, moves }: Briefing): { ask: number; answer: number | { swaps: [number, number][] } } {
+/** Where a bot's answer is on the list the AI has. Cards that change places are on no list. */
+function choose({ ask, table, moves }: Briefing): NonNullable<AgentCall['play']> {
   const wish = botAnswer(ask!, table!, w.random);
-  if (ask!.kind === 'pick' && ask!.choices.kind === 'exchange' && wish.do === 'pick' && wish.choice.kind === 'exchange') {
-    const { cards } = ask!.choices;
+  if (ask!.kind === 'pick' && wish.do === 'pick' && (wish.choice.kind === 'exchange' || wish.choice.kind === 'swap')) {
+    const { choices } = ask!;
+    const places = choices.kind === 'exchange' ? [...Array(choices.count).keys()] : [];
+    const [mine, others] = choices.kind === 'swap' ? [choices.mine, choices.theirs] : [choices.kind === 'exchange' ? choices.cards : [], places];
     const { give, take } = wish.choice;
-    return { ask: ask!.id, answer: { swaps: give.map((card, i) => [cards.indexOf(card), take[i]!]) } };
+    return { ask: ask!.id, answer: { swaps: give.map((card, i) => [mine.indexOf(card), others.indexOf(take[i]!)]), bottom: places.filter(() => w.random() < 0.3) } };
   }
   if ('choice' in wish && wish.choice.kind === 'seats') wish.choice.seats.sort();
   const listed = moves.findIndex((one) => JSON.stringify(one) === JSON.stringify(wish));
@@ -178,7 +181,7 @@ describe('an AI that is slow', () => {
   it('gets no second try with an answer that is not on the list', () => {
     const agent = asked();
     const { id } = agent.last.ask!;
-    for (const answer of [-1, 99, 0.5, { swaps: [[0, 0]] as [number, number][] }]) {
+    for (const answer of [-1, 99, 0.5, { swaps: [[0, 0]] as [number, number][], bottom: [] }]) {
       w.call(agent, { play: { ask: id, answer } });
       expect(agent.snag).toBe('illegal');
       expect(agent.last.ask!.id).toBe(id);
@@ -394,6 +397,31 @@ describe('chat', () => {
     expect(remember([[0, 1], [2]], { t: 'cardVoided', seat: 3, cardId: 5 })).toEqual([[0, 1], [2, 3]]);
     w.tell('an', { t: 'start' });
     expect(w.core.state.deeds.length).toBeLessThan(3);
+  });
+
+  it.each<[string, SkillId, TableAnswer[]]>([
+    ['strikes out', 'xoaSo', []],
+    ['turns into an ace', 'bienHinh', []],
+    ['hides in the deck', 'gatGio', [pickMode('top')]],
+  ])('gives somebody something to talk about when a skill %s a card of theirs', (_, id, then) => {
+    const m = rig({ hands: ['TS 8S', '5H 6H', 'TD 4D', 'TC 9C'], skills: [id, 'traHang', 'hackNao', 'traHang'] });
+    events(m);
+    say(m, 0, skill(cardId(m, 1, '5H')));
+    for (const answer of then) say(m, 0, answer);
+    const done = events(m);
+    expect([0, 1, 2, 3].filter((seat) => stirs(done, seat))).toEqual([1]);
+    expect(done.reduce<number[][]>(remember, [])).toContainEqual([0, 1]);
+  });
+
+  it('gives a crush something to talk about when cards are swapped with them, and nobody else', () => {
+    const m = rig({ hands: ['TS 8S', '5H 6H', 'TD 4D', 'TC 9C'], skills: ['chiemHuu', 'traHang', 'hackNao', 'traHang'] });
+    say(m, 0, pickSeat(1));
+    say(m, 0, skill('court'));
+    events(m);
+    say(m, 0, swap([cardId(m, 0, 'TS')], [cardId(m, 1, '5H')]));
+    const done = events(m);
+    expect([0, 1, 2, 3].filter((seat) => stirs(done, seat))).toEqual([1]);
+    expect(remember([[2, 3]], done.find((e): e is TableEvent => e.t === 'handsTraded')!)).toEqual([[2, 3], [0, 1]]);
   });
 
   it('has at most two lines of every AI in a turn, however much they want to say', () => {

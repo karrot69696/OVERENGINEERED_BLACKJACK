@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { DEFAULT_RULES, type SkillId } from '../../engine/index.ts';
 import { SKILL_IDS } from '../../engine/table.ts';
 import type { HistoryRow, LeaderboardRow, Stats } from '../../protocol/api.ts';
-import { ASK_TIMES, NAME_MAX, type RoomView } from '../../protocol/messages.ts';
+import { ASK_TIMES, NAME_MAX, WIN_POINTS, type RoomView } from '../../protocol/messages.ts';
 import { PORTRAIT_IDS } from '../../protocol/portraits.ts';
 import { hasMusic } from '../audio/music.ts';
 import { canSpeak, lacksVietnamese } from '../audio/voice.ts';
@@ -153,6 +153,54 @@ export function AskTimeSetting({ inRoom, note = true }: { inRoom?: InRoom | unde
   );
 }
 
+/** How many points win a match. Like the time, it is the room's, but it stays what it is for as long as a match is on. */
+export function WinPointsSetting({ inRoom, note = true }: { inRoom?: InRoom | undefined; note?: boolean }) {
+  const own = useStore(settings).winPoints;
+  const value = inRoom?.room.winPoints ?? own;
+  const mine = !inRoom || (inRoom.room.you !== null && inRoom.room.you === inRoom.room.leader);
+  const playing = inRoom?.room.playing === true;
+  /** Where the slider is until the room has heard of it. */
+  const [wanted, setWanted] = useState<number | null>(null);
+  useEffect(() => setWanted(null), [value]);
+  const shown = wanted ?? value;
+  /** Said once the slider rests: the room does not listen to somebody who talks without a pause. */
+  const say = (): void => {
+    if (wanted !== null && wanted !== value) inRoom?.game.send({ t: 'options', winPoints: wanted });
+  };
+  useEffect(() => {
+    const pause = setTimeout(say, 250);
+    return () => clearTimeout(pause);
+  }, [wanted]);
+  return (
+    <label className="setting">
+      <span>
+        {vi.settings.winPoints}
+        {note && (
+          <small>
+            {vi.settings.winPointsNote}{' '}
+            {!inRoom ? vi.settings.askTimeOwn : !mine ? vi.settings.askTimeLeader : playing ? vi.settings.winPointsNext : vi.settings.askTimeRoom}
+          </small>
+        )}
+      </span>
+      <span className="stepper">
+        {mine && (
+          <input
+            type="range" data-id="win-points-slider" min={WIN_POINTS.least} max={WIN_POINTS.most} step={1} value={shown} disabled={playing}
+            onChange={(e) => {
+              const next = Number(e.target.value);
+              changeSettings({ winPoints: next });
+              if (inRoom) setWanted(next);
+            }}
+            onPointerUp={say} // before anything else can be pressed, BẮT ĐẦU for instance
+            onBlur={say}
+          />
+        )}
+        <b data-id="win-points">{shown}</b>
+      </span>
+    </label>
+  );
+}
+
 export function SettingsDialog({ inRoom, onClose }: { inRoom?: InRoom; onClose: () => void }) {
   const s = useStore(settings);
   const slider = (key: 'music' | 'sfx') => (
@@ -170,6 +218,7 @@ export function SettingsDialog({ inRoom, onClose }: { inRoom?: InRoom; onClose: 
   return (
     <Dialog title={vi.menu.settings} onClose={onClose}>
       <AskTimeSetting inRoom={inRoom} />
+      <WinPointsSetting inRoom={inRoom} />
       {hasMusic && slider('music')}
       {slider('sfx')}
       {canSpeak && (

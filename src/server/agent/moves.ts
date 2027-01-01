@@ -17,9 +17,10 @@ export function movesFor(ask: NonNullable<Briefing['ask']>, own: readonly { id: 
   const answers = answersTo(ask);
   // Somebody draws card after card, or uses skill after skill, and each of them brings the same question.
   if (ask.kind === 'react' && ask.puppet === undefined && (ask.about || ask.against)) return [...answers, { do: 'mute' }];
-  if (ask.kind !== 'action' || !('choices' in ask.skill) || ask.skill.choices.kind !== 'card') return answers;
-  if (ask.skill.choices.cards.every((card) => own.some((c) => c.id === card))) return answers;
-  const [uses, others] = [true, false].map((wanted) => answers.filter((a) => (a.do === 'skill') === wanted)) as [TableAnswer[], TableAnswer[]];
+  if (ask.kind !== 'action' || !('choices' in ask.skill)) return answers;
+  const { choices } = ask.skill;
+  if ((choices.kind !== 'card' && choices.kind !== 'target') || choices.cards.every((card) => own.some((c) => c.id === card))) return answers;
+  const [uses, others] = [true, false].map((wanted) => answers.filter((a) => (a.do === 'skill' && a.choice.kind === 'card') === wanted)) as [TableAnswer[], TableAnswer[]];
   return [...others, { do: 'aim' }, ...(aiming ? uses : [])];
 }
 

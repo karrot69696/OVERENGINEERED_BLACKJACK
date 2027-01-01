@@ -4,9 +4,10 @@ import type { Skill } from '../skill.ts';
 export const chemDau: Skill = {
   id: 'chemDau',
   immune: ['quyNhap'],
+  unstoppable: true,
   active: {
     choices: ({ table, me, immune }) => {
-      const prey = table.seats.some(({ status }, seat) => seat !== me && seat !== table.host && status !== 'out' && !immune(seat));
+      const prey = table.seats.some((_, seat) => seat !== me && seat !== table.host && !immune(seat));
       return table.fought || table.scythe !== null || !prey ? null : { kind: 'mode', modes: ['raise'] };
     },
     run: (g) => g.raiseScythe(),

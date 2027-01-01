@@ -1,57 +1,58 @@
-import { cardIds, cardIn, onEvent, seatsIn, type Ctx, type Question, type Skill } from '../skill.ts';
+import { onEvent, seatsIn, type Ctx, type Skill } from '../skill.ts';
 import type { Seat } from '../table.ts';
 
 const crushOf = (g: Ctx): Seat | null => g.table.seats[g.me]!.crush?.seat ?? null;
-const canSwap = (g: Ctx, crush: Seat | null): crush is Seat => crush !== null && g.hand().length > 0 && g.hand(crush).length > 0;
+/** Nobody misses a card once they have been battled. */
+const canSwap = (g: Ctx, crush: Seat | null): crush is Seat => crush !== null && !g.table.seats[crush]!.battled && g.hand().length > 0 && g.hand(crush).length > 0;
 
-/** A player has one battle left until they have had it. The host has one with everyone who has not. */
-const stillToBattle = ({ me, table: { host, seats } }: Ctx): boolean =>
-  me === host ? seats.some((s, seat) => seat !== host && s.status !== 'out' && !s.battled) : !seats[me]!.battled;
+const court = { kind: 'mode' as const, modes: ['court' as const] };
+/** Their cards are yours to look through. Cancelling somebody can cost a last card, so there may be nothing left to swap. */
+function* visit(g: Ctx) {
+  const crush = crushOf(g);
+  if (!canSwap(g, crush)) return;
+  g.showCrush();
+  yield* g.courtship(crush);
+}
 
-const give = (g: Ctx, seat: Seat): Question => ({ seat, step: 'trade', ms: g.rules.answerMs, choices: { kind: 'card', cards: cardIds(g.hand(seat)) } });
-
-/** Chiếm Hữu: a secret crush. Their victories pay you too, and your cards are theirs. */
+/** Chiếm Hữu: a secret crush. Your cards are theirs and theirs are yours, and so is what they get from the host. */
 export const chiemHuu: Skill = {
   id: 'chiemHuu',
   active: {
-    choices: (g) => (canSwap(g, crushOf(g)) ? { kind: 'card', cards: cardIds(g.hand()) } : null),
-    *run(g, choice) {
-      const crush = crushOf(g);
-      if (!canSwap(g, crush)) return; // cancelling somebody can cost a last card
-      g.showCrush();
-      const [theirs] = yield* g.askEach([give(g, crush)]);
-      g.swapOpen(cardIn(choice), cardIn(theirs));
-    },
+    choices: (g) => (canSwap(g, crushOf(g)) ? court : null),
+    run: visit,
   },
   triggers: [
     onEvent('handsDealt', {
       id: 'chiemHuu.choose',
-      when: (g) => g.table.seats[g.me]!.status !== 'out',
+      when: () => true,
       *run(g) {
-        const seats = g.seats().filter((s) => s !== g.me && g.table.seats[s]!.status !== 'out');
-        if (seats.length === 0) return;
+        const seats = g.seats().filter((s) => s !== g.me && s !== g.table.host);
         const [chosen] = yield* g.askEach([{ seat: g.me, step: 'crush', ms: g.rules.answerMs, choices: { kind: 'seats', seats, count: 1 } }]);
         g.setCrush(seatsIn(chosen)[0]!);
       },
     }),
-    onEvent('battleClosed', {
+    // Right before the first time they have to show their cards, whoever that is against.
+    onEvent('battleNext', {
+      id: 'chiemHuu.rescue',
+      when: (g, e) => [e.a, e.b].some((s) => s === crushOf(g) && !g.table.seats[s]!.met) && canSwap(g, crushOf(g)),
+      ask: () => court,
+      run: visit,
+    }),
+    // A crush never hosts, so whatever a battle brings them comes from beating the host or from a tie.
+    onEvent('pointsGained', {
       id: 'chiemHuu.proud',
-      once: true,
-      when: (g, e) => e.foe === crushOf(g) && e.winner === e.foe,
-      run(g) {
+      when: (g, e) => e.seat === crushOf(g) && (e.reason === 'battle' || e.reason === 'tie'),
+      run(g, e) {
         g.showCrush();
-        g.gain(g.rules.crushPoints, 'crush');
+        g.gain(e.amount, 'crush');
       },
     }),
-    onEvent('battleClosed', {
-      id: 'chiemHuu.console',
-      once: true,
-      when: (g, e) => e.winner !== null && [e.host, e.foe].some((s) => s === crushOf(g) && s !== e.winner) && stillToBattle(g) && canSwap(g, crushOf(g)),
-      *run(g) {
-        const crush = crushOf(g)!;
+    onEvent('battleResolved', {
+      id: 'chiemHuu.heartbreak',
+      when: (g, e) => e.foe === crushOf(g) && e.winner === e.host,
+      run(g) {
         g.showCrush();
-        const [mine, theirs] = yield* g.askEach([give(g, g.me), give(g, crush)]);
-        g.swapOpen(cardIn(mine), cardIn(theirs));
+        g.lose(g.rules.heartbreak, 'crush');
       },
     }),
   ],

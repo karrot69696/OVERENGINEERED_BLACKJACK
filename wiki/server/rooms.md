@@ -23,9 +23,11 @@ get in each other's way. The logic is in [RoomCore](../../src/server/room-core.t
   AIs than seats.
 - The **room leader** is the person with a seat who has been there longest and is connected. An AI only leads while no person has a seat. Do not confuse them with the
   host (nhà cái), who changes every round.
-- The leader starts the match, can send an AI away, and has three options. Whether skills change every round, and whether AIs may
-  join, can be set between matches only. The **waiting time** can change at any moment, applies to everyone, and is explained in [rules](../game/rules.md#time-to-answer).
-- A new room starts with the waiting time in its creator's settings.
+- The leader starts the match, can send an AI away, and has four options. Whether skills change every round,
+  [how many points win](../game/rules.md#winning), from 10 to 30, and whether AIs may join, can be set between matches only. The
+  **waiting time** can change at any moment, applies to everyone, and is explained in [rules](../game/rules.md#time-to-answer).
+- A new room starts with the waiting time and the points to win in its creator's settings. One that an AI opens has the usual
+  time and 15 points.
 - Room codes are five letters without the ones that sound or look alike.
 - The result belongs to whoever sat there when the match started, even if a bot finished it.
 
@@ -47,7 +49,7 @@ get in each other's way. The logic is in [RoomCore](../../src/server/room-core.t
 
 - **Owner:** joining is by code or link only. There is no list of open rooms.
 - **Owner:** one to four people can start. Bots fill the rest.
-- **Owner:** the waiting time can be changed in the settings.
+- **Owner:** the waiting time can be changed in the settings, and so can the points to win.
 - **Owner:** the chat is free text. The ready-made phrases are still there, and go out as chat.
 - The waiting time belongs to the room, not to each player, because everybody waits for the slowest one.
 - The room uses no timers, only one alarm for the next thing due. That is what lets it sleep, which keeps it

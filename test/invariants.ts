@@ -63,9 +63,22 @@ class Witness {
         break;
       case 'cardsSwapped':
         for (const c of [e.a, e.b]) shown[e.a.seat]!.add(c.cardId), shown[e.b.seat]!.add(c.cardId);
-        if (e.open !== undefined) all(e.open);
+        break;
+      case 'handsTraded':
+        for (const c of e.cards) {
+          shown[c.seat]!.add(c.cardId);
+          // The two of them can follow what they have seen before.
+          for (const viewer of [e.by, e.with]) if (shown[viewer]!.has(c.was!)) shown[viewer]!.add(c.cardId);
+        }
+        break;
+      case 'handPeeked':
+        for (const c of e.cards) shown[e.viewer]!.add(c.cardId);
+        break;
+      case 'duelStarted':
+        for (const c of e.cards) shown[e.by]!.add(c.cardId), shown[e.foe]!.add(c.cardId);
         break;
       case 'fakeAdded':
+      case 'cardTransformed':
         all(e.cardId);
         break;
       case 'scytheSwung':
@@ -118,6 +131,9 @@ export function checkInvariants(wild: number): void {
             if (view.t === 'deckPeeked' && view.viewer !== viewer) check(view.faces === null, 'leaked the deck');
             if (view.t === 'deckTraded' && view.seat !== viewer) check(view.top.every((f) => f === null), 'leaked what lies on the deck');
             if (view.t === 'crushPicked' && view.seat !== viewer) check(view.target === null, 'leaked a crush');
+            if (view.t === 'duelResolved' && view.by !== viewer && view.foe !== viewer) check(view.byValue === null && view.foeValue === null && view.young.length === 0, 'leaked what a duel was about');
+            if (view.t === 'handsTraded' && view.by !== viewer && view.with !== viewer) check(view.cards.every((c) => c.was === null || c.was === c.cardId), 'leaked which cards have changed hands');
+            if (view.t === 'handPeeked') check(view.viewer === viewer, 'told others that somebody was shown a hand');
             if (view.t === 'snapshotTaken' && view.seat !== viewer) check(view.ranks === null, 'leaked a snapshot');
           });
         }
@@ -192,9 +208,13 @@ export function checkInvariants(wild: number): void {
             case 'poolTaken':
             case 'cardVoided':
             case 'fakeAdded':
+            case 'cardTransformed':
             case 'fakeBroken':
             case 'severedTaken':
               helped.add(e.seat);
+              break;
+            case 'handsTraded':
+              helped.add(e.by).add(e.with);
               break;
             case 'cardMoved':
               helped.add(e.from).add(e.to);
@@ -235,11 +255,20 @@ export function checkInvariants(wild: number): void {
 
   it('never loses or duplicates a card, and never goes below zero uses', () => {
     for (const seed of SEEDS) {
-      for (const { match } of playMatch(seed, { wild })) {
+      /** Aces out of nowhere, and how many of them used to be a card of the deck. */
+      const fakes = new Set<number>();
+      let transformed = 0;
+      for (const { match, output } of playMatch(seed, { wild })) {
+        for (const { event: e } of output) {
+          if (e.t === 'roundStarted') transformed = 0;
+          if (e.t === 'cardTransformed' && !fakes.has(e.cardId)) transformed++;
+          if (e.t === 'fakeAdded' || e.t === 'cardTransformed') fakes.add(e.cardId);
+          if (e.t === 'poolDealt') for (const c of e.cards) if (c.fake) fakes.add(c.cardId);
+        }
         const { seats, pool, severed } = match.table;
         const out = [...seats.flatMap((s) => s.hand), ...(pool?.cards ?? []), ...(severed?.cards ?? [])];
         const all = [...match.state.deck, ...out.filter((c) => !c.fake).map((c) => c.face!)];
-        check(all.length === 52 && new Set(all.map(faceKey)).size === 52, 'a card was lost or duplicated');
+        check(all.length === 52 - transformed && new Set(all.map(faceKey)).size === all.length, 'a card was lost or duplicated');
         check(match.table.seats.every((s) => s.points >= 0), 'points went below zero');
         check(match.table.deckCount === match.state.deck.length, 'deck count is off');
         check(match.table.seats.every((s) => s.uses >= 0), 'uses went below zero');

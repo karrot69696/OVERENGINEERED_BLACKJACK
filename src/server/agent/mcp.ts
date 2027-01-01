@@ -10,7 +10,7 @@ import * as v from 'valibot';
 import { SKILL_IDS } from '../../engine/index.ts';
 import { vi } from '../../client/i18n/vi.ts';
 import { LANGUAGES, MAX_TRAITS, MODEL_MAX, TRAITS } from '../../protocol/agents.ts';
-import { ChatText, CODE_ALPHABET, CODE_LENGTH, CODE_PATTERN, NAME_MAX, Opinion, tidy } from '../../protocol/messages.ts';
+import { ChatText, CODE_ALPHABET, CODE_LENGTH, CODE_PATTERN, NAME_MAX, NewRoom, Opinion, tidy } from '../../protocol/messages.ts';
 import { cleanName } from '../auth.ts';
 import { openRoom, roomStub } from '../doors.ts';
 import type { Env } from '../env.ts';
@@ -132,7 +132,7 @@ function build(env: Env, origin: string): McpServer {
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     },
     async ({ room, name, model, personality, language }) => {
-      const code = room?.trim() ? readCode(room) : await openRoom(env, 1);
+      const code = room?.trim() ? readCode(room) : await openRoom(env, v.parse(NewRoom, {}));
       if (!code) return problem(room?.trim() ? `A room code has ${CODE_LENGTH} letters out of ${CODE_ALPHABET}.` : 'No room could be opened. Try again.');
       const wanted = v.safeParse(cleanName, [...name.normalize('NFC')].slice(0, NAME_MAX).join(''));
       const label = [...tidy(model)].slice(0, MODEL_MAX).join('').trim() || 'AI';
@@ -170,15 +170,17 @@ function build(env: Env, origin: string): McpServer {
           key: Key,
           question: v.pipe(v.number(), v.description('The number after QUESTION.')),
           move: v.optional(v.pipe(v.number(), v.description('The number of the move on the list, starting at 1.'))),
-          swaps: v.optional(v.pipe(v.array(v.pipe(v.array(v.number()), v.length(2))), v.maxLength(20), v.description('Only when the question offers to swap cards with the deck: [hand, deck] pairs, instead of a move.'))),
+          swaps: v.optional(v.pipe(v.array(v.pipe(v.array(v.number()), v.length(2))), v.maxLength(24), v.description('Only when the question offers to swap cards: [yours, other] pairs, instead of a move.'))),
+          bottom: v.optional(v.pipe(v.array(v.number()), v.maxLength(8), v.description('Only when the question is about the next cards of the deck: which of those places go to the bottom of the deck, the very last card of the deck last. With or without `swaps`.'))),
           say: v.optional(Line),
         }),
       ),
       annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: true },
     },
-    ({ key, question, move, swaps, say }) => {
-      if (move === undefined && !swaps?.length) return problem('Say which move, by its number.');
-      const answer = swaps?.length ? { swaps: swaps.map(([mine, top]): [number, number] => [mine! - 1, top! - 1]) } : move! - 1;
+    ({ key, question, move, swaps, bottom, say }) => {
+      const moved = swaps?.length || bottom?.length;
+      if (move === undefined && !moved) return problem('Say which move, by its number.');
+      const answer = moved ? { swaps: (swaps ?? []).map(([mine, other]): [number, number] => [mine! - 1, other! - 1]), bottom: (bottom ?? []).map((place) => place - 1) } : move! - 1;
       return call(key, { play: { ask: question, answer }, say: spoken(say) }, 'Done. Nothing needs you right now. Call `wait`.');
     },
   );

@@ -167,6 +167,19 @@ export function visionSpots(count: number, b: Bounds): Spot[] {
   return Array.from({ length: count }, (_, i) => ({ x: b.w * 0.406 + (i - (count - 1) / 2) * 84, y, size: 'big', lift: 16, scale: 1.08 }));
 }
 
+/** While somebody sorts them there are two rows: what goes on top of the deck, and below it what goes to the bottom. There is just enough room above the question. */
+export function rowSpots(zone: 'top' | 'bottom', count: number, b: Bounds): Spot[] {
+  const low = Math.min(arena(b).y + 48, b.h - 197);
+  return Array.from({ length: count }, (_, i) => ({ x: b.w * 0.406 + (i - (count - 1) / 2) * 72, y: zone === 'top' ? low - 94 : low, size: 'big', lift: 8 }));
+}
+
+/** Chiếm Hữu: the crush's hand, held up in the middle for as long as somebody swaps cards with it. */
+export function courtSpots(count: number, b: Bounds): Spot[] {
+  const gap = count > 1 ? Math.min(76, (b.w - 260) / (count - 1)) : 0;
+  const y = Math.min(arena(b).y, b.h - 207);
+  return Array.from({ length: count }, (_, i) => ({ x: b.w / 2 + (i - (count - 1) / 2) * gap, y, size: 'big', lift: 16 }));
+}
+
 /** Where the gunslinger stands in the second battle: between the two hands. */
 export const duelSpot = (b: Bounds): Point => ({ x: b.w / 2, y: arena(b).y + 88 });
 

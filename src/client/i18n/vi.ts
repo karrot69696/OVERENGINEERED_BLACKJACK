@@ -3,7 +3,7 @@ import { DEFAULT_RULES, HALF_LIMIT, type MinigameId, type RaceId, type SkillBloc
 import type { Trait } from '../../protocol/agents.ts';
 import type { EmoteId } from '../../protocol/messages.ts';
 
-const { crushPoints, duelPoints, echo, foldPoints, foresight, helpedBonuses, loan, maxCards, minigameMs, minigamePoints, partyPoints, pressure, restock, robbery, stakes, stealPoints, visions } = DEFAULT_RULES;
+const { duelPoints, echo, foldPoints, foresight, goad, heartbreak, helpedBonuses, loan, maxCards, minigameMs, minigamePoints, partyPoints, pressure, restock, robbery, stakes, stash, stealPoints, talismans, transformation, visions } = DEFAULT_RULES;
 
 const any = (lines: readonly string[]): string => lines[Math.floor(Math.random() * lines.length)]!;
 
@@ -65,7 +65,7 @@ export const vi = {
     quayXe: {
       name: 'Vùng Ký Ức',
       use: 'Lưu lại bài trên tay vào những thời điểm nhất định, miễn phí. Giảm 1 lần dùng: quay ngược bài trên tay về đúng những nút đã lưu (chất ngẫu nhiên, lấy từ chồng bài, điểm cộng thêm của bài cũ sẽ mất).',
-      passive: `Có thể lưu bài trên tay khi tới lượt của người khác và mỗi khi số nút của bạn thay đổi. Khi quay ngược bài ở ngoài lượt, bạn được +${echo} lần dùng (chỉ được cộng 1 lần mỗi ván).`,
+      passive: `Có thể lưu bài trên tay khi tới lượt của người khác và mỗi khi số nút của bạn thay đổi. Khi quay ngược bài ở ngoài lượt, bạn được +${echo} lần dùng (chỉ được cộng 1 lần mỗi ván). Nếu đang ngửa bài vì xì dách hoặc ngũ linh, quay ngược sẽ úp bài lại.`,
       shout: 'NGƯỢC DÒNG THỜI GIAN!',
       ask: () => 'Lưu số nút của bài trên tay, hay quay ngược về bài đã lưu?',
       confirm: 'QUAY VỀ',
@@ -80,10 +80,10 @@ export const vi = {
     },
     gatGio: {
       name: 'Giấu Bài',
-      use: 'Lượt của bạn, giảm 1 lần dùng: úp 1 lá trên tay lên đầu chồng bài như một món quà nhỏ cho người rút kế tiếp.',
-      passive: 'Bạn luôn rút bài từ dưới đáy chồng bài.',
+      use: `Lượt của bạn, giảm 1 lần dùng: úp 1 lá trên tay lên đầu chồng bài. Có thể giảm ${stash} lần dùng: úp 1 lá của người khác lên đầu hoặc đáy chồng bài.`,
+      passive: 'Bạn luôn rút bài từ dưới đáy chồng bài. Bạn luôn thấy những lá mình đã úp lên đầu chồng bài, kể cả khi người khác rút trúng.',
       shout: 'CẨN THẬN KHI RÚT BÀI NHA!',
-      ask: () => 'Chọn 1 lá để úp lên đầu chồng bài',
+      ask: () => 'Chọn 1 lá để úp vào chồng bài',
       confirm: 'GIẤU LÁ NÀY',
     },
     choVay: {
@@ -96,7 +96,7 @@ export const vi = {
     },
     daoLua: {
       name: 'Lừa Đảo',
-      use: 'Lượt của bạn, giảm 1 lần dùng: rủ người khác góp vốn, còn mấy lần dùng thì rủ được mấy người. Bạn và họ cùng úp 1 lá ra giữa bàn. Bạn xem hết rồi lấy 1 lá, lật cho cả bàn thấy. Những lá còn lại xào lên, chia lại cho mỗi người 1 lá.',
+      use: 'Lượt của bạn, giảm 1 lần dùng: rủ người khác góp vốn, còn mấy lần dùng thì rủ được mấy người. Bạn và họ cùng úp 1 lá ra giữa bàn. Bạn xem hết rồi lấy 1 lá, lật cho cả bàn thấy. Những lá còn lại xào lên, chia lại cho mỗi người 1 lá. Người chơi không thể nộp cùng 1 lá 2 lần liên tiếp (không áp dụng cho bạn).',
       passive: null,
       shout: 'GÓP VỐN ĐI, BAO UY TÍN!',
       ask: () => 'Rủ ai góp vốn?',
@@ -128,16 +128,16 @@ export const vi = {
     },
     chiemHuu: {
       name: 'Chiếm Hữu',
-      use: 'Lượt của bạn, giảm 1 lần dùng: hoán đổi 1 lá với crush, mỗi người tự chọn lá cần đổi. Cả bàn đều thấy được lá bạn nhận được.',
-      passive: `Đầu ván chọn 1 crush, mọi người chưa được biết. Khi crush thắng nhà cái: bạn +${crushPoints} điểm. Khi crush thua mà bạn chưa bị xét bài: bạn đổi 1 lá với crush. Mỗi hiệu ứng chỉ kích hoạt một lần mỗi ván.`,
+      use: 'Lượt của bạn, hoặc khi crush của bạn bị xét bài lần đầu tiên, giảm 1 lần dùng: xem và hoán đổi bài trên tay với crush. Những người khác không thấy bạn đã đổi lá nào.',
+      passive: `Đầu ván chọn 1 crush không làm cái, mọi người chưa được biết. Khi crush thắng hoặc hòa nhà cái, bạn nhận số điểm tương tự crush. Khi crush thua, bạn -${heartbreak} điểm.`,
       shout: 'CẬU LÀ CỦA TỚ, CỦA TỚ!',
-      ask: () => 'Đưa lá nào cho crush?',
-      confirm: 'ĐƯA LÁ NÀY',
+      ask: () => 'Xem bài của crush không?',
+      confirm: 'XEM BÀI CRUSH',
     },
     quyNhap: {
       name: 'Quỷ Nhập',
-      use: 'Trong lượt của bạn, hoặc ngay trước lượt của người khác, giảm 1 lần dùng để yểm bùa lên 1 người. Tới lượt họ, bạn quyết định việc đầu tiên họ phải làm: rút bài hoặc dùng kỹ năng. Nếu kỹ năng của họ thoả điều kiện và có thể kích hoạt, bạn chiếm quyền điều khiển và được dùng kỹ năng đó theo ý mình. Sau đó huỷ lá bùa đã yểm lên họ.',
-      passive: null,
+      use: `Trong lượt của bạn, hoặc ngay trước lượt của người khác, giảm X lần dùng và yểm X bùa lên 1 người khác (X tối đa là ${talismans}). Đầu lượt của họ, bạn chọn việc đầu tiên họ phải làm: rút bài hoặc dùng kỹ năng. Nếu kỹ năng của họ thoả điều kiện và có thể kích hoạt, bạn chiếm quyền điều khiển và được dùng kỹ năng đó theo ý mình. Sau đó huỷ 1 lá bùa đã yểm lên họ, nếu còn bùa thì bạn chọn tiếp.`,
+      passive: `Trong mỗi lượt, khi bạn ép người khác rút lần đầu tiên mà họ vẫn chưa quắc, bạn +${goad} lần dùng.`,
       quip: 'Không thể nhập hồn một kẻ đoạt hồn.',
       shout: 'NGOAN, NGHE LỜI NÀO!',
       ask: () => 'Yểm bùa lên ai?',
@@ -153,7 +153,7 @@ export const vi = {
     },
     bienHinh: {
       name: 'Biến Hình',
-      use: 'Lượt của bạn, giảm 1 lần dùng: biến hoá ra 1 lá bài ánh sao có số nút là A, sau đó đưa cho bất kỳ ai. Lá A ánh sao cũng tính là 11, 10 hoặc 1, nhưng không được tính vào số lượng bài khi xét xì dách, ngũ linh. Lá ánh sao tan biến khi về chồng bài.',
+      use: `Lượt của bạn, giảm 1 lần dùng: biến hoá ra 1 lá bài ánh sao có số nút là A, sau đó đưa cho bất kỳ ai. Có thể giảm ${transformation} lần dùng: đổi thành biến 1 lá bất kỳ trên bàn thành bài ánh sao, mọi hiệu ứng cũ trên lá đó đều mất. Lá A ánh sao cũng tính là 11, 10 hoặc 1, nhưng không được tính vào số lượng bài khi xét xì dách, ngũ linh. Lá ánh sao tan biến khi về chồng bài.`,
       passive: null,
       shout: 'HỠI NGÀN SAO, HÃY CHO TA SỨC MẠNH!',
       ask: () => 'Tặng lá A ánh sao cho ai?',
@@ -161,8 +161,8 @@ export const vi = {
     },
     khoMau: {
       name: 'Khô Máu',
-      use: `Lượt của bạn, giảm 1 lần dùng: thách đấu với 1 người không làm cái. Nếu từ chối, họ nộp bạn ${foldPoints} điểm. Nếu đồng ý, đấu vào cuối ván, người thắng cướp ${duelPoints} điểm của người thua. Khi làm cái: yêu cầu x${stakes} điểm cho người thắng lần xét này, người bị xét có thể từ chối và nộp bạn ${foldPoints} điểm.`,
-      passive: `Áp Chế: khi so bài với người đã đồng ý thách đấu, bạn có hiệu ứng +${pressure} và -${pressure} nút, mỗi hiệu ứng áp dụng 1 lần lên bài của 1 trong 2 người.`,
+      use: `Lượt của bạn, giảm 1 lần dùng: thách đấu với 1 người không làm cái và đã xong lượt. Nếu từ chối, họ nộp bạn ${foldPoints} điểm. Nếu đồng ý, đấu ngay lập tức, chỉ hai người thấy bài của nhau, người thắng cướp ${duelPoints} điểm của người thua. Khi làm cái: yêu cầu x${stakes} điểm cho người thắng lần xét này, người bị xét có thể từ chối và nộp bạn ${foldPoints} điểm.`,
+      passive: `Áp Chế: khi so bài với người đã đồng ý thách đấu, hoặc chấp nhận x${stakes} điểm, hoặc nhà cái, bạn có hiệu ứng +${pressure} và -${pressure} nút, mỗi hiệu ứng áp dụng 1 lần lên bài của 1 trong 2 người.`,
       shout: 'SO TRÌNH KHÔNG NÈ!',
       ask: () => 'Thách đấu với ai?',
       confirm: 'KHÔ MÁU!',
@@ -170,7 +170,7 @@ export const vi = {
     chemDau: {
       name: 'Án Tử',
       use: 'Lượt của bạn, giảm 1 lần dùng: ngay trước khi nhà cái xét bài lần đầu, ai bài cao nhất mà chưa quắc (trừ bạn và nhà cái) sẽ bị chém lá lớn nhất và rút 1 lá. Bạn có thể hoán đổi 1 lá của mình với 1 trong số lá bị chém.',
-      passive: null,
+      passive: 'Kỹ năng này không thể bị cấm.',
       quip: 'Thần chết không thể đoạt hồn 1 thứ đã chết.',
       shout: 'ĐẾN GIỜ HÀNH QUYẾT RỒI!',
       ask: () => 'Tuyên án cả bàn không?',
@@ -178,7 +178,7 @@ export const vi = {
     },
     suyLuan: {
       name: 'Suy Luận',
-      use: `Lượt của bạn, giảm 1 lần dùng: đoán trạng thái của 1 người chưa bị xét bài. Nếu đoán "quắc" và đúng: lấy của họ ${stealPoints} điểm. Nếu đoán đúng "chưa quắc": bỏ 1 lá của bạn xuống đáy. Đoán trúng rằng họ có kỹ năng "Quyết Đấu": huỷ nguỵ trang và áp chế kỹ năng đó. Nếu ván này có người chơi sở hữu Quỷ Nhập thì bạn được bỏ 1 lá thay vì áp chế "Quyết Đấu". Nếu đoán sai, lộ 1 lá trên tay. Mỗi người chơi chỉ được đoán 1 lần.`,
+      use: `Lượt của bạn, giảm 1 lần dùng: đoán trạng thái của 1 người chưa bị xét bài. Sau khi đoán đúng, bạn được xem hết bài trên tay họ. Nếu đoán "quắc" và đúng: lấy của họ ${stealPoints} điểm. Nếu đoán đúng "chưa quắc": bỏ 1 lá của bạn xuống đáy. Đoán trúng rằng họ có kỹ năng "Quyết Đấu": huỷ nguỵ trang và áp chế kỹ năng đó. Nếu ván này có người chơi sở hữu Quỷ Nhập thì bạn được bỏ 1 lá thay vì áp chế "Quyết Đấu". Nếu đoán sai, lộ hết bài trên tay. Mỗi người chơi chỉ được đoán 1 lần.`,
       passive: null,
       shout: 'CHUẨN KHÔNG CẦN CHỈNH!',
       ask: () => 'Bạn nghi ngờ ai?',
@@ -186,7 +186,7 @@ export const vi = {
     },
     tienTri: {
       name: 'Tiên Tri',
-      use: `Trong lượt của bạn, hoặc ngay trước khi bạn bị xét bài, giảm 1 lần dùng để xem ${visions} lá trên cùng của chồng bài, rồi đổi tối đa ${visions} lá trên tay lấy những lá đó, sau đó đặt lại đầu chồng bài.`,
+      use: `Trong lượt của bạn, hoặc ngay trước khi bạn bị xét bài, giảm 1 lần dùng để xem ${visions} lá trên cùng của chồng bài, rồi đổi tối đa ${visions} lá trên tay lấy những lá đó, sau đó đặt lại tuỳ ý trên đỉnh hoặc đáy chồng bài.`,
       passive: 'Mỗi lần đổi, lá cuối cùng bạn lấy sẽ mang dấu ấn Kỳ Duyên. Khi một lá có Duyên rời khỏi tay của bất kỳ ai, người đó nhận thêm 1 lá cùng số từ chồng bài, nếu trong chồng bài vẫn còn. Khi về lại chồng bài, lá đó được thanh tẩy và hết Duyên.',
       shout: 'VẬN ĐỔI SAO DỜI!',
       ask: () => `Soi ${visions} lá trên cùng không?`,
@@ -231,17 +231,25 @@ export const vi = {
     fromBottom: 'RÚT TỪ ĐÁY',
     onTop: 'ÚP LÊN ĐẦU',
     deckTop: 'NHỮNG LÁ TRÊN CÙNG',
+    /** Tiên Tri: the two rows that her cards can go back into, and in which order they come out. */
+    rowOrder: 'rút từ trái sang',
+    rows: { top: 'ĐỈNH CHỒNG BÀI', bottom: 'ĐÁY CHỒNG BÀI' },
+    /** On the card that somebody cannot put into the next pool of Lừa Đảo. */
+    pooled: 'VỪA NHẬN',
     peeking: 'xem đầu chồng bài',
     cancelled: 'HUỶ!',
     vs: 'VS',
     win: 'ĂN!',
     lose: 'THUA',
     tie: 'HÒA',
-    /** Above the cards that Tiên Tri sorts. */
     duel: 'KHÔ MÁU',
+    /** Above the crush's cards, while somebody swaps some of them. */
+    handOf: (who: string, total: string | null) => `BÀI CỦA ${who}${total === null ? '' : `: ${total}`}`,
     bubble: { bust: 'QUẮC RỒI!', alive: 'CHƯA QUẮC!', liar: 'QUYẾT ĐẤU!' },
     right: 'TRÚNG PHÓC!',
     wrong: 'TRẬT LẤT!',
+    /** A wrong guess turns your whole hand over. */
+    bared: 'LỘ HẾT BÀI!',
     struckOut: 'VỀ 0!',
     /** On a card that brings another of its kind when it leaves a hand. */
     fate: 'DUYÊN',
@@ -295,15 +303,20 @@ export const vi = {
     take: 'LẤY LÁ NÀY',
     drop: 'BỎ LÁ NÀY',
     crush: 'CHỌN LÀM CRUSH',
-    trade: 'ĐƯA LÁ NÀY',
     puppet: 'ÉP!',
     claim: 'LẤY LÁ NÀY',
     give: 'ĐỔI LÁ NÀY',
     toss: 'BỎ LÁ NÀY',
-    expose: 'LẬT LÁ NÀY',
-    duel: '', stake: '', guess: '', // these have a button for every answer
+    duel: '', stake: '', guess: '', place: '', // these have a button for every answer
+    /** Chiếm Hữu: so many pairs of cards have changed places. */
+    swapped: (n: number) => (n === 0 ? 'GIỮ NGUYÊN BÀI' : `ĐỔI ${n} LÁ`),
+    /** Quỷ Nhập: for how many uses. */
+    haunt: (n: number) => `YỂM ${n} LÁ`,
+    /** Biến Hình: an ace for somebody, or a card that becomes one. */
+    gift: 'TẶNG LÁ A',
+    transform: 'BIẾN LÁ NÀY',
     /** Tiên Tri: so many cards have changed places, and that is it. */
-    exchanged: (n: number) => (n === 0 ? 'GIỮ NGUYÊN BÀI' : 'XONG'),
+    exchanged: (changed: boolean) => (changed ? 'XONG' : 'GIỮ NGUYÊN BÀI'),
     undo: 'VỀ BAN ĐẦU',
     /** Khô Máu: a tag, and whose hand it goes on. */
     tag: (n: string, mine: boolean) => `${n} CHO ${mine ? 'BẠN' : 'ĐỐI THỦ'}`,
@@ -324,24 +337,31 @@ export const vi = {
     bust: 'QUẮC',
     alive: 'CHƯA QUẮC',
     liar: 'QUYẾT ĐẤU',
+    top: 'ÚP LÊN ĐẦU',
+    bottom: 'ÚP XUỐNG ĐÁY',
   },
 
   hints: {
     handFull: `Đủ ${maxCards} lá rồi, không rút thêm được`,
     crush: 'Chọn crush cho ván này. Chưa ai biết đâu!',
-    trade: (who: string | null) => (who ? `${who} đòi tráo bài với bạn! Chọn 1 lá để đưa` : 'Chọn 1 lá để đưa cho crush'),
+    court: (who: string) => `Crush ${who} của bạn sắp so bài! Xem và hoán đổi bài không?`,
+    swap: (who: string) => `Chọn 1 lá của bạn và 1 lá của ${who} để hoán đổi. Đổi bao nhiêu lần cũng được`,
+    swapBlind: (who: string, whom: string) => `Chọn giùm ${who} lá nào đổi với ${whom}, bạn không được xem bài`,
     talisman: (who: string) => `Sắp tới lượt ${who}. Yểm bùa không?`,
+    howMany: (who: string) => `Yểm mấy lá bùa lên ${who}?`,
+    place: 'Úp lá đó lên đầu hay xuống đáy chồng bài?',
+    stash: `Chọn 1 lá của bạn để úp lên đầu chồng bài, hoặc 1 lá của người khác (giảm ${stash} lần dùng)`,
+    transform: `Chọn 1 người để tặng lá A ánh sao, hoặc 1 lá bất kỳ để biến thành A ánh sao (giảm ${transformation} lần dùng)`,
     possess: (who: string) => `Bùa có tác dụng! ${who} phải làm gì trước?`,
     puppet: (who: string, skill: string) => `Chọn giùm ${who}: ${skill}`,
     puppetCard: (who: string) => `Chọn giùm ${who} 1 lá`,
-    duel: (who: string) => `${who} đã thách đấu bạn! Trận đấu diễn ra vào cuối ván, người thắng cướp ${duelPoints} điểm từ người thua`,
+    duel: (who: string) => `${who} đã thách đấu bạn! Đấu ngay bây giờ, chỉ hai người thấy bài của nhau, người thắng cướp ${duelPoints} điểm từ người thua`,
     stake: (who: string) => `Nhà cái ${who} yêu cầu xét bài x${stakes} điểm! Có thể từ chối và để nhà cái cướp ${foldPoints} điểm của bạn`,
     claim: 'Lấy 1 lá bị chém không?',
     give: 'Bỏ lá nào của bạn xuống đáy để đổi?',
     guess: (who: string) => `Bài ${who} đang ra sao?`,
     toss: 'Đoán trúng! Bỏ 1 lá của bạn xuống đáy',
-    expose: 'Đoán trật! Chọn 1 lá của bạn để lật ra',
-    exchange: (n: number) => `Đổi tối đa ${n} lá với chồng bài. Lá bạn lấy cuối cùng sẽ mang dấu ấn Kỳ Duyên`,
+    exchange: (n: number) => `Đổi tối đa ${n} lá. Lá lấy cuối sẽ mang dấu ấn Kỳ Duyên`,
     exchangeBlind: (who: string) => `Chọn giùm ${who}, bạn không được xem bài, đổi lá nào lấy lá nào đây?`,
     foresee: 'Bạn sắp bị xét bài! Kích hoạt tiên tri?',
     tags: (who: string) => `Áp Chế! Chọn hiệu ứng cho bài của bạn hoặc ${who}?`,
@@ -357,7 +377,7 @@ export const vi = {
     boost: (n: number) => `Chọn lá được cộng +${n}`,
     lend: `Chọn lá đem cho vay. Lá đó giảm ${loan} nút`,
     borrow: (who: string) => `${who} cho bạn vay ${loan} nút! Chọn 1 lá để lộ ra và nhận khoản vay`,
-    pool: (who: string | null) => (who ? `${who} gọi vốn! Ủng hộ một lá nào` : 'Chọn 1 lá của bạn để góp chung'),
+    pool: (who: string | null, again = false) => (who ? `${who} gọi vốn! Ủng hộ một lá nào${again ? ' (không được góp lại lá vừa nhận)' : ''}` : 'Chọn 1 lá của bạn để góp chung'),
     take: 'Vốn về đủ rồi! Lấy 1 lá, cả bàn sẽ thấy lá đó',
     drop: 'Bạn chỉ được giữ 2 lá. Bỏ lá nào xuống đáy?',
     against: (who: string, skill: string) => `${who} dùng ${skill}! Bỏ 1 lá để tố giác không?`,
@@ -397,6 +417,8 @@ export const vi = {
     uses: (n: number) => `+${n} LẦN DÙNG`,
     roundOver: 'HẾT VÁN',
     overtime: 'CHƯA PHÂN THẮNG BẠI! THÊM VÁN NỮA!',
+    /** Somebody has enough points, and so many rounds are left until everyone has been the host equally often. */
+    lastLap: (n: number) => (n === 1 ? 'ĐỦ ĐIỂM RỒI! CÒN 1 VÁN CUỐI!' : `ĐỦ ĐIỂM RỒI! CÒN ${n} VÁN NỮA!`),
     champion: (name: string) => `${name} THẮNG!`,
     boosted: (n: number) => `+${n} NÚT!`,
     lent: (n: number) => `-${n} NÚT`,
@@ -423,6 +445,11 @@ export const vi = {
     echo: (rank: string) => `DUYÊN GỌI THÊM LÁ ${rank}!`,
     echoHidden: 'DUYÊN GỌI THÊM 1 LÁ!',
     exchanged: (n: number) => (n === 0 ? 'GIỮ NGUYÊN BÀI' : `ĐỔI ${n} LÁ`),
+    /** Tiên Tri, when nothing came into the hand. */
+    sunk: (n: number) => `ĐẨY ${n} LÁ XUỐNG ĐÁY`,
+    courted: 'ĐỔI BÀI VỚI CRUSH!',
+    heartbroken: 'CRUSH ƠI LÀ CRUSH!',
+    transformed: 'HOÁ THÀNH ÁNH SAO!',
     rage: 'CUỒNG NỘ!',
     robbed: 'CƯỚP ĐÂY!',
     tagged: 'ÁP CHẾ!',
@@ -442,6 +469,8 @@ export const vi = {
     saved: (who: string) => `${who} lưu tay bài`,
     returned: (who: string) => `${who} trả 1 lá về đáy`,
     placed: (who: string) => `${who} úp 1 lá lên đầu chồng bài`,
+    bared: (who: string) => `${who} bị lộ hết bài trên tay`,
+    stashed: (whose: string, to: 'top' | 'bottom') => `1 lá của ${whose} bị úp ${to === 'top' ? 'lên đầu' : 'xuống đáy'} chồng bài`,
     moved: (from: string, to: string) => `Lá của ${from} bay sang ${to}`,
     swapped: (a: string, b: string) => `${a} tráo bài với ${b}`,
     boosted: (who: string, n: number) => `1 lá của ${who} được +${n} nút`,
@@ -456,7 +485,12 @@ export const vi = {
     half: (total: number) => `, chỉ tính 1 nửa của ${total}`,
     crushPicked: (who: string) => `${who} đã chọn crush`,
     crush: (who: string, crush: string) => `Crush của ${who} là ${crush}!`,
-    talisman: (by: string, who: string) => `${by} yểm bùa lên ${who}`,
+    talisman: (by: string, who: string, n: number) => `${by} yểm ${n} lá bùa lên ${who}`,
+    courted: (who: string, crush: string) => `${who} đổi bài với ${crush}`,
+    lost: (who: string, n: number) => `${who} -${n} điểm`,
+    transformed: (who: string) => `1 lá của ${who} biến thành A ánh sao`,
+    saw: (whom: string) => `Bạn đã xem bài của ${whom}`,
+    lastLap: (n: number) => `Có người đủ điểm rồi, còn ${n} ván nữa`,
     possessed: { hit: (who: string) => `${who} bị ép rút bài`, skill: (who: string) => `${who} bị ép dùng kỹ năng` },
     talismanOff: (who: string) => `Bùa trên người ${who} rớt mất`,
     struckOut: (who: string) => `1 lá của ${who} bị xoá về 0`,
@@ -465,6 +499,9 @@ export const vi = {
     duelOn: (who: string, by: string) => `${who} nhận kèo khô máu với ${by}`,
     duelOff: (who: string) => `${who} không dám khô máu`,
     duel: (a: string, av: string, b: string, bv: string) => `Khô máu: ${a} ${av} : ${bv} ${b}`,
+    /** For everyone who was not in it. */
+    duelWon: (winner: string, loser: string) => `Khô máu: ${winner} thắng ${loser}`,
+    duelTied: (a: string, b: string) => `Khô máu: ${a} và ${b} hòa nhau`,
     paid: (from: string, to: string, n: number) => `${from} mất ${n} điểm cho ${to}`,
     scythe: (who: string) => `${who} giơ lưỡi hái lên`,
     cut: (who: string, card: string) => `${who} bị chém lá ${card}`,
@@ -474,7 +511,10 @@ export const vi = {
     verdict: (right: boolean) => (right ? ': trúng!' : ': trật!'),
     usesLost: (who: string) => `Kỹ năng của ${who} bị huỷ`,
     deck: (who: string) => `${who} xem đầu chồng bài`,
-    exchanged: (who: string, n: number) => (n === 0 ? `${who} soi xong rồi giữ nguyên bài` : `${who} đổi ${n} lá với chồng bài`),
+    exchanged: (who: string, n: number, sunk: number) => {
+      const done = [n > 0 && `đổi ${n} lá${sunk === 0 ? ' với chồng bài' : ''}`, sunk > 0 && `đẩy ${sunk} lá xuống đáy`].filter(Boolean);
+      return `${who} ${done.join(', ') || 'soi xong, không đổi lá nào với chồng bài'}`;
+    },
     fated: (who: string) => `1 lá của ${who} mang Duyên`,
     echo: (who: string) => `Duyên gọi thêm 1 lá cho ${who}`,
     raged: (who: string) => `${who} nổi Cuồng Nộ, bỏ 1 lá`,
@@ -629,6 +669,9 @@ export const vi = {
     askTimeLeader: 'Chủ phòng mới chỉnh được.',
     less: 'Giảm giờ',
     more: 'Thêm giờ',
+    winPoints: 'Điểm để thắng',
+    winPointsNote: 'Hết trận khi ai cũng đã làm cái số lần bằng nhau và có người đủ điểm.',
+    winPointsNext: 'Muốn đổi thì chờ hết trận này.',
     close: 'ĐÓNG',
   },
 

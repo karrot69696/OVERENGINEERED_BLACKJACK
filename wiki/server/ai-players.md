@@ -46,8 +46,12 @@ sequenceDiagram
   it last looked, the chat, and the skills of the round. The moves come from
   [answersTo](../../src/engine/answers.ts), and [isLegal](../../src/engine/asks.ts) still has the last word.
 - What a skill does is explained the first time it comes up in a match. After that it reads only the name, and that `rules` explains it again.
-- A skill for any card on the table, like Xoá Sổ and Đoạt Mệnh, is a single move at first. The cards are listed once the AI has chosen that move, and
-  until it picks one it can still do something else. The clock goes on meanwhile.
+- A skill for any card on the table, like Xoá Sổ and Đoạt Mệnh, or Giấu Bài and Biến Hình with two uses left, is a single move
+  at first. The cards are listed once the AI has chosen that move, and until it picks one it can still do something else. The
+  clock goes on meanwhile.
+- Swapping cards, with the deck or with a crush, can be done in hundreds of ways, so they are no list of moves. It names pairs
+  of places instead, and with Tiên Tri also which cards go to the bottom of the deck, in which order.
+- It reads how many points win in this room, and which of its cards it cannot put into the next Lừa Đảo.
 - When somebody hits or uses a skill, and its own could react to that, it can also pass for the whole turn: then nothing like it is asked before the next turn
   starts. That is the [same switch](../client/controls-and-screens.md#choosing) people have.
 - What people only find out from a joke in small print is told to it plainly: Án Tử and Quỷ Nhập can do nothing to each other's owner. It reads that with both

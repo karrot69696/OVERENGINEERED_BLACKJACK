@@ -396,6 +396,12 @@ small {
   color: var(--gold);
   text-align: center;
 }
+.stepper [type='range'] {
+  width: 90px;
+}
+.stepper [type='range'] + b {
+  min-width: 24px;
+}
 .stepper .btn > span {
   min-height: 18px;
   padding-inline: 7px;
